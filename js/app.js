@@ -2445,7 +2445,7 @@ function buildWeekWorkChart() {
     } catch(e) { console.error('[buildWeekWorkChart]', e); return '<div style="color:var(--muted); font-size:0.85rem;">Не удалось построить график</div>'; }
 }
 
-function showWeekActivityDetail(startKey) {
+function showWeekActivityDetail(startKey, snapshot) {
     try {
         const start = parseDateKey(startKey); start.setHours(0,0,0,0);
         const end = addDays(start, 6);
@@ -2499,6 +2499,7 @@ function showWeekActivityDetail(startKey) {
             <h2 class="sheet-title">${title}</h2>
             <div style="color:var(--muted); font-size:0.82rem; text-align:center; flex-shrink:0;">${formatShortDate(start)} – ${formatShortDate(end)}</div>
             <div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right: 4px;">
+                ${snapshot ? `<div class="history-summary-card">На момент уведомления: ${snapshot.count} тренировок · ${formatTime(snapshot.duration)} общее время · ${formatTime(snapshot.work)} работа</div>` : ''}
                 ${summaryHtml}
                 ${planHtml}
                 <div style="font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:1.5px; margin-top:4px;">Тренировки</div>
@@ -2798,9 +2799,10 @@ function getActiveNotifications() {
         const w = DB.workouts.find(x => x.id === saved.workoutId);
         const hasTemp = !!(saved.isTemp || saved.workoutSnapshot);
         if (w || hasTemp) {
-            const isDismissed = !!(dismissed['resume'] && dismissed['resume'] > now);
+            const resumeKey = 'resume-' + String(saved.startTime || saved.workoutId);
+            const isDismissed = !!(dismissed[resumeKey] && dismissed[resumeKey] > now);
             const title = saved.workoutName || (w && w.name) || (saved.workoutSnapshot && saved.workoutSnapshot.name) || 'Тренировка';
-            list.push({ type: 'resume', key: 'resume', title: title, dismissed: isDismissed, isTemp: hasTemp });
+            list.push({ type: 'resume', key: resumeKey, title: title, dismissed: isDismissed, isTemp: hasTemp });
         }
     }
     if (DB.settings.notifyScheduledWorkouts) {
@@ -2836,7 +2838,7 @@ function getActiveNotifications() {
     }
     return list;
 }
-function getVisibleNotifications() { return getActiveNotifications().filter(n => !n.dismissed); }
+function getVisibleNotifications() { return getActiveNotifications().filter(n => !n.dismissed && !notifHidden(n)); }
 function updateNotifGrabber() {
     const grabber = document.getElementById('notif-grabber');
     if (!grabber) return;
@@ -2854,7 +2856,8 @@ function updateNotifGrabber() {
     // Always show grabber on main screens (even if no notifications)
     grabber.style.display = 'flex';
     try { cleanupDismissedNotifications(); } catch(e) {}
-    const visible = getVisibleNotifications();
+    const activeNotifs = getActiveNotifications(); notifRemember(activeNotifs);
+    const visible = activeNotifs.filter(n => !n.dismissed && !notifHidden(n));
     const badge = grabber.querySelector('.notif-grabber-badge');
     if (badge) {
         if (visible.length > 0) {
@@ -2882,81 +2885,76 @@ function initNotifGrabber() {
     grabberEl.addEventListener('pointerup', finish);
     grabberEl.addEventListener('pointercancel', () => { active = false; });
 }
+function notifArchive() {
+    const map = new Map();
+    for (const h of readStoredArray('ft_notif_history').slice().reverse()) {
+        if (!h || !h.key || !Number.isFinite(Number(h.ts))) continue;
+        const prev = map.get(h.key) || {};
+        map.set(h.key, { ...prev, ...h, title: h.type === 'dismiss' && prev.title ? prev.title : h.title, ts: prev.ts || h.ts });
+    }
+    return [...map.values()].sort((a,b) => b.ts-a.ts);
+}
+function notifSave(entries) {
+    try { localStorage.setItem('ft_notif_history', JSON.stringify(entries.slice(0,500))); } catch(e) { console.error('[notif history]',e); }
+}
+function notifRemember(list) {
+    const hist = notifArchive();
+    let changed = false;
+    for (const n of list) {
+        if (hist.some(h => h.key === n.key)) continue;
+        const h = { key:n.key, title:n.title || n.workout?.name || 'Тренировка', kind:n.type, ts:Date.now(), type:'show', weekStartKey:n.weekStartKey, program:n.program?.name };
+        if (n.type === 'digest') {
+            const records = getWeekRecords(n.weekStartKey);
+            h.summary = { count:records.length, duration:records.reduce((v,r)=>v+(Number(r.totalDuration)||0),0), work:records.reduce((v,r)=>v+(Number(r.workTime)||0),0) };
+        }
+        hist.unshift(h); changed = true;
+    }
+    if (changed) notifSave(hist);
+    return hist;
+}
+function logNotifHistory(entry) {
+    const hist = notifArchive();
+    const h = hist.find(h=>h.key===entry.key);
+    if (h) { h.type=entry.type; } else hist.unshift({...entry,ts:Date.now()});
+    notifSave(hist);
+}
+function notifHidden(n) {
+    return !!(DB.settings.notifHidden || {})[n.key];
+}
+function notifOpenEntry(key) {
+    const h = notifArchive().find(h=>h.key===key);
+    if (!h) { showToast('Уведомление недоступно'); return; }
+    logNotifHistory({key,type:'read'});
+    const kind = h.kind || (key.startsWith('digest-')?'digest':key.startsWith('streak-')?'streak':'other');
+    if (kind === 'digest') {
+        const week = h.weekStartKey || key.slice(7);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(week)) { showWeekActivityDetail(week, h.summary); return; }
+    }
+    const msg = kind === 'streak' ? `${h.title}\n\nНа момент напоминания серия тренировок была под угрозой. Это сохранённое уведомление.` : `${h.title || 'Тренировка'}${h.program ? '\nПрограмма: '+h.program : ''}\n\nУведомление от ${new Date(h.ts).toLocaleString('ru-RU')}`;
+    customConfirm(msg,{title:kind==='streak'?'🔥 Стрик-гард':'Уведомление',okText:'Понятно',cancelText:'Закрыть',danger:false});
+}
+function notifHide(key,btn) {
+    notifRemember(getActiveNotifications());
+    DB.settings.notifHidden = DB.settings.notifHidden || {};
+    DB.settings.notifHidden[key] = Date.now();
+    saveDB('settings'); logNotifHistory({key,type:'dismiss'});
+    btn.closest('.notif-side-overlay')?.remove(); updateNotifGrabber(); openNotifCenter();
+}
 function openNotifCenter() {
     if (hasOpenOverlay()) return;
     cleanupDismissedNotifications();
-    const all = getActiveNotifications();
-    // Итоги недели после ✕ полностью скрываются (не показываются как «отключённые»),
-    // поэтому для пустого состояния и кнопки «Включить все» учитываем только то,
-    // что реально видно / можно снова включить: streak, resume, plan.
-    const reenableable = all.filter(n => n.type !== 'digest');
-    const visibleAll = all.filter(n => !n.dismissed);
-    const hasNoNotifs = visibleAll.length === 0;
-    const streaks = all.filter(n => n.type === 'streak');
-    const digests = all.filter(n => n.type === 'digest');
-    const resumes = all.filter(n => n.type === 'resume');
-    const plans = all.filter(n => n.type === 'plan');
-    let html = '';
-    if (hasNoNotifs) { html = `<div style="text-align:center; color:var(--muted); padding:32px 16px; font-size:0.95rem; line-height:1.5;">Здесь будут напоминания о планах и незавершённых тренировках</div>`; }
-    else {
-        if (streaks.length > 0) {
-            html += `<div class="notif-section-title">🔥 Стрик</div>`;
-            streaks.forEach(r => {
-                if (r.dismissed) {
-                    html += `<div class="notif-item disabled"><div class="notif-status">🔥</div><div class="notif-body"><div class="notif-name">${escapeHtml(r.title)}</div><div class="notif-sub">🔕 Не напоминать</div></div><button class="icon-btn" onclick="enableNotification('${r.key}', this)" aria-label="Включить" style="background:var(--card-3); color:var(--text); width:38px; height:38px; border-radius:10px; font-weight:700;">🔔</button></div>`;
-                } else {
-                    html += `<div class="notif-item"><div class="notif-status">🔥</div><div class="notif-body"><div class="notif-name">${escapeHtml(r.title)}</div><div class="notif-sub">Вечернее напоминание</div></div><button class="icon-btn" onclick="dismissNotification('${r.key}', this)" aria-label="Скрыть" style="background:var(--card-3); color:var(--danger); width:38px; height:38px; border-radius:10px; font-weight:700; font-size:1rem;">✕</button></div>`;
-                }
-            });
-        }
-        // Итоги недели: скрытые (dismissed) НЕ показываем как «отключённые» —
-        // крестик просто убирает уведомление до следующего окна показа
-        const activeDigests = digests.filter(r => !r.dismissed);
-        if (activeDigests.length > 0) {
-            html += `<div class="notif-section-title">📈 Итоги</div>`;
-            activeDigests.forEach(r => {
-                const weekKey = r.weekStartKey || (r.key && r.key.indexOf('digest-') === 0 ? r.key.slice(7) : '');
-                html += `<div class="notif-item"><div class="notif-status">📈</div><div class="notif-body"><div class="notif-name" style="cursor:pointer;" onclick="notifOpenDigest('${weekKey}')">${escapeHtml(r.title)}</div><div class="notif-sub">Нажмите, чтобы посмотреть</div></div><button class="icon-btn" onclick="dismissDigestNotification('${r.key}', this)" aria-label="Скрыть" style="background:var(--card-3); color:var(--danger); width:38px; height:38px; border-radius:10px; font-weight:700; font-size:1rem;">✕</button></div>`;
-            });
-        }
-        if (resumes.length > 0) {
-            html += `<div class="notif-section-title">⚠️ Незавершённая тренировка</div>`;
-            resumes.forEach(r => {
-                if (r.dismissed) {
-                    html += `<div class="notif-item disabled"><div class="notif-status">⏰</div><div class="notif-body"><div class="notif-name">${escapeHtml(r.title)}</div><div class="notif-sub">🔕 Не напоминать</div></div><button class="icon-btn" onclick="enableNotification('${r.key}', this)" aria-label="Включить" style="background:var(--card-3); color:var(--text); width:38px; height:38px; border-radius:10px; font-weight:700;">🔔</button></div>`;
-                } else {
-                    html += `<div class="notif-item"><div class="notif-status">⏰</div><div class="notif-body"><div class="notif-name">${escapeHtml(r.title)}</div><div class="notif-sub">Не завершена</div></div><div style="display:flex; gap:6px;"><button class="icon-btn" onclick="notifOpenResume(this)" aria-label="Продолжить" style="background:var(--primary-soft); color:var(--primary); border:1px solid rgba(167,139,250,0.28); width:38px; height:38px; border-radius:12px; font-weight:700;">▶</button><button class="icon-btn" onclick="notifCancelResume(this)" aria-label="Отменить" style="background:rgba(248,113,113,0.12); color:var(--danger); border:1px solid rgba(248,113,113,0.26); width:38px; height:38px; border-radius:12px; font-weight:700;">✕</button></div></div>`;
-                }
-            });
-        }
-        if (plans.length > 0) {
-            html += `<div class="notif-section-title">📅 Планы на сегодня</div>`;
-            plans.forEach((p, idx) => {
-                const deloadBadge = p.isDeload ? `<div style="margin-top:4px;"><span style="background:var(--warn); color:#0a0a10; font-size:0.65rem; font-weight:700; padding:2px 6px; border-radius:6px; display:inline-block;">РАЗГРУЗКА</span></div>` : '';
-                if (p.dismissed) {
-                    html += `<div class="notif-item disabled"><div class="notif-status" style="color:var(--muted); font-weight:700;">${idx + 1}.</div><div class="notif-body"><div class="notif-name">${escapeHtml(p.workout.name)}</div>${deloadBadge}<div class="notif-sub">🔕 Не напоминать</div></div><button class="icon-btn" onclick="enableNotification('${p.key}', this)" aria-label="Включить" style="background:var(--card-3); color:var(--text); width:38px; height:38px;border-radius:10px; font-weight:700;">🔔</button></div>`;
-                } else {
-                    html += `<div class="notif-item"><div class="notif-status" style="color:var(--primary); font-weight:700;">${idx + 1}.</div><div class="notif-body"><div class="notif-name">${escapeHtml(p.workout.name)}</div>${deloadBadge}<div class="notif-sub" style="margin-top:4px;">📅 ${escapeHtml(p.program.name)}</div></div><button class="icon-btn" onclick="notifStartPlan(${p.workout.id}, this, ${p.isDeload || false})" aria-label="Начать" style="background:var(--accent-soft); color:var(--accent); border:1px solid rgba(52,211,153,0.28); width:38px; height:38px; border-radius:12px; font-weight:700;">▶</button></div>`;
-                }
-            });
-        }
-    }
-    // «Включить все» только для типов, которые реально показываются как отключённые.
-    // Dismissed digest не должен заставлять пользователя «включать уведомления» снова.
-    const hasDismissed = reenableable.some(n => n.dismissed);
-    const hasVisible = visibleAll.length > 0;
-    const hours = DB.settings.snoozeDuration || 2;
-    const snoozeLabel = hours === 24 ? 'Позже (до завтра)' : `Позже (${hours} ч)`;
-    // Кнопки: если есть активные — «Позже»; если все отложены/выключены — только «Включить все»
-    let actionBtns = '';
-    if (hasVisible) {
-        actionBtns += `<button class="btn ghost" onclick="snoozeAllNotifications(this)">${snoozeLabel}</button>`;
-        if (hasDismissed) {
-            actionBtns += `<button class="btn ghost" onclick="enableAllNotifications(this)" style="color:var(--accent);">🔔 Включить все</button>`;
-        }
-    } else if (hasDismissed) {
-        actionBtns += `<button class="btn ghost" onclick="enableAllNotifications(this)" style="color:var(--accent);">🔔 Включить все</button>`;
-    }
+    const all = getActiveNotifications(); notifRemember(all);
+    const visible = all.filter(n=>!n.dismissed && !notifHidden(n));
+    let html = visible.map(n=>{
+        const title = escapeHtml(n.title || n.workout?.name || 'Тренировка');
+        const key = escapeHtml(n.key);
+        const sub = n.type==='streak'?'Вечернее напоминание':n.type==='digest'?'Посмотреть отчёт':n.type==='resume'?'Незавершённая тренировка':escapeHtml(n.program?.name || 'План на сегодня');
+        const action = n.type==='resume'?`<button class="icon-btn" onclick="notifOpenResume(this)" aria-label="Продолжить">▶</button>`:n.type==='plan'?`<button class="icon-btn" onclick="notifStartPlan(${n.workout.id},this,${!!n.isDeload})" aria-label="Начать">▶</button>`:'';
+        return `<div class="notif-item"><button class="notif-entry" data-key="${key}" onclick="notifOpenEntry(this.dataset.key)"><span class="notif-status">${n.icon || (n.type==='resume'?'⏰':'📅')}</span><span class="notif-body"><span class="notif-name">${title}</span><span class="notif-sub">${sub}</span></span></button>${action}<button class="icon-btn" data-key="${key}" onclick="notifHide(this.dataset.key,this)" aria-label="Скрыть уведомление">✕</button></div>`;
+    }).join('');
+    if (!html) html='<div style="text-align:center;color:var(--muted);padding:32px 16px;">Нет новых уведомлений. Старые доступны в истории.</div>';
+    const hours=DB.settings.snoozeDuration||2;
+    const actionBtns=visible.length?`<button class="btn ghost" onclick="snoozeAllNotifications(this)">Позже (${hours} ч)</button>`:'';
     const ov = document.createElement('div');
     ov.className = 'notif-side-overlay';
     ov.innerHTML = `<div class="notif-side-sheet">
@@ -2969,6 +2967,7 @@ function openNotifCenter() {
         <div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right: 4px;">${html}</div>
         <div class="sheet-fixed-bottom" style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 4px;">
             ${actionBtns}
+            <button class="btn ghost" onclick="showNotifHistory()">📋 История уведомлений</button>
             <button class="btn ghost" onclick="openNotifSettings(this)" style="font-size:0.9rem;">⚙️ Настройки уведомлений</button>
         </div>
     </div>`;
@@ -2977,81 +2976,6 @@ function openNotifCenter() {
     if (grabber) grabber.style.display = 'none';
     setupSideSwipe(ov.querySelector('.notif-side-sheet'), ov);
     ov.addEventListener('click', (e) => { if (e.target === ov) { ov.remove(); updateNotifGrabber(); } });
-}
-function logNotifHistory(entry) {
-    try {
-        let hist = readStoredArray('ft_notif_history');
-        hist.unshift({ ...entry, ts: Date.now() });
-        const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-        hist = hist.filter(h => h.ts >= weekAgo).slice(0, 50);
-        localStorage.setItem('ft_notif_history', JSON.stringify(hist));
-    } catch(e) {}
-}
-function dismissNotification(key, btn) {
-    DB.settings.dismissedUntil = DB.settings.dismissedUntil || {};
-    DB.settings.dismissedUntil[key] = Date.now() + 7 * 24 * 60 * 60 * 1000;
-    saveDB('settings');
-    logNotifHistory({ type: 'dismiss', key, title: key.startsWith('streak') ? 'Стрик-гард' : key.startsWith('digest') ? 'Итоги недели' : 'Уведомление' });
-    const ov = btn.closest('.notif-side-overlay');
-    if (ov) { ov.remove(); updateNotifGrabber(); }
-    showToast('🔕 Напомним через неделю');
-}
-function dismissDigestNotification(key, btn) {
-    // Только скрыть «Итоги недели» до конца текущего окна показа (до вторника 00:00).
-    // НЕ трогает DB.settings.weeklyDigest, notifyScheduledWorkouts и другие флаги.
-    // В шторке уведомление не появляется как «отключённое» — просто исчезает до следующего воскресенья 20:00.
-    if (!key) return;
-    DB.settings.dismissedUntil = DB.settings.dismissedUntil || {};
-    const nowD = new Date();
-    const day = nowD.getDay(); // 0=вс, 1=пн
-    // Окно показа: вс ≥20:00 и весь пн → скрываем до вторника 00:00
-    let daysUntilTue = 2;
-    if (day === 1) daysUntilTue = 1;
-    else if (day === 0) daysUntilTue = 2;
-    else {
-        // На всякий случай вне окна — до следующего вторника
-        daysUntilTue = ((2 - day + 7) % 7) || 7;
-    }
-    const until = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate() + daysUntilTue, 0, 0, 0, 0);
-    DB.settings.dismissedUntil[key] = until.getTime();
-    // Намеренно НЕ меняем weeklyDigest / notifyScheduledWorkouts — только скрываем карточку.
-    saveDB('settings');
-    logNotifHistory({ type: 'dismiss', key, title: 'Итоги недели' });
-    const ov = btn && btn.closest ? btn.closest('.notif-side-overlay') : null;
-    // Пересчитываем видимые ПОСЛЕ записи dismissed
-    const still = getVisibleNotifications().filter(n => n.key !== key);
-    if (ov) {
-        ov.remove();
-        updateNotifGrabber();
-        if (still.length > 0) openNotifCenter();
-    } else {
-        updateNotifGrabber();
-    }
-    showToast('Итоги недели скрыты до следующей недели');
-}
-function enableNotification(key, btn) {
-    if (!DB.settings.dismissedUntil) DB.settings.dismissedUntil = {};
-    delete DB.settings.dismissedUntil[key];
-    saveDB('settings');
-    const ov = btn.closest('.notif-side-overlay');
-    if (ov) { ov.remove(); updateNotifGrabber(); }
-    showToast('🔔 Напоминание включено');
-    openNotifCenter();
-}
-function notifOpenDigest(weekStartKey) {
-    if (!weekStartKey) { showToast('Нет данных за неделю'); return; }
-    // Закрываем центр уведомлений, затем открываем итоги
-    document.querySelectorAll('.notif-side-overlay').forEach(ov => { try { ov.remove(); } catch(e) {} });
-    updateNotifGrabber();
-    try { showWeekActivityDetail(weekStartKey); } catch(e) { console.error(e); showToast('Не удалось открыть итоги'); }
-}
-function enableAllNotifications(btn) {
-    DB.settings.dismissedUntil = {};
-    saveDB('settings');
-    const ov = btn.closest('.notif-side-overlay');
-    if (ov) { ov.remove(); updateNotifGrabber(); }
-    showToast('🔔 Все напоминания включены');
-    openNotifCenter();
 }
 function notifStartPlan(workoutId, btn, isDeload) {
     const ov = btn.closest('.notif-side-overlay');
@@ -3087,6 +3011,7 @@ function snoozeAllNotifications(btn) {
     const hours = DB.settings.snoozeDuration || 2;
     const until = Date.now() + hours * 60 * 60 * 1000;
     list.forEach(n => { DB.settings.dismissedUntil[n.key] = until; });
+    const hist=notifArchive(); hist.forEach(h=>{if(list.some(n=>n.key===h.key)){delete h.autoAt; h.type='show';}}); notifSave(hist);
     DB.settings.lastNotifAutoShow = '';
     saveDB('settings');
     const ov = btn.closest('.notif-side-overlay');
@@ -3103,10 +3028,7 @@ function openNotifSettings(btn) {
     }, 100);
 }
 function showNotifHistory() {
-    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const hist = readStoredArray('ft_notif_history').filter(h =>
-        h && typeof h === 'object' && Number.isFinite(Number(h.ts)) && Number(h.ts) >= weekAgo
-    );
+    const hist = notifArchive();
     const ov = document.createElement('div');
     ov.className = 'notif-side-overlay';
     let listHtml = '';
@@ -3117,11 +3039,11 @@ function showNotifHistory() {
             const d = new Date(h.ts);
             const dateStr = d.toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
             const icon = h.key && h.key.startsWith('streak') ? '🔥' : (h.key && h.key.startsWith('digest') ? '📈' : '🔔');
-            const action = h.type === 'dismiss' ? 'Закрыто' : (h.type === 'show' ? 'Показано' : 'Событие');
-            return `<div class="notif-item" style="margin-bottom:6px;"><div class="notif-status">${icon}</div><div class="notif-body"><div class="notif-name">${escapeHtml(h.title || 'Уведомление')}</div><div class="notif-sub">${action} · ${dateStr}</div></div></div>`;
+            const action = h.type === 'dismiss' ? 'Скрыто' : h.type === 'read' ? 'Прочитано' : 'Получено';
+            return `<button class="notif-item notif-entry" data-key="${escapeHtml(h.key)}" onclick="notifOpenEntry(this.dataset.key)"><span class="notif-status">${icon}</span><span class="notif-body"><span class="notif-name">${escapeHtml(h.title || 'Уведомление')}</span><span class="notif-sub">${action} · ${dateStr}</span></span><span>›</span></button>`;
         }).join('');
     }
-    ov.innerHTML = `<div class="notif-side-sheet" style="max-height:80vh;"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">📋 История уведомлений</h2><div style="color:var(--muted); font-size:0.8rem; text-align:center; margin-bottom:8px;">Последние 7 дней</div><div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">${listHtml}</div><button class="btn danger" onclick="clearNotifHistory()">🗑 Очистить историю</button><button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button></div>`;
+    ov.innerHTML = `<div class="notif-side-sheet" style="max-height:80vh;"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">📋 История уведомлений</h2><div style="color:var(--muted); font-size:0.8rem; text-align:center; margin-bottom:8px;">До 500 уведомлений</div><div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">${listHtml}</div><button class="btn danger" onclick="clearNotifHistory()">🗑 Очистить историю</button><button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button></div>`;
     document.body.appendChild(ov);
     setupSideSwipe(ov.querySelector('.notif-side-sheet'), ov);
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
@@ -9768,52 +9690,18 @@ function checkScheduledNotifications() {
     if (runState) return;
     if (hasOpenOverlay()) return;
     if (isQuietHours()) return;
+    if (typeof NO_NAV_SCREENS !== 'undefined' && NO_NAV_SCREENS.includes(document.querySelector('.screen.active')?.id)) return;
     cleanupDismissedNotifications();
     updateNotifGrabber();
-    const todayKey = formatDateKey(new Date());
-    if (DB.settings.lastNotifAutoShow === todayKey) return;
     const visible = getVisibleNotifications();
-    if (visible.length === 0) return;
-    DB.settings.lastNotifAutoShow = todayKey;
-    saveDB('settings');
-    // Log appearance
-    visible.forEach(n => logNotifHistory({ type: 'show', key: n.key, title: n.title }));
-    // Prefer specific dialog for streak
-    const streak = visible.find(n => n.type === 'streak');
-    if (streak) {
-        offerStreakGuard(streak);
-        return;
-    }
-    openNotifCenter();
-}
-async function offerStreakGuard(notif) {
-    if (hasOpenOverlay()) return;
-    const streakMatch = (notif.title || '').match(/(\d+)/);
-    const days = streakMatch ? streakMatch[1] : '';
-    const msg = days
-        ? `У вас серия из ${days} ${pluralDays(parseInt(days))} подряд!\n\nСегодня ещё не было тренировки.\nЕсли не потренируетесь — стрик сгорит.\n\nЧто делаем?`
-        : `Сегодня ещё не было активности.\nСерия под угрозой.\n\nЧто делаем?`;
-    const ok = await customConfirm(msg, {
-        title: '🔥 Стрик-гард',
-        okText: 'Понятно',
-        cancelText: 'Закрыть напоминание',
-        danger: false
+    const hist = notifRemember(visible);
+    const fresh = visible.filter(n=>{
+        const h=hist.find(h=>h.key===n.key);
+        return h && h.type==='show' && !h.autoAt;
     });
-    if (ok === false) {
-        // dismiss
-        DB.settings.dismissedUntil = DB.settings.dismissedUntil || {};
-        DB.settings.dismissedUntil[notif.key] = Date.now() + 7 * 24 * 60 * 60 * 1000;
-        saveDB('settings');
-        logNotifHistory({ type: 'dismiss', key: notif.key, title: notif.title });
-        updateNotifGrabber();
-        showToast('🔕 Напоминание о стрике закрыто');
-    } else {
-        // just acknowledge, keep in notifs
-        updateNotifGrabber();
-        // optionally open center if other notifs
-        const others = getVisibleNotifications().filter(n => n.key !== notif.key);
-        if (others.length > 0) openNotifCenter();
-    }
+    if (!fresh.length) return;
+    fresh.forEach(n=>{ const h=hist.find(h=>h.key===n.key); h.autoAt=Date.now(); });
+    notifSave(hist); openNotifCenter();
 }
 document.addEventListener('touchstart', (e) => {
     const sheet = e.target.closest('.notif-side-sheet');
@@ -10343,6 +10231,8 @@ async function cancelWorkout() {
 }
 
 window.addEventListener('load', () => {
+    setInterval(() => { if (!document.hidden) checkScheduledNotifications(); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkScheduledNotifications(); });
     setTimeout(async () => {
         try { initTabLock(); } catch(e) {}
         try {
