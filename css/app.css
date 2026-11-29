@@ -2129,3 +2129,60 @@ body.no-scroll [contenteditable="true"] {
 .notif-entry .notif-body { display:flex; flex-direction:column; min-width:0; flex:1; }
 button.notif-item.notif-entry { width:100%; flex:none; padding:12px; background:var(--card-2); border-radius:12px; }
 .notif-entry:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+.notif-details { padding: 10px 14px 14px; display:flex; flex-direction:column; gap:8px; color:var(--muted); font-size:.85rem; }
+.notif-details[hidden] { display:none; }
+.notif-card { border:1px solid var(--border-soft); border-radius:12px; background:var(--card); }
+.prog-calendar-day.rest-day .day-num { color:var(--accent); }
+.prog-calendar-day.rest-day::after { content:'🌿'; font-size:.65rem; }
+.notif-snoozed .notif-item { opacity:.58; filter:grayscale(1); }
+.prog-calendar-day.has-workouts:not(.rest-day)::after {content:'💪';font-size:.65rem;}
+.ft-dragging {opacity:.55;}.ft-drop-target {outline:2px solid var(--accent);outline-offset:-2px;}
+.week-actions>.btn {flex:1;min-width:0;}
+/* Shared notification controls: same geometry and theme color as Quick Start. */
+.notif-item .notif-control { appearance:none; -webkit-appearance:none; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; min-width:40px; flex:0 0 40px; padding:0; margin:0; border-radius:11px; background:var(--card-2); border:1px solid var(--border-soft); color:var(--text); }
+.notif-item .notif-control svg { display:block; width:20px; height:20px; stroke:currentColor; flex:none; }
+.notif-expand.is-expanded svg { transform:rotate(180deg); }
+.notif-item .notif-control:active { background:var(--card-3); }
+.ft-home-item {position:relative;min-width:0;}
+.ft-home-item.menu-wide {grid-column:1/-1;}
+.ft-home-item>.menu-btn {width:100%;height:100%;}
+.ft-home-item[hidden],.ft-home-item:has(>#home-today-banner[style*="display: none"]),.ft-home-item:has(>#streak-banner-home:empty) {display:none;}
+.ft-home-item,#day-selected-list [data-day-index] {user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;}
+.ft-home-item *,#day-selected-list [data-day-index] * {user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+.ft-dragging {cursor:grabbing!important;}
+
+.ft-home-item:has(>#home-today-banner[style*="display:none"]) {display:none;}
+
+/* 1.2.13: compact notification toolbar */
+.notif-center-sheet { overflow: hidden; max-height: 80vh; max-height: 80dvh; }
+.notif-center-sheet .notif-center-list { min-height: 0; overscroll-behavior: contain; }
+.notif-center-list > * { flex-shrink: 0; }
+.notif-center-sheet .notif-toolbar { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; flex-shrink:0; padding-top:4px; }
+.notif-center-sheet .notif-toolbar-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; width:100%; min-width:0; min-height:60px; margin:0; padding:8px 2px; border-radius:12px; color:var(--text); font-size:clamp(10px, 3vw, 12px); line-height:1.2; white-space:normal; text-align:center; }
+.notif-toolbar-btn svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.notif-toolbar-btn:disabled { opacity:.4; cursor:default; }
+.notif-management-overlay { justify-content:center; align-items:center; padding:16px; z-index:10002; }
+.notif-management-dialog { width:min(100%,390px); max-height:calc(100dvh - 48px); overflow-y:auto; background:var(--card); color:var(--text); border:1px solid var(--border-soft); border-radius:20px; padding:20px; display:flex; flex-direction:column; gap:12px; box-shadow:0 16px 50px #0005; }
+.notif-management-caption { color:var(--muted); text-align:center; font-size:.85rem; }
+.notif-management-heading { font-weight:600; border-top:1px solid var(--border-soft); padding-top:12px; }
+.notif-management-options { display:grid; gap:4px; }
+.notif-management-options label { display:flex; align-items:center; gap:12px; padding:9px 4px; cursor:pointer; }
+.notif-management-options input { accent-color:var(--accent); width:18px; height:18px; }
+.notif-restore-one { margin:6px 10px 10px; }
+
+/* Cancelled plan occurrences, both themes */
+.plan-cancelled-label { color:var(--muted); }
+#day-selected-list .plan-cancelled-card { background:var(--card); border:1px solid var(--border-soft); color:var(--muted); padding:8px 10px; gap:6px; cursor:default; }
+.plan-cancelled-card .sound-name { color:var(--muted); }
+.plan-cancelled-card .plan-cancelled-label { font-size:.75rem; }
+.plan-restore-btn { color:var(--accent); flex-shrink:0; width:auto; font-size:.75rem; }
+
+/* Calendar: cancelled plan entries, independent restore action. */
+.notif-side-sheet .notif-item.calendar-cancelled-card { background:#22242c; border:1px solid #383b45; color:#a0a3ae; }
+.calendar-cancelled-card .notif-name,.calendar-cancelled-card .notif-sub,.calendar-cancelled-card .notif-status { color:#a0a3ae; }
+.calendar-cancelled-card .notif-sub { filter:grayscale(1); }
+body.light .notif-side-sheet .notif-item.calendar-cancelled-card { background:#e8e9ed; border-color:#d5d7dd; color:#656976; }
+body.light .calendar-cancelled-card .notif-name,body.light .calendar-cancelled-card .notif-sub,body.light .calendar-cancelled-card .notif-status { color:#656976; }
+.notif-item .calendar-restore-btn { width:auto; max-width:45%; white-space:normal; margin:0; padding:8px; font-size:.75rem; line-height:1.2; color:var(--accent); background:var(--accent-soft); border:1px solid var(--accent); border-radius:10px; }
+body.light .notif-item .calendar-restore-btn { color:#21765f; border-color:#91b9aa; }
