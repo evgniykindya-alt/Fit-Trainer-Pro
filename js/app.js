@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.20';
+const APP_VERSION = '1.2.23';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -10489,41 +10489,3 @@ function initFitHomeOrder(){
 }
 window.addEventListener('load',initFitHomeOrder);
 
-// Optional, isolated viewport diagnostics. No training data is read or written.
-(() => {
-    const key = 'ft.viewportDiagnostics.v1';
-    const toggle = document.getElementById('viewport-diag-toggle');
-    const panel = document.getElementById('viewport-diag-panel');
-    const output = document.getElementById('viewport-diag-report');
-    if (!toggle || !panel || !output) return;
-    let enabled = false, history = [], timer = 0, pending = 0, probe, last = '';
-    try { const saved = JSON.parse(localStorage.getItem(key) || '{}'); enabled = saved.enabled === true; history = Array.isArray(saved.history) ? saved.history.slice(-100) : []; } catch (_) {}
-    const persist = () => { try { localStorage.setItem(key, JSON.stringify({enabled, history})); } catch (_) {} };
-    const rect = el => { if (!el) return null; const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return {top:r.top,bottom:r.bottom,height:r.height,width:r.width,display:s.display,position:s.position,paddingTop:s.paddingTop,paddingBottom:s.paddingBottom,background:s.backgroundColor}; };
-    function sample(reason, force = false) {
-        if (!enabled || !probe) return;
-        const v = window.visualViewport, nav = document.getElementById('bottom-nav'), n = rect(nav), safe = getComputedStyle(probe);
-        const data = {screen:{width:screen.width,height:screen.height,availableHeight:screen.availHeight},pixelRatio:devicePixelRatio,inner:{width:innerWidth,height:innerHeight},outerHeight:outerHeight,client:{width:document.documentElement.clientWidth,height:document.documentElement.clientHeight},visualViewport:v?{width:v.width,height:v.height,offsetTop:v.offsetTop,offsetLeft:v.offsetLeft,pageTop:v.pageTop,scale:v.scale}:null,safeArea:{top:safe.paddingTop,bottom:safe.paddingBottom,left:safe.paddingLeft,right:safe.paddingRight},cssHeights:{vh:probe.children[0].getBoundingClientRect().height,dvh:probe.children[1].getBoundingClientRect().height},app:rect(document.querySelector('.app-container')),body:rect(document.body),root:rect(document.documentElement),nav:n,navGap:n&&n.display!=='none'?{layout:innerHeight-n.bottom,visual:v?v.offsetTop+v.height-n.bottom:null,screenMinusInner:screen.height-innerHeight}:null,standalone:navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,visibility:document.visibilityState,orientation:screen.orientation?.type||window.orientation||0,keyboardFocus:/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')};
-        const signature=JSON.stringify(data);
-        if (force || signature!==last) { last=signature; history.push({time:new Date().toISOString(),reason,...data}); history=history.slice(-100); persist(); }
-        output.value=JSON.stringify({version:'1.2.20',userAgent:navigator.userAgent,latest:history[history.length-1],history},null,2);
-    }
-    function schedule(event) { if (!enabled) return; const reason=event.type; clearTimeout(pending); pending=setTimeout(()=>sample(reason,true),120); }
-    const events=['resize','orientationchange','pageshow','pagehide','focus','blur'];
-    function configure(on) {
-        enabled=on; toggle.checked=on; panel.hidden=!on;
-        clearInterval(timer); clearTimeout(pending);
-        if(on) {
-            if(!probe){probe=document.createElement('div');probe.setAttribute('aria-hidden','true');probe.style.cssText='position:fixed;top:0;left:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:content-box';for(const unit of ['vh','dvh']){const child=document.createElement('div');child.style.height='100'+unit;probe.appendChild(child);}document.body.appendChild(probe);}
-            sample('enabled/startup',true);timer=setInterval(()=>sample('poll'),1000);
-        } else { if(probe)probe.remove();probe=null; }
-        persist();
-    }
-    events.forEach(e=>window.addEventListener(e,schedule));
-    document.addEventListener('visibilitychange',()=>{if(enabled)sample('visibilitychange',true);});
-    if(window.visualViewport) ['resize','scroll'].forEach(e=>window.visualViewport.addEventListener(e,schedule));
-    toggle.addEventListener('change',()=>configure(toggle.checked));
-    document.getElementById('viewport-diag-copy').addEventListener('click',async()=>{sample('manual report',true);const status=document.getElementById('viewport-diag-status');try{await navigator.clipboard.writeText(output.value);status.textContent='Отчёт скопирован';}catch(_){output.focus();output.select();status.textContent='Выделен отчёт: скопируйте вручную';}});
-    document.getElementById('viewport-diag-clear').addEventListener('click',()=>{history=[];last='';sample('log reset',true);});
-    configure(enabled);
-})();
