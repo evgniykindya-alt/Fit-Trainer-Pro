@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.8';
+const APP_VERSION = '1.2.17';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -1145,6 +1145,7 @@ function applyHomeMenuVisibility() {
     }).length;
     const settingsBtn = document.getElementById('menu-btn-settings');
     if (settingsBtn) { settingsBtn.classList.toggle('menu-wide', (visibleNarrowCount % 2 === 0)); }
+    document.querySelectorAll('.ft-home-item').forEach(w=>{const b=w.querySelector('.menu-btn');if(!b||b.parentElement!==w)return;w.hidden=b.style.display==='none';w.classList.toggle('menu-wide',b.classList.contains('menu-wide'));});
     document.querySelectorAll('.nav-btn[data-hideable]').forEach(btn => {
         btn.style.display = DB.settings.hiddenBottomNavItems.includes(btn.dataset.hideable) ? 'none' : '';
     });
@@ -1245,14 +1246,14 @@ function processNextConfirm() {
     const finish = (r) => {
         if (resolved) return;
         resolved = true;
-        customConfirmBusy = false;
         try { if (observer) observer.disconnect(); } catch(e) {}
         const s = overlay.querySelector('.notif-side-sheet');
         if (s) s.style.transform = 'translateX(100%)';
         overlay.style.opacity = '0';
-        try { item.resolve(!!r); } catch(e) {}
         setTimeout(() => {
             try { overlay.remove(); } catch(e) {}
+            customConfirmBusy = false;
+            try { item.resolve(!!r); } catch(e) {}
             try { updateNotifGrabber(); } catch(e) {}
             setTimeout(() => processNextConfirm(), 50);
         }, 200);
@@ -2352,8 +2353,9 @@ function getWeekPlanStats(startKey, opts) {
                 ids.forEach(wid => {
                     const occIdx = occMap[wid] || 0;
                     occMap[wid] = occIdx + 1;
+                    const st = getPlanStatus(wid, date, occIdx, p.id);
+                    if(st.status==='cancelled') return;
                     planned++;
-                    const st = getPlanStatus(wid, date, occIdx);
                     if (st.status === 'done') done++;
                 });
             });
@@ -2752,7 +2754,7 @@ function cleanupDismissedNotifications() {
     let changed = false;
     Object.keys(DB.settings.dismissedUntil).forEach(k => {
         const v = DB.settings.dismissedUntil[k];
-        if (typeof v !== 'number' || v < now) { delete DB.settings.dismissedUntil[k]; changed = true; }
+        if (typeof v !== 'number' || v <= now) { delete DB.settings.dismissedUntil[k]; changed = true; }
     });
     if (changed) saveDB('settings');
 }
@@ -2765,7 +2767,7 @@ function getActiveNotifications() {
     if (DB.settings.streakGuard && !isQuietHours()) {
         const dates = getTrainingDates();
         const streak = calculateStreak(dates);
-        if (streak >= 3 && !dates.has(todayKey)) {
+        if (streak >= 3 && !dates.has(todayKey) && !isRestDate(new Date())) {
             const hour = new Date().getHours();
             if (hour >= (DB.settings.streakGuardHour || 18)) {
                 const key = `streak-guard-${todayKey}`;
@@ -2806,37 +2808,21 @@ function getActiveNotifications() {
         }
     }
     if (DB.settings.notifyScheduledWorkouts) {
-        const todays = [];
-        DB.programs.forEach(p => {
-            const week = getActiveWeek(p, new Date());
-            if (!week) return;
-            const isDeloadDay = !!(week.deloadDays && week.deloadDays[dayKey]);
-            (week.days[dayKey] || []).forEach(wid => {
-                const w = DB.workouts.find(x => x.id === wid);
-                if (w) todays.push({ workout: w, program: p, isDeload: isDeloadDay });
-            });
-        });
-        const todayHistory = DB.history.filter(r => formatDateKey(new Date(r.startTime)) === todayKey);
-        const completedCounts = {};
-        todayHistory.forEach(r => { if (r.workoutId) completedCounts[r.workoutId] = (completedCounts[r.workoutId] || 0) + 1; });
-        const tempCounts = { ...completedCounts };
-        const pending = [];
-        for (const t of todays) {
-            const id = t.workout.id;
-            if ((tempCounts[id] || 0) > 0) tempCounts[id]--;
-            else pending.push(t);
+        for (const t of planSlots(new Date())) {
+            if (!t.workout || getPlanStatus(t.wid,new Date(),t.occurrence).status !== 'pending') continue;
+            if (saved && formatDateKey(new Date(saved.startTime))===todayKey && saved.workoutId === t.wid && !list.some(n=>n.type==='plan' && n.workout.id===t.wid) && !list.some(n=>n.type==='resume' && n.planMatched)) { const resume=list.find(n=>n.type==='resume'); if(resume){resume.planMatched=true;continue;} }
+            list.push({...t,type:'plan',dismissed:!!(dismissed[t.key] && dismissed[t.key]>now)});
         }
-        const pendingCounts = {};
-        pending.forEach(t => {
-            const id = t.workout.id;
-            const occurrence = pendingCounts[id] || 0;
-            pendingCounts[id] = occurrence + 1;
-            const key = `plan-${todayKey}-${id}-${occurrence}`;
-            const isDismissed = !!(dismissed[key] && dismissed[key] > now);
-            list.push({ type: 'plan', key, workout: t.workout, program: t.program, dismissed: isDismissed, isDeload: !!t.isDeload });
-        });
+    }
+    if (DB.settings.measureReminder && !isQuietHours() && measurementReminderDue(new Date(), DB.settings.measureReminderTime, DB.measurements)) {
+        const key = 'measure-'+todayKey;
+        list.push({type:'measure',key,title:'Сегодня ещё не было замера веса',icon:'📏',dismissed:!!(dismissed[key] && dismissed[key]>now)});
     }
     return list;
+}
+function measurementReminderDue(now,time,records) {
+    const clock = /^([01]\d|2[0-3]):[0-5]\d$/.test(time||'') ? time : '12:00';
+    return formatClock(now).slice(0,5) >= clock && !(records||[]).some(m=>m.date===formatDateKey(now)&&Number(m.weight)>0);
 }
 function getVisibleNotifications() { return getActiveNotifications().filter(n => !n.dismissed && !notifHidden(n)); }
 function updateNotifGrabber() {
@@ -2901,7 +2887,7 @@ function notifRemember(list) {
     const hist = notifArchive();
     let changed = false;
     for (const n of list) {
-        if (hist.some(h => h.key === n.key)) continue;
+        if (hist.some(h => h.key === n.key) || DB.settings.notifClearedKeys?.[n.key]) continue;
         const h = { key:n.key, title:n.title || n.workout?.name || 'Тренировка', kind:n.type, ts:Date.now(), type:'show', weekStartKey:n.weekStartKey, program:n.program?.name };
         if (n.type === 'digest') {
             const records = getWeekRecords(n.weekStartKey);
@@ -2913,6 +2899,7 @@ function notifRemember(list) {
     return hist;
 }
 function logNotifHistory(entry) {
+    if (DB.settings.notifClearedKeys?.[entry.key]) return;
     const hist = notifArchive();
     const h = hist.find(h=>h.key===entry.key);
     if (h) { h.type=entry.type; } else hist.unshift({...entry,ts:Date.now()});
@@ -2933,42 +2920,110 @@ function notifOpenEntry(key) {
     const msg = kind === 'streak' ? `${h.title}\n\nНа момент напоминания серия тренировок была под угрозой. Это сохранённое уведомление.` : `${h.title || 'Тренировка'}${h.program ? '\nПрограмма: '+h.program : ''}\n\nУведомление от ${new Date(h.ts).toLocaleString('ru-RU')}`;
     customConfirm(msg,{title:kind==='streak'?'🔥 Стрик-гард':'Уведомление',okText:'Понятно',cancelText:'Закрыть',danger:false});
 }
-function notifHide(key,btn) {
+async function notifHide(key,btn) {
+    if (btn.disabled) return;
+    const n = getActiveNotifications().find(x=>x.key===key);
+    if (n?.type==='resume') { await notifCancelResume(btn,key); return; }
+    if (!n) return;
+    if (n.type !== 'plan') { openNotifManagement(n,btn); return; }
+    if (n?.type==='plan') {
+        btn.disabled=true;
+        const ok=await customConfirm('Вы хотите отменить плановую тренировку «'+n.workout.name+'»? Она не будет учитываться в статистике.',{title:'Отмена тренировки',okText:'Отменить тренировку',cancelText:'Оставить'});
+        btn.disabled=false;
+        if(!ok || !getActiveNotifications().some(x=>x.key===key)) return;
+        (DB.settings.cancelledPlans ||= {})[key]=Date.now();
+        saveDB('settings');
+        renderHomeTodayBanner(); renderPrograms();
+    }
     notifRemember(getActiveNotifications());
     DB.settings.notifHidden = DB.settings.notifHidden || {};
     DB.settings.notifHidden[key] = Date.now();
-    saveDB('settings'); logNotifHistory({key,type:'dismiss'});
+    saveDB('settings'); logNotifHistory({key,type:n?.type==='plan'?'cancel':'dismiss'});
     btn.closest('.notif-side-overlay')?.remove(); updateNotifGrabber(); openNotifCenter();
+}
+const INDIVIDUAL_NOTIF_DELAYS = [0.5,1,2,4,24];
+function individualNotifDeadline(hours, now = Date.now()) {
+    return INDIVIDUAL_NOTIF_DELAYS.includes(hours) ? now + hours * 3600000 : null;
+}
+function refreshNotifCenter() {
+    const ov=document.querySelector('.notif-center-sheet')?.closest('.notif-side-overlay');
+    if (!ov) { updateNotifGrabber(); return; }
+    const scroll=ov.querySelector('.notif-center-list')?.scrollTop || 0;
+    ov.remove(); updateNotifGrabber(); openNotifCenter();
+    const list=document.querySelector('.notif-center-list'); if(list) list.scrollTop=scroll;
+}
+function applyIndividualNotif(key, action, hours) {
+    const n=getActiveNotifications().find(x=>x.key===key && !notifHidden(x));
+    if (!n || ['plan','resume'].includes(n.type)) return false;
+    const until=individualNotifDeadline(hours);
+    if (!['hide','snooze','restore'].includes(action) || (action==='snooze' && until===null)) return false;
+    notifRemember([n]);
+    const dismissed=DB.settings.dismissedUntil ||= {};
+    if(action==='hide') { (DB.settings.notifHidden ||= {})[key]=Date.now(); delete dismissed[key]; logNotifHistory({key,type:'dismiss'}); }
+    else if(action==='restore') { delete dismissed[key]; logNotifHistory({key,type:'read'}); }
+    else { dismissed[key]=until; const hist=notifArchive(); const h=hist.find(x=>x.key===key); if(h){h.type='show';delete h.autoAt;notifSave(hist);} }
+    saveDB('settings'); return true;
+}
+function openNotifManagement(n,btn) {
+    if(document.querySelector('.notif-management-overlay')) return;
+    const ov=document.createElement('div'); ov.className='notif-side-overlay notif-management-overlay';
+    const title=escapeHtml(n.title || 'Уведомление');
+    ov.innerHTML=`<div class="notif-management-dialog" role="dialog" aria-modal="true" aria-labelledby="notif-management-title"><h2 class="sheet-title" id="notif-management-title">Управление уведомлением</h2><div class="notif-management-caption">${title}</div><button class="btn ghost" data-action="hide">Скрыть уведомление</button><div class="notif-management-caption">Переместить в историю</div><div class="notif-management-heading">Напомнить позже</div><div class="notif-management-options">${INDIVIDUAL_NOTIF_DELAYS.map((h,i)=>`<label><input type="radio" name="individual-notif-delay" value="${h}" ${h===2?'checked':''}>${['Через 30 минут','Через 1 час','Через 2 часа','Через 4 часа','Через 24 часа'][i]}</label>`).join('')}</div><button class="btn accent" data-action="snooze">Отложить уведомление</button><button class="btn ghost" data-action="cancel">Отмена</button></div>`;
+    const close=()=>{ov.remove();btn.focus();}; ov._ftOnDismiss=close;
+    ov.addEventListener('click',e=>{if(e.target===ov){close();return;} const action=e.target.closest('[data-action]')?.dataset.action;if(!action)return;if(action==='cancel'){close();return;}const hours=Number(ov.querySelector('input:checked')?.value);const ok=applyIndividualNotif(n.key,action,hours);close();refreshNotifCenter();if(ok)showToast(action==='hide'?'Уведомление скрыто':hours===0.5?'Уведомление отложено на 30 минут':`Уведомление отложено на ${hours} ч`);});
+    ov.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}});
+    document.body.appendChild(ov); ov.querySelector('[data-action="cancel"]').focus();
+}
+function restoreIndividualNotif(btn) {
+    if(applyIndividualNotif(btn.dataset.key,'restore')) {refreshNotifCenter();showToast('Уведомление включено');}
+}
+function restoreSnoozedNotifications(btn) {
+    getActiveNotifications().filter(n=>n.dismissed).forEach(n=>delete DB.settings.dismissedUntil[n.key]);
+    saveDB('settings'); btn.closest('.notif-side-overlay').remove(); updateNotifGrabber(); openNotifCenter();
+}
+function notifDetails(n) {
+    if(n.type==='digest') return `<div class="notif-details"><button class="btn accent small" onclick="showWeekActivityDetail('${escapeHtml(n.weekStartKey)}')">Посмотреть отчёт</button></div>`;
+    if(n.type==='streak') return `<div class="notif-details">Сегодня ещё нет завершённой тренировки. Запланированный день отдыха сохраняет серию.</div>`;
+    if(n.type==='measure') return `<div class="notif-details"><button class="btn accent small" onclick="this.closest('.notif-side-overlay').remove(); showScreen('screen-measurements'); measurementsActiveMetric='weight'; openMeasurementForm()">Добавить замер</button></div>`;
+    const saved=n.type==='resume'?loadSavedRunState():null;
+    const w=saved?.workoutSnapshot || n.workout || DB.workouts.find(x=>x.id===saved?.workoutId);
+    const exercises=w?.exercises || [];
+    const current=exercises[saved?.index || 0];
+    return `<div class="notif-details"><div>${exercises.length} элементов тренировки</div>${saved?`<div>Начата: ${escapeHtml(new Date(saved.startTime).toLocaleString('ru-RU'))}</div><div>Текущий этап: ${escapeHtml(current?.name || 'Подготовка')} · ${Math.min((saved.index||0)+1,exercises.length)} / ${exercises.length}</div>`:`<div>${escapeHtml(exercises.slice(0,5).map(e=>e.name||e.type).join(' · '))}${exercises.length>5?' …':''}</div>`}<button class="btn accent small" onclick="${saved?'notifOpenResume(this)':`notifStartPlan(${n.workout.id},this,${!!n.isDeload})`}">${saved?'Продолжить':'Начать тренировку'}</button></div>`;
 }
 function openNotifCenter() {
     if (hasOpenOverlay()) return;
     cleanupDismissedNotifications();
     const all = getActiveNotifications(); notifRemember(all);
-    const visible = all.filter(n=>!n.dismissed && !notifHidden(n));
+    const visible = all.filter(n=>!notifHidden(n));
     let html = visible.map(n=>{
         const title = escapeHtml(n.title || n.workout?.name || 'Тренировка');
         const key = escapeHtml(n.key);
-        const sub = n.type==='streak'?'Вечернее напоминание':n.type==='digest'?'Посмотреть отчёт':n.type==='resume'?'Незавершённая тренировка':escapeHtml(n.program?.name || 'План на сегодня');
-        const action = n.type==='resume'?`<button class="icon-btn" onclick="notifOpenResume(this)" aria-label="Продолжить">▶</button>`:n.type==='plan'?`<button class="icon-btn" onclick="notifStartPlan(${n.workout.id},this,${!!n.isDeload})" aria-label="Начать">▶</button>`:'';
-        return `<div class="notif-item"><button class="notif-entry" data-key="${key}" onclick="notifOpenEntry(this.dataset.key)"><span class="notif-status">${n.icon || (n.type==='resume'?'⏰':'📅')}</span><span class="notif-body"><span class="notif-name">${title}</span><span class="notif-sub">${sub}</span></span></button>${action}<button class="icon-btn" data-key="${key}" onclick="notifHide(this.dataset.key,this)" aria-label="Скрыть уведомление">✕</button></div>`;
+        const sub = n.dismissed?'Отложено до '+new Date(DB.settings.dismissedUntil[n.key]).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):n.type==='measure'?'':n.type==='streak'?'Вечернее напоминание':n.type==='digest'?'Посмотреть отчёт':n.type==='resume'?'Незавершённая тренировка':escapeHtml(n.program?.name || 'План на сегодня');
+        const expandable=['plan','resume','measure','digest','streak'].includes(n.type);
+        const body=`<span class="notif-status">${n.icon || (n.type==='resume'?'⏰':'📅')}</span><span class="notif-body"><span class="notif-name">${title}</span>${sub?`<span class="notif-sub">${sub}</span>`:''}</span>`;
+        const entry=expandable?`<button class="notif-entry" aria-expanded="false" onclick="const d=this.closest('.notif-card').querySelector('.notif-details'); d.hidden=!d.hidden; this.setAttribute('aria-expanded',String(!d.hidden)); const b=this.nextElementSibling; if(b?.classList.contains('notif-expand')){b.classList.toggle('is-expanded',!d.hidden);b.setAttribute('aria-expanded',String(!d.hidden))}">${body}</button>`:n.type==='digest'?`<button class="notif-entry" data-key="${key}" onclick="showWeekActivityDetail('${n.weekStartKey}')">${body}<span>›</span></button>`:`<div class="notif-entry" style="cursor:default">${body}</div>`;
+        return `<div class="notif-card ${n.dismissed?'notif-snoozed':''}"><div class="notif-item">${entry}${expandable?`<button class="icon-toggle-btn notif-control notif-expand" aria-expanded="false" aria-label="Подробности" onclick="this.previousElementSibling.click()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>`:''}<button class="icon-toggle-btn notif-control" data-key="${key}" onclick="notifHide(this.dataset.key,this)" aria-label="${['plan','resume'].includes(n.type)?'Отменить тренировку':'Управление уведомлением'}"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${expandable?notifDetails(n).replace('class="notif-details"','class="notif-details" hidden'):''}${n.dismissed&&!['plan','resume'].includes(n.type)?`<button class="btn ghost small notif-restore-one" data-key="${key}" onclick="restoreIndividualNotif(this)">Включить уведомление</button>`:''}</div>`;
     }).join('');
     if (!html) html='<div style="text-align:center;color:var(--muted);padding:32px 16px;">Нет новых уведомлений. Старые доступны в истории.</div>';
     const hours=DB.settings.snoozeDuration||2;
-    const actionBtns=visible.length?`<button class="btn ghost" onclick="snoozeAllNotifications(this)">Позже (${hours} ч)</button>`:'';
+    const restore=visible.some(n=>n.dismissed);
+    const actionBtns=`<button class="btn ghost notif-toolbar-btn" ${visible.length?'':'disabled'} onclick="${restore?'restoreSnoozedNotifications':'snoozeAllNotifications'}(this)"><svg viewBox="0 0 24 24" aria-hidden="true">${restore?'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>':'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}</svg><span>${restore?'Включить':`Позже (${hours} ч)`}</span></button>`;
     const ov = document.createElement('div');
     ov.className = 'notif-side-overlay';
-    ov.innerHTML = `<div class="notif-side-sheet">
+    ov.dataset.notifSignature=visible.map(n=>n.key+':'+n.dismissed).join('|');
+    ov.innerHTML = `<div class="notif-side-sheet notif-center-sheet">
         <div class="notif-side-grabber" id="active-notif-grabber"><div class="notif-side-grabber-bar"></div></div>
         <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; flex-shrink: 0;">
             <div style="width: 36px;"></div>
             <h2 style="margin:0; font-size:1.2rem; font-weight:700; text-align:center; flex:1;">Уведомления</h2>
             <button class="icon-btn" style="background:var(--card-2); border:none; color:var(--text); width:36px; height:36px; border-radius:10px; font-size:1.2rem; cursor:pointer;" onclick="this.closest('.notif-side-overlay').remove(); updateNotifGrabber();">✕</button>
         </div>
-        <div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right: 4px;">${html}</div>
-        <div class="sheet-fixed-bottom" style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 4px;">
+        <div class="sheet-scroll-area notif-center-list" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right: 4px;">${html}</div>
+        <div class="sheet-fixed-bottom notif-toolbar">
             ${actionBtns}
-            <button class="btn ghost" onclick="showNotifHistory()">📋 История уведомлений</button>
-            <button class="btn ghost" onclick="openNotifSettings(this)" style="font-size:0.9rem;">⚙️ Настройки уведомлений</button>
+            <button class="btn ghost notif-toolbar-btn" onclick="showNotifHistory()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5M12 7v5l4 2"/></svg><span>История</span></button>
+            <button class="btn ghost notif-toolbar-btn" onclick="openNotifSettings(this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.6 2.5 2 .9 2.3-1.3 2 3.5-1.8 1.8v2.4l1.8 1.8-2 3.5-2.3-1.3-2 .9L14 21h-4l-.6-2.5-2-.9-2.3 1.3-2-3.5 1.8-1.8v-2.4L3.1 8.6l2-3.5 2.3 1.3 2-.9z"/><circle cx="12" cy="12" r="3"/></svg><span>Настройки</span></button>
         </div>
     </div>`;
     document.body.appendChild(ov);
@@ -2995,16 +3050,32 @@ function notifOpenResume(btn) {
     if (!w && !hasTemp) { showToast('Тренировка удалена'); clearSavedRunState(); return; }
     restoreRunState(saved);
 }
-function notifCancelResume(btn) {
-    const ov = btn.closest('.notif-side-overlay');
-    if (ov) { ov.remove(); updateNotifGrabber(); }
-    clearSavedRunState();
-    if (runState) { stopTickInterval(); stopRestAlarm(); stopExerciseAlarm(); releaseWakeLock(); runState = null; }
-    disableExitProtection();
+async function notifCancelResume(btn,key) {
+    if (btn.disabled) return;
+    const saved = loadSavedRunState();
+    if (!saved) return;
+    const identity = 'resume-' + String(saved.startTime || saved.workoutId);
+    if (key && key !== identity) return;
+    btn.disabled = true;
+    let ok;
+    try { ok = await customConfirm('Отменить тренировку?\n\nДанные НЕ сохранятся в историю.', {title:'Отменить тренировку',okText:'✕ Отменить',cancelText:'Продолжить',danger:true}); }
+    finally { btn.disabled = false; }
+    if (!ok) return;
+    const current = loadSavedRunState();
+    if (!current || 'resume-' + String(current.startTime || current.workoutId) !== identity) return;
+    notifRemember(getActiveNotifications());
+    logNotifHistory({key:identity,type:'cancel'});
+    if (DB.settings.dismissedUntil) delete DB.settings.dismissedUntil[identity];
+    if (DB.settings.notifHidden) delete DB.settings.notifHidden[identity];
+    saveDB('settings');
+    if (runState?.countdownInterval) clearInterval(runState.countdownInterval);
+    forceClearRunState();
+    btn.closest('.notif-side-overlay')?.remove();
+    if (document.querySelector('.screen.active')?.id === 'screen-run') showScreen('screen-home');
+    updateNotifGrabber(); openNotifCenter();
     showToast('❌ Тренировка отменена');
-    // Возврат на главный — отмена из уведомлений не должна кидать в список тренировок
-    showScreen('screen-home');
 }
+
 function snoozeAllNotifications(btn) {
     const list = getVisibleNotifications();
     DB.settings.dismissedUntil = DB.settings.dismissedUntil || {};
@@ -3015,7 +3086,7 @@ function snoozeAllNotifications(btn) {
     DB.settings.lastNotifAutoShow = '';
     saveDB('settings');
     const ov = btn.closest('.notif-side-overlay');
-    if (ov) { ov.remove(); updateNotifGrabber(); }
+    if (ov) { ov.remove(); updateNotifGrabber(); openNotifCenter(); }
     showToast(hours === 24 ? 'Напомним завтра' : `Напомним через ${hours} ${hours === 1 ? 'час' : 'ч'}`);
 }
 function openNotifSettings(btn) {
@@ -3028,9 +3099,11 @@ function openNotifSettings(btn) {
     }, 100);
 }
 function showNotifHistory() {
+    if(document.getElementById("notif-history-overlay")) return;
     const hist = notifArchive();
     const ov = document.createElement('div');
     ov.className = 'notif-side-overlay';
+    ov.id='notif-history-overlay';
     let listHtml = '';
     if (hist.length === 0) {
         listHtml = '<div style="text-align:center; color:var(--muted); padding:32px 16px;">История пуста</div>';
@@ -3039,25 +3112,25 @@ function showNotifHistory() {
             const d = new Date(h.ts);
             const dateStr = d.toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
             const icon = h.key && h.key.startsWith('streak') ? '🔥' : (h.key && h.key.startsWith('digest') ? '📈' : '🔔');
-            const action = h.type === 'dismiss' ? 'Скрыто' : h.type === 'read' ? 'Прочитано' : 'Получено';
-            return `<button class="notif-item notif-entry" data-key="${escapeHtml(h.key)}" onclick="notifOpenEntry(this.dataset.key)"><span class="notif-status">${icon}</span><span class="notif-body"><span class="notif-name">${escapeHtml(h.title || 'Уведомление')}</span><span class="notif-sub">${action} · ${dateStr}</span></span><span>›</span></button>`;
+            const action = h.type === 'cancel' ? 'Отменено' : h.type === 'dismiss' ? 'Скрыто' : h.type === 'read' ? 'Прочитано' : 'Получено';
+            return `<${h.kind==='digest'?'button':'div'} class="notif-item notif-entry" ${h.kind==='digest'?`data-key="${escapeHtml(h.key)}" onclick="notifOpenEntry(this.dataset.key)"`:'style="cursor:default"'}><span class="notif-status">${icon}</span><span class="notif-body"><span class="notif-name">${escapeHtml(h.title || 'Уведомление')}</span><span class="notif-sub">${action} · ${dateStr}</span></span>${h.kind==='digest'?'<span>›</span>':''}</${h.kind==='digest'?'button':'div'}>`;
         }).join('');
     }
-    ov.innerHTML = `<div class="notif-side-sheet" style="max-height:80vh;"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">📋 История уведомлений</h2><div style="color:var(--muted); font-size:0.8rem; text-align:center; margin-bottom:8px;">До 500 уведомлений</div><div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">${listHtml}</div><button class="btn danger" onclick="clearNotifHistory()">🗑 Очистить историю</button><button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button></div>`;
+    ov.innerHTML = `<div class="notif-side-sheet" style="max-height:80vh;"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">📋 История уведомлений</h2><div style="color:var(--muted); font-size:0.8rem; text-align:center; margin-bottom:8px;">До 500 уведомлений</div><div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">${listHtml}</div><button class="btn danger" onclick="clearNotifHistory(this)" ${hist.length?'':'disabled'}>🗑 Очистить историю</button><button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button></div>`;
     document.body.appendChild(ov);
     setupSideSwipe(ov.querySelector('.notif-side-sheet'), ov);
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
 }
-async function clearNotifHistory() {
-    const ok = await customConfirm('Удалить всю историю уведомлений?', { title: 'Очистить историю', okText: '🗑 Очистить', cancelText: 'Отмена', danger: true });
-    if (!ok) return;
-    try { localStorage.removeItem('ft_notif_history'); } catch(e) {}
-    const overlays = document.querySelectorAll('.notif-side-overlay');
-    const ov = overlays.length ? overlays[overlays.length - 1] : null;
-    if (ov) ov.remove();
-    updateNotifGrabber();
-    showToast('🗑 История уведомлений очищена');
-    showNotifHistory();
+async function clearNotifHistory(btn) {
+    if(btn.disabled) return; btn.disabled=true;
+    const ok=await customConfirm('Удалить всю историю уведомлений?',{title:'Очистить историю',okText:'Очистить',danger:true});
+    if(!ok){btn.disabled=false;return;}
+    const keys=DB.settings.notifClearedKeys ||= {};
+    [...notifArchive(),...getActiveNotifications()].forEach(n=>keys[n.key]=Date.now());
+    saveDB('settings');
+    try {localStorage.removeItem('ft_notif_history');} catch(e){btn.disabled=false;showToast('Не удалось очистить историю');return;}
+    document.getElementById('notif-history-overlay')?.remove();
+    showNotifHistory(); showToast('История уведомлений очищена');
 }
 
 async function offerResumeSavedSession() {
@@ -3362,11 +3435,69 @@ function closeSettings() {
     if (target === "screen-editor" && !editorUsesPersonalSettings) initWorkoutSettingsFields(null);
 }
 
+// Screen history is independent of browser history and never reopens stale editors or runs.
+const swipeScreens = new Set(['screen-home','screen-workouts','screen-templates','screen-programs','screen-activity','screen-history','screen-measurements','screen-settings']);
+let swipeTrail = [], swipeIndex = -1, swipeReplay = false;
+function recordSwipeScreen(prev,id) {
+    if (swipeReplay || prev === id) return;
+    if (!swipeScreens.has(id) || (prev && !swipeScreens.has(prev))) { swipeTrail = swipeScreens.has(id)?[id]:[]; swipeIndex=swipeTrail.length-1; return; }
+    if (swipeIndex < 0 || swipeTrail[swipeIndex] !== prev) { swipeTrail=prev?[prev]:[]; swipeIndex=swipeTrail.length-1; }
+    swipeTrail.splice(swipeIndex+1); swipeTrail.push(id); swipeIndex=swipeTrail.length-1;
+    if (swipeTrail.length>50) { swipeTrail.shift(); swipeIndex--; }
+}
+function swipeDirection(x,y,endX,endY,width) {
+    const dx=endX-x,dy=endY-y;
+    if (Math.abs(dx)<70 || Math.abs(dx)<Math.abs(dy)*1.7) return 0;
+    return x<=30 && dx>0 ? -1 : x>=width-30 && dx<0 ? 1 : 0;
+}
+function performScreenSwipe(direction) {
+    if (direction===-1 && hasOpenOverlay()) {
+        const overlays=document.querySelectorAll('.notif-side-overlay');
+        const top=overlays[overlays.length-1];
+        if (!top || document.querySelector('.multi-tab-warning,.bottom-sheet-overlay')) return;
+        if (top.dataset.ftConfirm==='1') top.querySelector('#cc-cancel')?.click();
+        else closeTopSheet();
+        return;
+    }
+    if (hasOpenOverlay() || isWorkoutActive()) return;
+    const active=document.querySelector('.screen.active')?.id;
+    if (!swipeScreens.has(active) || swipeTrail[swipeIndex]!==active) return;
+    const next=swipeIndex+direction;
+    if (next<0 || next>=swipeTrail.length) return;
+    swipeReplay=true;
+    try { showScreen(swipeTrail[next]); swipeIndex=next; } finally { swipeReplay=false; }
+}
+let edgeTouch=null;
+document.addEventListener('touchstart',e=>{
+    edgeTouch=null;
+    if (DB.settings.swipeNavigation===false || e.touches.length!==1 || e.target.closest('input,textarea,select,button,a,canvas,svg,.notif-grabber,.notif-side-grabber,.swipe-container,.swipe-action-container,[draggable=true]')) return;
+    const t=e.touches[0],w=window.innerWidth;
+    if (t.clientX>30 && t.clientX<w-30) return;
+    edgeTouch={x:t.clientX,y:t.clientY,w,id:t.identifier,locked:false,ts:Date.now()};
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+    if (!edgeTouch || e.touches.length!==1) { edgeTouch=null; return; }
+    const t=e.touches[0],dx=t.clientX-edgeTouch.x,dy=t.clientY-edgeTouch.y;
+    if (!edgeTouch.locked && (Date.now()-edgeTouch.ts>300 || document.querySelector(".ft-dragging"))) {edgeTouch=null;return;}
+    if (!edgeTouch.locked && Math.abs(dy)>12 && Math.abs(dy)>Math.abs(dx)) {edgeTouch=null;return;}
+    if (Math.abs(dx)>14 && Math.abs(dx)>Math.abs(dy)*1.7) edgeTouch.locked=true;
+    if (edgeTouch.locked && e.cancelable) e.preventDefault();
+},{passive:false});
+document.addEventListener('touchcancel',()=>{edgeTouch=null;},{passive:true});
+document.addEventListener('touchend',e=>{
+    const start=edgeTouch;edgeTouch=null;
+    if (!start || !start.locked || DB.settings.swipeNavigation===false) return;
+    const t=Array.from(e.changedTouches).find(t=>t.identifier===start.id);
+    if (!t) return;
+    const dir=swipeDirection(start.x,start.y,t.clientX,t.clientY,start.w);
+    if (dir && !document.querySelector(".ft-dragging")) performScreenSwipe(dir);
+},{passive:true});
 function showScreen(id) {
     const targetScreen = document.getElementById(id);
     if (!targetScreen) { console.warn('[showScreen] not found:', id); return; }
     const prevActive = document.querySelector('.screen.active');
     const prevId = prevActive ? prevActive.id : null;
+    recordSwipeScreen(prevId,id);
     if (prevId === 'screen-workouts' && id !== 'screen-workouts') { resetWorkoutFilters(); exitWorkoutsBulkMode(); }
     if (prevId === 'screen-history' && id !== 'screen-history') { resetHistoryFilters(); exitHistoryBulkMode(); }
     if (prevId === 'screen-templates' && id !== 'screen-templates') exitTemplatesBulkMode();
@@ -3802,20 +3933,9 @@ function renderHomeTodayBanner() {
     if (!banner) return;
     try {
         const todayKey = getTodayKey(), todayDate = new Date(), todayDateKey = formatDateKey(todayDate);
-        const todays = [];
-        DB.programs.forEach(p => {
-            const week = getActiveWeek(p, todayDate);
-            if (!week) return;
-            const isDeloadDay = !!(week.deloadDays && week.deloadDays[todayKey]);
-            (week.days[todayKey] || []).forEach(wid => { const w = DB.workouts.find(x => x.id === wid); if (w) todays.push({ workout: w, program: p, isDeload: isDeloadDay }); });
-        });
-        if (todays.length === 0) { banner.style.display = 'none'; return; }
-        const todayHistory = DB.history.filter(r => formatDateKey(new Date(r.startTime)) === todayDateKey);
-        const completedCounts = {};
-        todayHistory.forEach(r => { if (r.workoutId) completedCounts[r.workoutId] = (completedCounts[r.workoutId] || 0) + 1; });
-        const tempCounts = { ...completedCounts };
-        const pending = [];
-        for (const t of todays) { const id = t.workout.id; if ((tempCounts[id] || 0) > 0) tempCounts[id]--; else pending.push(t); }
+        const todays=planSlots(todayDate).filter(t=>t.workout&&!t.cancelled);
+        const pending=todays.filter(t=>getPlanStatus(t.wid,todayDate,t.occurrence).status==='pending');
+        if(!todays.length){banner.style.display=isRestDate(todayDate)?'block':'none';banner.innerHTML='<div class="card">🌿 Сегодня день отдыха</div>';return;}
         if (pending.length === 0) {
             const isCollapsed = !!DB.settings.homePlanCollapsed;
             const icon = isCollapsed
@@ -3865,19 +3985,8 @@ function renderHomeTodayBanner() {
 function cycleHomeExercise(dir) {
     try {
         const todayKey = getTodayKey(), todayDate = new Date(), todayDateKey = formatDateKey(todayDate);
-        const todays = [];
-        DB.programs.forEach(p => {
-            const week = getActiveWeek(p, todayDate);
-            if (!week) return;
-            const isDeloadDay = !!(week.deloadDays && week.deloadDays[todayKey]);
-            (week.days[todayKey] || []).forEach(wid => { const w = DB.workouts.find(x => x.id === wid); if (w) todays.push({ workout: w, program: p, isDeload: isDeloadDay }); });
-        });
-        const todayHistory = DB.history.filter(r => formatDateKey(new Date(r.startTime)) === todayDateKey);
-        const completedCounts = {};
-        todayHistory.forEach(r => { if (r.workoutId) completedCounts[r.workoutId] = (completedCounts[r.workoutId] || 0) + 1; });
-        const tempCounts = { ...completedCounts };
-        const pending = [];
-        for (const t of todays) { const id = t.workout.id; if ((tempCounts[id] || 0) > 0) tempCounts[id]--; else pending.push(t); }
+        const todays=planSlots(todayDate).filter(t=>t.workout&&!t.cancelled);
+        const pending=todays.filter(t=>getPlanStatus(t.wid,todayDate,t.occurrence).status==='pending');
         if (pending.length <= 1) return;
         homeSelectedExerciseIndex = (homeSelectedExerciseIndex + dir + pending.length) % pending.length;
         renderHomeTodayBanner();
@@ -3885,16 +3994,11 @@ function cycleHomeExercise(dir) {
 }
 function getTrainingDates() { const s = new Set(); DB.history.forEach(r => { try { s.add(formatDateKey(new Date(r.startTime))); } catch(e) {} }); return s; }
 function calculateStreak(dates) {
-    if (dates.size === 0) return 0;
-    const today = new Date(); today.setHours(0,0,0,0);
-    const todayKey = formatDateKey(today), yKey = formatDateKey(addDays(today, -1));
-    let start = null;
-    if (dates.has(todayKey)) start = today;
-    else if (dates.has(yKey)) start = addDays(today, -1);
-    else return 0;
-    let s = 0, cur = start;
-    while (dates.has(formatDateKey(cur))) { s++; cur = addDays(cur, -1); }
-    return s;
+    if (!dates.size) return 0;
+    let cur=new Date(), count=0;
+    if(!dates.has(formatDateKey(cur)) && !isRestDate(cur)) cur=addDays(cur,-1);
+    while(dates.has(formatDateKey(cur)) || isRestDate(cur)) {if(dates.has(formatDateKey(cur)))count++;cur=addDays(cur,-1);}
+    return count;
 }
 function calculateRecordStreak(dates) {
     if (dates.size === 0) return 0;
@@ -4273,13 +4377,37 @@ function closeTopSheet() {
     updateNotifGrabber();
 }
 
-function getPlanStatus(workoutId, date, occurrenceIndex = 0) {
+function planSlots(date) {
+    const slots = [], counts = {};
+    const dateKey = formatDateKey(date);
+    DB.programs.forEach(program => {
+        const week = getActiveWeek(program, date);
+        if (!week) return;
+        const dk = programWeekDayKey(week,date);
+        const local = {};
+        (week.days[dk] || []).forEach(wid => {
+            const index = local[wid] || 0; local[wid] = index+1;
+            const occurrence = counts[wid] || 0; counts[wid] = occurrence+1;
+            const key = `plan-${dateKey}-${program.id}-${wid}-${index}`;
+            slots.push({key, wid, occurrence, index, program, workout:DB.workouts.find(w=>w.id===wid), isDeload:!!week.deloadDays?.[dk], cancelled:!!DB.settings.cancelledPlans?.[key]});
+        });
+    });
+    return slots;
+}
+function isRestDate(date) {
+    return DB.programs.some(p=>{const w=getActiveWeek(p,date);return w?.restDays?.[programWeekDayKey(w,date)];}) && !planSlots(date).some(x=>!x.cancelled);
+}
+function getPlanStatus(workoutId, date, occurrenceIndex = 0, programId = null) {
     try {
         const dateKey = formatDateKey(date);
         const todayKey = formatDateKey(new Date());
         const records = DB.history
             .filter(r => r.workoutId === workoutId && formatDateKey(new Date(r.startTime)) === dateKey)
             .sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+        const slots = planSlots(date).filter(x=>x.wid===workoutId);
+        const slot = programId == null ? slots[occurrenceIndex] : slots.find(x=>x.program.id===programId && x.index===occurrenceIndex);
+        if (slot?.cancelled) return {status:'cancelled'};
+        if (slot) occurrenceIndex = slots.filter(x=>!x.cancelled).indexOf(slot);
         if (occurrenceIndex < records.length) return { status: 'done', time: formatClock(new Date(records[occurrenceIndex].startTime)), recordId: records[occurrenceIndex].id };
         if (dateKey < todayKey) return { status: 'missed' };
         if (dateKey === todayKey) return { status: 'pending' };
@@ -4902,7 +5030,7 @@ function saveMeasurement() {
         saveDB('measurements');
         closeMeasurementForm();
         renderMeasurements();
-        showToast('✅ Замер обновлён');
+        updateNotifGrabber(); showToast('✅ Замер обновлён');
     } else {
         const rec = { id: Date.now(), date: dateVal };
         MEASURE_METRICS.forEach(meta => {
@@ -4913,7 +5041,7 @@ function saveMeasurement() {
         saveDB('measurements');
         closeMeasurementForm();
         renderMeasurements();
-        showToast('✅ Замер сохранён');
+        updateNotifGrabber(); showToast('✅ Замер сохранён');
     }
 }
 async function deleteMeasurement(id) {
@@ -5175,6 +5303,10 @@ async function deleteAllMeasurements() {
     showUndoToast(`Удалено ${backup.length} замеров`, () => { DB.measurements = backup; saveDB('measurements'); renderMeasurements(); showToast('Восстановлено'); });
 }
 
+function programWeekDayKey(week,date) {
+    if(!week)return null;
+    return DAY_KEYS.find((k,i)=>formatDateKey(addDays(parseDateKey(week.startDate),i))===formatDateKey(date));
+}
 function getActiveWeek(program, date) {
     if (!program.weeks || program.weeks.length === 0) return null;
     const d = new Date(date); d.setHours(0,0,0,0);
@@ -5217,10 +5349,11 @@ function renderPrograms() {
             const week = getActiveWeek(p, today);
             let todayInfo = 'сегодня вне программы';
             if (week) {
+                const todayKey=programWeekDayKey(week,today);
                 const ids = (week.days && week.days[todayKey]) || [];
                 const isDeloadDay = !!(week.deloadDays && week.deloadDays[todayKey]);
-                if (ids.length > 0) todayInfo = `Сегодня: ${ids.map(id => (DB.workouts.find(x => x.id === id) || {}).name || '?').join(' → ')}${isDeloadDay ? ' 🏷' : ''}`;
-                else todayInfo = 'Сегодня отдых';
+                if (ids.length > 0) todayInfo = `Сегодня: ${planSlots(new Date()).filter(x=>x.program.id===p.id).map(x=>(x.workout?.name||'?')+(x.cancelled?' (отменена)':'')).join(' → ')}${isDeloadDay ? ' 🏷' : ''}`;
+                else todayInfo = week.restDays?.[todayKey] ? 'Сегодня день отдыха' : 'Сегодня нет плана';
             }
             // Статистика считается из существующего расписания и истории, схема данных не меняется.
             let planned = 0, done = 0, missed = 0, upcoming = 0;
@@ -5234,8 +5367,9 @@ function renderPrograms() {
                         const occKey = dateKey + ':' + wid;
                         const occIdx = occurrenceByDate[occKey] || 0;
                         occurrenceByDate[occKey] = occIdx + 1;
+                        const status = getPlanStatus(wid, date, occIdx, p.id).status;
+                        if(status==='cancelled') return;
                         planned++;
-                        const status = getPlanStatus(wid, date, occIdx).status;
                         if (status === 'done') done++;
                         else if (status === 'missed') missed++;
                         else if (status === 'pending' || status === 'future') upcoming++;
@@ -5302,12 +5436,13 @@ function renderProgramsCalendar() {
             const plan = planByDay[dateKey] || [];
             let doneCount = 0;
             try { doneCount = plan.filter(x => { try { return getPlanStatus(x.wid, date, x.occIdx).status === 'done'; } catch(e) { return false; } }).length; } catch(e) { doneCount = 0; }
-            const hasWorkouts = plan.length > 0;
+            const hasWorkouts = plan.some(x=>getPlanStatus(x.wid,date,x.occIdx).status!=='cancelled');
             const hasDeload = plan.some(x => x.isDeload);
-            const hasDone = doneCount > 0 && doneCount === plan.length;
-            const dots = plan.slice(0, 4).map(x => { try { const st = getPlanStatus(x.wid, date, x.occIdx); return `<div class="day-dot ${st.status === 'done' ? 'done' : ''}${x.isDeload ? ' deload' : ''}"></div>`; } catch(e) { return `<div class="day-dot"></div>`; } }).join('');
+            const hasDone = doneCount > 0 && doneCount === plan.filter(x=>getPlanStatus(x.wid,date,x.occIdx).status!=='cancelled').length;
+            const dots = plan.filter(x=>getPlanStatus(x.wid,date,x.occIdx).status!=='cancelled').slice(0, 4).map(x => { try { const st = getPlanStatus(x.wid, date, x.occIdx); return `<div class="day-dot ${st.status === 'done' ? 'done' : ''}${x.isDeload ? ' deload' : ''}"></div>`; } catch(e) { return `<div class="day-dot"></div>`; } }).join('');
             const cls = ['prog-calendar-day'];
             if (isToday) cls.push('today');
+            if(isRestDate(date)) cls.push('rest-day');
             if (hasWorkouts) cls.push('has-workouts');
             if (hasDone) cls.push('has-done');
             if (hasDeload) cls.push('has-deload');
@@ -5323,42 +5458,33 @@ function showCalendarDay(year, month, day) {
     try {
         const date = new Date(year, month, day);
         const dateKey = formatDateKey(date);
-        const entries = [];
-        const occMap = {};
-        DB.programs.forEach(p => {
-            (p.weeks || []).forEach(w => {
-                if (!w || !w.days || !w.startDate) return;
-                DAY_KEYS.forEach((dk, dayIdx) => {
-                    const d = addDays(parseDateKey(w.startDate), dayIdx);
-                    if (formatDateKey(d) === dateKey) {
-                        const isDeloadDay = !!(w.deloadDays && w.deloadDays[dk]);
-                        (w.days[dk] || []).forEach(wid => {
-                            const occIdx = occMap[wid] || 0;
-                            occMap[wid] = occIdx + 1;
-                            const wObj = DB.workouts.find(x => x.id === wid);
-                            entries.push({ wid, wName: wObj ? wObj.name : '(удалено)', program: p, occIdx, status: getPlanStatus(wid, date, occIdx), isDeload: isDeloadDay });
-                        });
-                    }
-                });
-            });
-        });
+        const entries = planSlots(date).map(slot => ({...slot, wName:slot.workout?.name || '(удалено)', status:getPlanStatus(slot.wid,date,slot.occurrence)}));
         const months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
         const title = `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
-        if (entries.length === 0) { showToast(`${title} · нет планов`); return; }
+        if (entries.length === 0) { showToast(`${title} · ${isRestDate(date)?'день отдыха':'нет планов'}`); return; }
         const ov = document.createElement('div');
-        ov.className = 'notif-side-overlay';
-        ov.innerHTML = `<div class="notif-side-sheet"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">${title}</h2><div style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px;">${entries.map(e => { 
-            const icon = e.status.status === 'done' ? '✅' : e.status.status === 'missed' ? '❌' : '⏳'; 
+        ov.className = 'notif-side-overlay calendar-day-overlay';
+        ov.innerHTML = `<div class="notif-side-sheet"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">${title}</h2><div style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px;">${entries.map((e,idx) => { 
+            const icon = e.status.status === 'cancelled' ? '⊘' : e.status.status === 'done' ? '✅' : e.status.status === 'missed' ? '❌' : '⏳'; 
             const deloadBadge = e.isDeload ? ` <span style="background:var(--warn); color:#0a0a10; font-size:0.65rem; font-weight:700; padding:2px 6px; border-radius:6px;">РАЗГРУЗКА</span>` : ''; 
             const isDone = e.status.status === 'done';
             const recordId = e.status.recordId;
             let action = '';
             if (isDone && recordId) {
                 action = `openHistoryItemDetail(${recordId})`;
-            } else {
+            } else if(e.status.status !== 'cancelled') {
                 action = `closeTopSheet(); startWorkout(${e.wid}, ${!!e.isDeload})`;
             }
-            return `<div class="notif-item" style="cursor:pointer;" onclick="${action}"><div class="notif-status">${icon}</div><div class="notif-body"><div class="notif-name">${escapeHtml(e.wName)}${deloadBadge}</div><div class="notif-sub">📅 ${escapeHtml(e.program.name)}</div></div><div style="font-size:1.2rem; color:var(--muted);">›</div></div>`; }).join('')}</div><button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button></div>`;
+            const cancelled = e.status.status === 'cancelled';
+            return `<div class="notif-item${cancelled?' calendar-cancelled-card':''}" style="cursor:${action?'pointer':'default'};" ${action?`onclick="${action}"`:''}><div class="notif-status">${icon}</div><div class="notif-body"><div class="notif-name">${escapeHtml(e.wName)}${cancelled?'':deloadBadge}</div>${cancelled?'<div class="notif-sub">Отменена</div>':''}<div class="notif-sub">📅 ${escapeHtml(e.program.name)}</div></div>${cancelled?`<button type="button" class="btn ghost small calendar-restore-btn" data-restore-index="${idx}">↶ Восстановить</button>`:action?'<div style="font-size:1.2rem; color:var(--muted);">›</div>':''}</div>`; }).join('')}</div><button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button></div>`;
+        ov.querySelectorAll('[data-restore-index]').forEach(btn=>btn.addEventListener('click',event=>{
+            event.stopPropagation();
+            const entry=entries[Number(btn.dataset.restoreIndex)];
+            if(!entry || !restorePlanSlot(entry.key,date)) return;
+            renderPrograms(); renderHomeTodayBanner(); updateNotifGrabber();
+            ov.remove(); showCalendarDay(year,month,day);
+            showToast('Тренировка восстановлена');
+        }));
         document.body.appendChild(ov);
         setupSideSwipe(ov.querySelector('.notif-side-sheet'), ov);
         ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
@@ -5413,38 +5539,51 @@ function renderProgramWeeksList() {
             if (isPast) {
                 let itemsHtml; let doneCount = 0;
                 const occMap = {};
-                if (ids.length === 0) itemsHtml = '—';
+                if (ids.length === 0) itemsHtml = w.restDays?.[dk]?'🌿 Отдых':'—';
                 else {
                     itemsHtml = ids.map(id => {
                         const occIdx = occMap[id] || 0;
                         occMap[id] = occIdx + 1;
                         const wo = DB.workouts.find(x => x.id === id);
                         const name = wo ? wo.name : '(удалено)';
-                        const st = getPlanStatus(id, dk_date, occIdx);
+                        const st = getPlanStatus(id, dk_date, occIdx, editingProgramId);
+                        if(st.status==='cancelled') return `<span class="plan-cancelled-label">⊘ ${escapeHtml(name)} — отменена</span>`;
                         if (st.status === 'done') { doneCount++; return `<span style="color:var(--accent);">✅ ${escapeHtml(name)}</span>`; }
                         return `<span style="color:var(--danger);">❌ ${escapeHtml(name)}</span>`;
                     }).join(' ');
                 }
-                const counter = ids.length > 0 ? `<span class="day-count" style="background:${doneCount === ids.length ? 'var(--accent)' : 'var(--danger)'};">${doneCount} из ${ids.length}</span>` : '';
-                daysHtml += `<div class="week-day-row ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="showToast('Прошедший день нельзя менять')"><span class="day-name">${DAY_NAMES_SHORT[dk]}</span><span class="day-workouts">${itemsHtml}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${counter}</div>`;
+                const eligible=ids.length-planSlots(dk_date).filter(x=>x.program.id===editingProgramId&&x.cancelled).length;
+                const counter = eligible > 0 ? `<span class="day-count" style="background:${doneCount === eligible ? 'var(--accent)' : 'var(--danger)'};">${doneCount} из ${eligible}</span>` : '';
+                daysHtml += `<div class="week-day-row ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="showToast('Прошедший день нельзя менять')"><span class="day-name">${DAY_NAMES_SHORT[DAY_KEYS[(dk_date.getDay()+6)%7]]}</span><span class="day-workouts">${itemsHtml}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${counter}</div>`;
             } else {
-                const names = ids.map(id => (DB.workouts.find(x => x.id === id) || {}).name || '(удалено)');
-                daysHtml += `<div class="week-day-row ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="openDayEditor(${idx}, '${dk}')"><span class="day-name">${DAY_NAMES_SHORT[dk]}</span><span class="day-workouts">${names.length ? escapeHtml(names.join(' → ')) : '—'}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${ids.length ? `<span class="day-count">${ids.length}</span>` : ''}</div>`;
+                const occ={}; let eligible=0;
+                const names=ids.map(id=>{const i=occ[id]||0;occ[id]=i+1;const name=escapeHtml(DB.workouts.find(x=>x.id===id)?.name||'(удалено)');const st=getPlanStatus(id,dk_date,i,editingProgramId);if(st.status==='cancelled')return `<span class="plan-cancelled-label">⊘ ${name}</span>`;eligible++;return st.status==='done'?`<span style="color:var(--accent)">✅ ${name}</span>`:name;});
+                daysHtml += `<div class="week-day-row ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="openDayEditor(${idx}, '${dk}')"><span class="day-name">${DAY_NAMES_SHORT[DAY_KEYS[(dk_date.getDay()+6)%7]]}</span><span class="day-workouts">${names.length ? names.join(' → ') : w.restDays?.[dk]?'🌿 Отдых':'—'}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${eligible ? `<span class="day-count">${eligible}</span>` : ''}</div>`;
             }
         });
-        return `<div class="week-block"><div class="week-header" onclick="toggleWeekCollapse('${w.startDate}')"><div><div class="week-title">${isCurrent ? '📅 ' : ''}Неделя ${idx + 1}${isCurrent ? ' (текущая)' : ''}</div><div class="week-subtitle">${formatWeekRange(w.startDate)}</div></div><div style="color:var(--muted); font-size:1.2rem;">${isCollapsed ? '▸' : '▾'}</div></div>${isCollapsed ? '' : `<div class="week-days">${daysHtml}</div><div class="week-actions"><button type="button" class="btn ghost small" onclick="event.preventDefault(); event.stopPropagation(); copyWeek(${idx})" style="flex:1;">📋 Скопировать неделю</button><button type="button" class="btn ghost small" onclick="event.preventDefault(); event.stopPropagation(); deleteWeek(${idx})" style="color:var(--danger); min-width:44px;" aria-label="Удалить неделю">🗑 Удалить неделю</button></div>`}</div>`;
+        return `<div class="week-block"><div class="week-header" onclick="toggleWeekCollapse('${w.startDate}')"><div><div class="week-title">${isCurrent ? '📅 ' : ''}Неделя ${idx + 1}${isCurrent ? ' (текущая)' : ''}</div><div class="week-subtitle">${formatWeekRange(w.startDate)}</div></div><div style="color:var(--muted); font-size:1.2rem;">${isCollapsed ? '▸' : '▾'}</div></div>${isCollapsed ? '' : `<div class="week-days">${daysHtml}</div><div class="week-actions"><button type="button" class="btn ghost small" onclick="event.preventDefault(); event.stopPropagation(); copyWeek(${idx})" style="flex:1;">📋 Скопировать неделю</button><button type="button" class="btn ghost small" onclick="event.preventDefault(); event.stopPropagation(); deleteWeek(${idx})" style="color:var(--danger); flex:1;" aria-label="Удалить неделю">🗑 Удалить неделю</button></div>`}</div>`;
     }).join('');
 }
 function toggleWeekCollapse(key) { collapsedWeeks[key] = !collapsedWeeks[key]; renderProgramWeeksList(); }
-function addWeekToEditor() {
-    const last = editorProgram.weeks[editorProgram.weeks.length - 1];
-    const start = last ? formatDateKey(addDays(parseDateKey(last.startDate), 7)) : formatDateKey(startOfWeekMonday(new Date()));
-    editorProgram.weeks.push({ startDate: start, days: { mon:[], tue:[], wed:[], thu:[], fri:[], sat:[], sun:[] }, deloadDays: { mon:false, tue:false, wed:false, thu:false, fri:false, sat:false, sun:false } });
-    renderProgramWeeksList();
+async function addWeekToEditor() {
+    const weeks=editorProgram.weeks;
+    const last=[...weeks].sort((a,b)=>a.startDate.localeCompare(b.startDate)).at(-1);
+    const today=formatDateKey(new Date());
+    const next=last?formatDateKey(addDays(parseDateKey(last.startDate),7)):today;
+    if(next===today){appendProgramWeek(today);return;}
+    const ov=document.createElement('div'); ov.className='notif-side-overlay';
+    ov.innerHTML=`<div class="notif-side-sheet"><h2 class="sheet-title">Добавить неделю</h2><button class="btn accent" data-mode="today">С сегодняшнего дня · ${formatWeekRange(today)}</button><button class="btn ghost" data-mode="next">Продолжить план · ${formatWeekRange(next)}</button><button class="btn ghost" data-mode="cancel">Отмена</button></div>`;
+    ov.addEventListener('click',e=>{const mode=e.target.dataset.mode;if(!mode&&e.target!==ov)return;ov.remove();if(mode==='today'||mode==='next')appendProgramWeek(mode==='today'?today:next);}); document.body.appendChild(ov);
+}
+function appendProgramWeek(start) {
+    const weeks=editorProgram.weeks;
+    if(weeks.some(w=>w.startDate<=formatDateKey(addDays(parseDateKey(start),6))&&formatDateKey(addDays(parseDateKey(w.startDate),6))>=start)){showToast('На эти даты уже есть неделя');return;}
+    weeks.push({startDate:start,days:Object.fromEntries(DAY_KEYS.map(k=>[k,[]])),deloadDays:{},restDays:{}});
+    weeks.sort((a,b)=>a.startDate.localeCompare(b.startDate)); renderProgramWeeksList();
 }
 function isProgramWeekEmpty(w) {
     if (!w || !w.days) return true;
-    return DAY_KEYS.every(k => !((w.days[k] || []).length));
+    return DAY_KEYS.every(k => !((w.days[k] || []).length) && !w.restDays?.[k]);
 }
 function programWeekHasContent(w) {
     if (!w) return false;
@@ -5482,15 +5621,47 @@ window.deleteWeek = deleteWeek;
 function copyWeek(idx) {
     const src = editorProgram.weeks[idx];
     if (!src) return;
-    const newStart = formatDateKey(addDays(parseDateKey(src.startDate), 7));
-    const newWeek = { startDate: newStart, days: {}, deloadDays: {} };
+    let newStart = formatDateKey(addDays(parseDateKey(src.startDate), 7));
+    while(editorProgram.weeks.some(w=>w.startDate<=formatDateKey(addDays(parseDateKey(newStart),6))&&formatDateKey(addDays(parseDateKey(w.startDate),6))>=newStart)) newStart=formatDateKey(addDays(parseDateKey(newStart),7));
+    const newWeek = { startDate: newStart, days: {}, deloadDays: {}, restDays:{...src.restDays} };
     DAY_KEYS.forEach(k => {
         newWeek.days[k] = [...(src.days[k] || [])];
         newWeek.deloadDays[k] = !!(src.deloadDays && src.deloadDays[k]);
     });
-    editorProgram.weeks.splice(idx + 1, 0, newWeek);
+    editorProgram.weeks.push(newWeek); editorProgram.weeks.sort((a,b)=>a.startDate.localeCompare(b.startDate));
     renderProgramWeeksList();
     showToast(`📋 Скопировано на ${formatWeekRange(newStart)}`);
+}
+function editorDayPlanKey(weekIdx, dayKey, idx) {
+    const w=editorProgram.weeks[weekIdx], ids=w?.days[dayKey]||[];
+    if(editingProgramId==null || idx<0 || idx>=ids.length) return null;
+    const wid=ids[idx], occurrence=ids.slice(0,idx).filter(id=>id===wid).length;
+    return `plan-${formatDateKey(addDays(parseDateKey(w.startDate),DAY_KEYS.indexOf(dayKey)))}-${editingProgramId}-${wid}-${occurrence}`;
+}
+function editorDayCancelled(weekIdx,dayKey,idx) {
+    return !!DB.settings.cancelledPlans?.[editorDayPlanKey(weekIdx,dayKey,idx)];
+}
+function editorDayCount(weekIdx,dayKey) {
+    const ids=editorProgram.weeks[weekIdx]?.days[dayKey]||[];
+    const n=ids.filter((_,i)=>editorDayCancelled(weekIdx,dayKey,i)).length;
+    return `${ids.length} выбрано${n?' · отменено: '+n:''}`;
+}
+function restorePlanSlot(key,date) {
+    if(!key || !DB.settings.cancelledPlans?.[key] || !planSlots(date).some(x=>x.key===key)) return false;
+    delete DB.settings.cancelledPlans[key];
+    if(DB.settings.notifHidden) delete DB.settings.notifHidden[key];
+    if(DB.settings.dismissedUntil) delete DB.settings.dismissedUntil[key];
+    saveDB('settings');
+    const n=getActiveNotifications().find(x=>x.key===key);
+    if(n){notifRemember([n]);logNotifHistory({key,type:'show'});}
+    return true;
+}
+function restoreDayPlan(weekIdx,dayKey,idx) {
+    const key=editorDayPlanKey(weekIdx,dayKey,idx);
+    const week=editorProgram.weeks[weekIdx];
+    if(!week || !restorePlanSlot(key,addDays(parseDateKey(week.startDate),DAY_KEYS.indexOf(dayKey)))) return false;
+    refreshDayEditor(weekIdx,dayKey);renderProgramWeeksList();renderHomeTodayBanner();updateNotifGrabber();
+    showToast('Тренировка восстановлена');return true;
 }
 function renderDaySelected(weekIdx, dayKey) {
     const w = editorProgram.weeks[weekIdx];
@@ -5499,8 +5670,9 @@ function renderDaySelected(weekIdx, dayKey) {
     return ids.map((wid, idx) => {
         const wo = DB.workouts.find(x => x.id === wid);
         const name = wo ? wo.name : '(удалено)';
+        if(editorDayCancelled(weekIdx,dayKey,idx)) return `<div class="sound-option plan-cancelled-card" data-day-index="${idx}"><div class="sound-info"><div class="sound-name">${idx+1}. ${escapeHtml(name)}</div><div class="plan-cancelled-label">⊘ Отменена</div></div><button type="button" class="btn ghost small plan-restore-btn" onclick="event.stopPropagation();restoreDayPlan(${weekIdx}, '${dayKey}', ${idx})">↶ Восстановить</button></div>`;
         const btnStyle = 'width:32px;height:32px;background:var(--card);border:1px solid var(--border-soft);border-radius:8px;color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;';
-        return `<div class="sound-option selected" style="cursor:default; padding:8px 10px; gap:6px;"><div class="sound-info"><div class="sound-name" style="font-size:0.9rem;">${idx + 1}. ${escapeHtml(name)}</div></div><button class="icon-btn" onclick="event.stopPropagation(); moveDayWorkout(${weekIdx}, '${dayKey}', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''} aria-label="Выше" style="${btnStyle}${idx === 0 ? 'opacity:0.4;' : ''}">↑</button><button class="icon-btn" onclick="event.stopPropagation(); moveDayWorkout(${weekIdx}, '${dayKey}', ${idx}, 1)" ${idx === ids.length - 1 ? 'disabled' : ''} aria-label="Ниже" style="${btnStyle}${idx === ids.length - 1 ? 'opacity:0.4;' : ''}">↓</button><button class="icon-btn" onclick="event.stopPropagation(); removeDayWorkout(${weekIdx}, '${dayKey}', ${idx})" aria-label="Убрать" style="${btnStyle}color:var(--danger);">✕</button></div>`;
+        return `<div class="sound-option selected" data-day-index="${idx}" style="cursor:default; padding:8px 10px; gap:6px;"><div class="sound-info"><div class="sound-name" style="font-size:0.9rem;">${idx + 1}. ${escapeHtml(name)}</div></div><button class="icon-btn" onclick="event.stopPropagation(); moveDayWorkout(${weekIdx}, '${dayKey}', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''} aria-label="Выше" style="${btnStyle}${idx === 0 ? 'opacity:0.4;' : ''}">↑</button><button class="icon-btn" onclick="event.stopPropagation(); moveDayWorkout(${weekIdx}, '${dayKey}', ${idx}, 1)" ${idx === ids.length - 1 ? 'disabled' : ''} aria-label="Ниже" style="${btnStyle}${idx === ids.length - 1 ? 'opacity:0.4;' : ''}">↓</button><button class="icon-btn" onclick="event.stopPropagation(); removeDayWorkout(${weekIdx}, '${dayKey}', ${idx})" aria-label="Убрать" style="${btnStyle}color:var(--danger);">✕</button></div>`;
     }).join('');
 }
 function renderDayAvailable(weekIdx, dayKey) {
@@ -5517,7 +5689,7 @@ function refreshDayEditor(weekIdx, dayKey) {
     const cur = (w && w.days[dayKey]) || [];
     if (selectedEl) selectedEl.innerHTML = renderDaySelected(weekIdx, dayKey);
     if (availableEl) availableEl.innerHTML = renderDayAvailable(weekIdx, dayKey);
-    if (countEl) countEl.textContent = `${cur.length} выбрано`;
+    if (countEl) countEl.textContent = editorDayCount(weekIdx,dayKey);
 }
 function openDayEditor(weekIdx, dayKey) {
     const week = editorProgram.weeks[weekIdx];
@@ -5526,24 +5698,33 @@ function openDayEditor(weekIdx, dayKey) {
     const isDeload = !!(week.deloadDays && week.deloadDays[dayKey]);
     const d = addDays(parseDateKey(week.startDate), DAY_KEYS.indexOf(dayKey));
     const months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-    const title = `${DAY_NAMES_FULL[dayKey]}, ${d.getDate()} ${months[d.getMonth()]}`;
+    const title = `${DAY_NAMES_FULL[DAY_KEYS[(d.getDay()+6)%7]]}, ${d.getDate()} ${months[d.getMonth()]}`;
     const ov = document.createElement('div');
     ov.className = 'notif-side-overlay';
     ov.id = 'day-editor-overlay';
-    ov.innerHTML = `<div class="notif-side-sheet" style="max-height: 85vh;"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">${title}</h2><div style="color:var(--muted); font-size:0.85rem; text-align:center; flex-shrink:0;" id="day-count-label">${currentIds.length} выбрано</div><div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right: 4px;"><div class="deload-day-toggle"><input type="checkbox" id="day-deload-checkbox" ${isDeload ? 'checked' : ''} onchange="toggleDayDeload(${weekIdx}, '${dayKey}', this.checked)"><label for="day-deload-checkbox" style="cursor:pointer; flex:1; font-size:0.85rem;">🏷 Разгрузочный день (снизить нагрузку на 35%)</label></div><div style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px;">Выбрано (в порядке выполнения)</div><div style="display:flex; flex-direction:column; gap:6px;" id="day-selected-list">${renderDaySelected(weekIdx, dayKey)}</div><div style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:6px;">Доступные</div><div style="display:flex; flex-direction:column; gap:6px;" id="day-available-list">${renderDayAvailable(weekIdx, dayKey)}</div></div><div class="sheet-fixed-bottom" style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 4px;"><button class="btn accent" onclick="closeDayEditor()">Готово</button></div></div>`;
+    ov.innerHTML = `<div class="notif-side-sheet" style="max-height: 85vh;"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">${title}</h2><div style="color:var(--muted); font-size:0.85rem; text-align:center; flex-shrink:0;" id="day-count-label">${editorDayCount(weekIdx,dayKey)}</div><div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right: 4px;"><div class="deload-day-toggle"><input type="checkbox" id="day-rest-checkbox" ${week.restDays?.[dayKey]?'checked':''} onchange="toggleDayRest(${weekIdx}, '${dayKey}', this)"><label for="day-rest-checkbox">🌿 День отдыха</label></div><div class="deload-day-toggle"><input type="checkbox" id="day-deload-checkbox" ${isDeload ? 'checked' : ''} onchange="toggleDayDeload(${weekIdx}, '${dayKey}', this.checked)"><label for="day-deload-checkbox" style="cursor:pointer; flex:1; font-size:0.85rem;">🏷 Разгрузочный день (снизить нагрузку на 35%)</label></div><div style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px;">Выбрано (в порядке выполнения)</div><div style="display:flex; flex-direction:column; gap:6px;" id="day-selected-list">${renderDaySelected(weekIdx, dayKey)}</div><div style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:6px;">Доступные</div><div style="display:flex; flex-direction:column; gap:6px;" id="day-available-list">${renderDayAvailable(weekIdx, dayKey)}</div></div><div class="sheet-fixed-bottom" style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 4px;"><button class="btn accent" onclick="closeDayEditor()">Готово</button></div></div>`;
     document.body.appendChild(ov);
+    bindFitReorder(ov.querySelector('#day-selected-list'), '[data-day-index]', (from,to)=>{const arr=editorProgram.weeks[weekIdx].days[dayKey];if(arr.some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){showToast("Сначала восстановите отменённые тренировки для изменения порядка");return;}arr.splice(to,0,arr.splice(from,1)[0]);refreshDayEditor(weekIdx,dayKey);});
     setupSideSwipe(ov.querySelector('.notif-side-sheet'), ov);
     ov.addEventListener('click', (e) => { if (e.target === ov) closeDayEditor(); });
+}
+async function toggleDayRest(weekIdx,dayKey,box){
+    const w=editorProgram.weeks[weekIdx];
+    if(box.checked && w.days[dayKey]?.some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){box.checked=false;showToast("Сначала восстановите отменённые тренировки");return;}
+    if(box.checked && w.days[dayKey]?.length){box.disabled=true;const ok=await customConfirm('Заменить тренировки этого дня отдыхом?',{okText:'День отдыха'});box.disabled=false;if(!ok){box.checked=false;return;}}
+    (w.restDays ||= {})[dayKey]=box.checked;
+    if(box.checked){w.days[dayKey]=[];(w.deloadDays ||= {})[dayKey]=false;}
+    document.getElementById('day-editor-overlay')?.remove();openDayEditor(weekIdx,dayKey);
 }
 function toggleDayDeload(weekIdx, dayKey, checked) {
     const w = editorProgram.weeks[weekIdx];
     if (!w) return;
     if (!w.deloadDays) w.deloadDays = {};
-    w.deloadDays[dayKey] = !!checked;
+    w.deloadDays[dayKey] = !!checked; if(checked && w.restDays){w.restDays[dayKey]=false;const box=document.getElementById("day-rest-checkbox");if(box)box.checked=false;}
 }
-function addDayWorkout(weekIdx, dayKey, workoutId) { const w = editorProgram.weeks[weekIdx]; if (!w) return; if (!w.days[dayKey]) w.days[dayKey] = []; w.days[dayKey].push(workoutId); refreshDayEditor(weekIdx, dayKey); }
-function removeDayWorkout(weekIdx, dayKey, idx) { const w = editorProgram.weeks[weekIdx]; if (!w || !w.days[dayKey]) return; w.days[dayKey].splice(idx, 1); if (w.days[dayKey].length === 0 && w.deloadDays && w.deloadDays[dayKey]) { w.deloadDays[dayKey] = false; } refreshDayEditor(weekIdx, dayKey); }
-function moveDayWorkout(weekIdx, dayKey, idx, dir) { const w = editorProgram.weeks[weekIdx]; if (!w || !w.days[dayKey]) return; const arr = w.days[dayKey]; const j = idx + dir; if (j < 0 || j >= arr.length) return; [arr[idx], arr[j]] = [arr[j], arr[idx]]; refreshDayEditor(weekIdx, dayKey); }
+function addDayWorkout(weekIdx, dayKey, workoutId) { const w = editorProgram.weeks[weekIdx]; if (!w) return; if (!w.days[dayKey]) w.days[dayKey] = []; w.days[dayKey].push(workoutId); if(w.restDays)w.restDays[dayKey]=false; const box=document.getElementById("day-rest-checkbox");if(box)box.checked=false; refreshDayEditor(weekIdx, dayKey); }
+function removeDayWorkout(weekIdx, dayKey, idx) { const w = editorProgram.weeks[weekIdx]; if (!w || !w.days[dayKey]) return; if(w.days[dayKey].some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){showToast("Сначала восстановите отменённые тренировки");return;} w.days[dayKey].splice(idx, 1); if (w.days[dayKey].length === 0 && w.deloadDays && w.deloadDays[dayKey]) { w.deloadDays[dayKey] = false; } refreshDayEditor(weekIdx, dayKey); }
+function moveDayWorkout(weekIdx, dayKey, idx, dir) { const w = editorProgram.weeks[weekIdx]; if (!w || !w.days[dayKey]) return; const arr = w.days[dayKey]; if(arr.some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){showToast("Сначала восстановите отменённые тренировки для изменения порядка");return;} const j = idx + dir; if (j < 0 || j >= arr.length) return; [arr[idx], arr[j]] = [arr[j], arr[idx]]; refreshDayEditor(weekIdx, dayKey); }
 function closeDayEditor() { const o = document.getElementById('day-editor-overlay'); if (o) o.remove(); renderProgramWeeksList(); }
 function saveProgram() {
     const name = document.getElementById('program-name').value.trim();
@@ -8774,9 +8955,10 @@ function renderHistoryPrograms() {
             dayKeys.push(dayGroupKey);
             const dayCollapsed = !!collapsedDays[dayGroupKey];
             const doneOfTotal = day.items.filter(item => item.status === 'done').length;
-            const counter = `<div class="program-history-day-count">${doneOfTotal} из ${day.items.length}</div>`;
+            const counter = `<div class="program-history-day-count">${doneOfTotal} из ${day.items.filter(x=>x.status!=='cancelled').length}</div>`;
             const itemsHtml = day.items.map(item => {
                 if (item.status === 'done') return `<div class="program-history-entry" style="color:var(--accent);" onclick="openHistoryItemDetail(${Number(item.recordId) || 0})">✅ ${escapeHtml(item.name)}${item.time ? ` <span style="color:var(--muted); font-size:0.8em;">(${item.time})</span>` : ''}</div>`;
+                if(item.status==='cancelled') return `<div class="program-history-entry">⊘ ${escapeHtml(item.name)} — отменена</div>`;
                 if (item.status === 'missed') return `<div class="program-history-entry" style="color:var(--danger);">❌ ${escapeHtml(item.name)}</div>`;
                 return `<div class="program-history-entry" style="color:var(--warn);">⏳ ${escapeHtml(item.name)}</div>`;
             }).join('');
@@ -9262,6 +9444,11 @@ function closeTopSheetCancel() {
 }
 function renderWorkoutSettingsPriority() { /* персональность на уровне тренировки */ }
 function renderSettings() {
+    const swipeToggle=document.getElementById('set-swipe-navigation');
+    if (swipeToggle) { swipeToggle.checked=DB.settings.swipeNavigation!==false; swipeToggle.onchange=()=>{DB.settings.swipeNavigation=swipeToggle.checked;edgeTouch=null;saveDB('settings');}; }
+    const mr=document.getElementById('set-measure-reminder'), mt=document.getElementById('set-measure-time');
+    if(mr&&mt){mr.checked=!!DB.settings.measureReminder;mt.value=DB.settings.measureReminderTime||'12:00';mt.disabled=!mr.checked;mr.onchange=()=>{DB.settings.measureReminder=mr.checked;mt.disabled=!mr.checked;saveDB('settings');updateNotifGrabber();};mt.onchange=()=>{DB.settings.measureReminderTime=mt.value||'12:00';saveDB('settings');updateNotifGrabber();};}
+
     renderWorkoutSettingsPriority();
     document.getElementById('set-wakelock').checked = DB.settings.wakeLock;
     document.getElementById('set-countdown').checked = DB.settings.countdown;
@@ -9688,7 +9875,15 @@ function disableBackupReminder(btn) {
 const NOTIF_DISMISSED_KEY = 'ft_notif_dismissed';
 function checkScheduledNotifications() {
     if (runState) return;
-    if (hasOpenOverlay()) return;
+    if (hasOpenOverlay()) {
+        const center=document.querySelector('.notif-center-sheet')?.closest('.notif-side-overlay');
+        if(center && document.querySelectorAll('.notif-side-overlay').length===1 && !document.querySelector('.bottom-sheet-overlay')) {
+            const current=getActiveNotifications().filter(n=>!notifHidden(n));
+            const signature=current.map(n=>n.key+':'+n.dismissed).join('|');
+            if(center.dataset.notifSignature!==signature) refreshNotifCenter();
+        }
+        return;
+    }
     if (isQuietHours()) return;
     if (typeof NO_NAV_SCREENS !== 'undefined' && NO_NAV_SCREENS.includes(document.querySelector('.screen.active')?.id)) return;
     cleanupDismissedNotifications();
@@ -9704,6 +9899,7 @@ function checkScheduledNotifications() {
     notifSave(hist); openNotifCenter();
 }
 document.addEventListener('touchstart', (e) => {
+    if(e.target.closest('#day-selected-list [data-day-index]')) return;
     const sheet = e.target.closest('.notif-side-sheet');
     if (!sheet) return;
     const grip = e.target.closest('.notif-side-grabber');
@@ -10252,3 +10448,50 @@ window.addEventListener('load', () => {
         }, 500);
     }, 200);
 });
+
+// Long press on the card itself; ordinary taps and scrolling remain available.
+function bindFitReorder(container, selector, commit, allowButtons=false) {
+    if(!container)return;
+    let state=null, suppressUntil=0;
+    const clear=()=>{if(!state)return;clearTimeout(state.timer);state.items.forEach(el=>el.classList.remove('ft-dragging','ft-drop-target'));state=null;};
+    const begin=(x,y,target,id)=>{
+        if(state)return;
+        const item=target.closest(selector);
+        if(!item||!container.contains(item)||target.closest('input,select,textarea,a,.icon-btn,.icon-toggle-btn')||(!allowButtons&&target.closest('button')))return;
+        const items=[...container.querySelectorAll(selector)],from=items.indexOf(item);
+        if(from<0)return;
+        state={x,y,id,item,items,from,to:from,active:false};
+        state.timer=setTimeout(()=>{if(!state)return;state.active=true;if(state.mouse){try{container.setPointerCapture(state.id);}catch(e){}}item.classList.add('ft-dragging');window.getSelection()?.removeAllRanges();},350);
+    };
+    const move=(x,y,e)=>{
+        if(!state)return;
+        if(!state.active){if(Math.hypot(x-state.x,y-state.y)>10)clear();return;}
+        if(e.cancelable)e.preventDefault();
+        const hit=document.elementFromPoint(x,y)?.closest(selector),idx=state.items.indexOf(hit);
+        if(idx>=0){state.to=idx;state.items.forEach((el,i)=>el.classList.toggle('ft-drop-target',i===idx&&i!==state.from));}
+    };
+    const end=(cancel=false)=>{if(!state)return;const {active,from,to}=state;clear();if(active){suppressUntil=Date.now()+450;if(!cancel&&from!==to)commit(from,to);}};
+    container.addEventListener('touchstart',e=>{if(e.touches.length===1){const t=e.touches[0];begin(t.clientX,t.clientY,e.target,t.identifier);}else end(true);},{passive:true});
+    container.addEventListener('touchmove',e=>{const t=[...e.touches].find(t=>t.identifier===state?.id);if(t)move(t.clientX,t.clientY,e);},{passive:false});
+    container.addEventListener('touchend',()=>end());container.addEventListener('touchcancel',()=>end(true));
+    container.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button===0){begin(e.clientX,e.clientY,e.target,e.pointerId);if(state)state.mouse=true;}});
+    container.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&state?.id===e.pointerId)move(e.clientX,e.clientY,e);});
+    container.addEventListener('pointerup',e=>{if(e.pointerType==='mouse'&&state?.id===e.pointerId)end();});
+    container.addEventListener('pointercancel',e=>{if(e.pointerType==='mouse'&&state?.id===e.pointerId)end(true);});
+    container.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&state&&!state.active)end(true);});
+    container.addEventListener('click',e=>{if(Date.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
+    container.addEventListener('contextmenu',e=>{if(state||e.target.closest(selector))e.preventDefault();});
+}
+function initFitHomeOrder(){
+    const home=document.getElementById('screen-home'),grid=home?.querySelector('.menu-grid');if(!grid||grid.dataset.reorderReady)return;
+    grid.dataset.reorderReady='1';
+    const banners=['streak-banner-home','home-today-banner','quick-start-section'].map(id=>document.getElementById(id)).filter(Boolean);
+    const items=[...banners,...grid.children];
+    items.forEach(el=>{const wrap=document.createElement('div');wrap.className='ft-home-item'+(!el.classList.contains('menu-btn')||el.classList.contains('menu-wide')?' menu-wide':'');wrap.dataset.homeId=el.id;wrap.append(el);grid.append(wrap);});
+    const order=Array.isArray(DB.settings.homeMenuOrder)?DB.settings.homeMenuOrder:[];
+    const rows=[...grid.children];const saved=order.map(id=>rows.find(el=>el.dataset.homeId===id)).filter(Boolean);
+    const merged=order.some(id=>banners.some(b=>b.id===id))?[...saved,...rows.filter(el=>!saved.includes(el))]:[...rows.filter(el=>banners.some(b=>b.id===el.dataset.homeId)),...saved,...rows.filter(el=>!saved.includes(el)&&!banners.some(b=>b.id===el.dataset.homeId))];
+    merged.forEach(el=>grid.append(el));applyHomeMenuVisibility();
+    bindFitReorder(grid,'.ft-home-item',(from,to)=>{const rows=[...grid.children];rows.splice(to,0,rows.splice(from,1)[0]);rows.forEach(el=>grid.append(el));DB.settings.homeMenuOrder=rows.map(el=>el.dataset.homeId);saveDB('settings');},true);
+}
+window.addEventListener('load',initFitHomeOrder);
