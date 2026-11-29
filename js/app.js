@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.18';
+const APP_VERSION = '1.2.19';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -5408,6 +5408,13 @@ function renderPrograms() {
         }
     } catch(e) { console.error('[renderPrograms list]', e); }
 }
+function calendarDaySummary(statuses, rest) {
+    const active = statuses.filter(s => s !== 'cancelled');
+    if (!active.length) return rest ? 'rest' : statuses.length ? 'cancelled' : 'empty';
+    if (active.every(s => s === 'done')) return 'done';
+    if (active.some(s => s === 'pending' || s === 'future')) return 'pending';
+    return active.some(s => s === 'done') ? 'partial' : 'missed';
+}
 function renderProgramsCalendar() {
     const c = document.getElementById('programs-calendar');
     if (!c) return;
@@ -5418,48 +5425,25 @@ function renderProgramsCalendar() {
         const firstDow = (monthStart.getDay() + 6) % 7;
         const daysInMonth = monthEnd.getDate();
         const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-        const planByDay = {};
-        DB.programs.forEach(p => {
-            try {
-                (p.weeks || []).forEach(w => {
-                    if (!w || !w.days || !w.startDate) return;
-                    DAY_KEYS.forEach((dk, dayIdx) => {
-                        const date = addDays(parseDateKey(w.startDate), dayIdx);
-                        const dateKey = formatDateKey(date);
-                        if (!planByDay[dateKey]) planByDay[dateKey] = [];
-                        const isDeloadDay = !!(w.deloadDays && w.deloadDays[dk]);
-                        (w.days[dk] || []).forEach(wid => {
-                            const occIdx = planByDay[dateKey].filter(x => x.wid === wid).length;
-                            planByDay[dateKey].push({ wid, programId: p.id, programName: p.name, occIdx, isDeload: isDeloadDay });
-                        });
-                    });
-                });
-            } catch(e) { console.warn('[calendar program skip]', e); }
-        });
         const cells = [];
         for (let i = 0; i < firstDow; i++) cells.push({ type: 'empty' });
         for (let d = 1; d <= daysInMonth; d++) {
             const date = new Date(programsCalendarMonth.getFullYear(), programsCalendarMonth.getMonth(), d);
             const dateKey = formatDateKey(date);
             const isToday = date.getTime() === today.getTime();
-            const plan = planByDay[dateKey] || [];
-            let doneCount = 0;
-            try { doneCount = plan.filter(x => { try { return getPlanStatus(x.wid, date, x.occIdx).status === 'done'; } catch(e) { return false; } }).length; } catch(e) { doneCount = 0; }
-            const hasWorkouts = plan.some(x=>getPlanStatus(x.wid,date,x.occIdx).status!=='cancelled');
-            const hasDeload = plan.some(x => x.isDeload);
-            const hasDone = doneCount > 0 && doneCount === plan.filter(x=>getPlanStatus(x.wid,date,x.occIdx).status!=='cancelled').length;
-            const dots = plan.filter(x=>getPlanStatus(x.wid,date,x.occIdx).status!=='cancelled').slice(0, 4).map(x => { try { const st = getPlanStatus(x.wid, date, x.occIdx); return `<div class="day-dot ${st.status === 'done' ? 'done' : ''}${x.isDeload ? ' deload' : ''}"></div>`; } catch(e) { return `<div class="day-dot"></div>`; } }).join('');
-            const cls = ['prog-calendar-day'];
+            const plan = planSlots(date);
+            const statuses = plan.map(x => getPlanStatus(x.wid,date,x.index,x.program.id).status);
+            const state = calendarDaySummary(statuses,isRestDate(date));
+            const icons = {done:'💪',partial:'⚠️',missed:'❌',pending:'⏳',rest:'🌿',cancelled:'⊘',empty:''};
+            const labels = {done:'Все тренировки выполнены',partial:'Часть тренировок пропущена',missed:'Тренировки пропущены',pending:'Тренировки предстоят',rest:'День отдыха',cancelled:'Все тренировки отменены',empty:'Нет планов'};
+            const dots = statuses.slice(0,4).map(st => `<div class="day-dot ${st}"></div>`).join('');
+            const cls = ['prog-calendar-day','calendar-state-'+state];
             if (isToday) cls.push('today');
-            if(isRestDate(date)) cls.push('rest-day');
-            if (hasWorkouts) cls.push('has-workouts');
-            if (hasDone) cls.push('has-done');
-            if (hasDeload) cls.push('has-deload');
-            cells.push({ type: 'day', day: d, date, dateKey, cls: cls.join(' '), dots, count: plan.length });
+            cells.push({ type:'day', day:d, date, cls:cls.join(' '), dots, icon:icons[state], label:labels[state] });
         }
         const monthName = monthNames[programsCalendarMonth.getMonth()] || '';
         const year = programsCalendarMonth.getFullYear();
-        c.innerHTML = `<div class="prog-calendar"><div class="prog-calendar-header"><div class="prog-calendar-title">${monthName} ${year}</div><div class="prog-calendar-nav"><button onclick="changeCalendarMonth(-1)" aria-label="Назад">‹</button><button onclick="changeCalendarMonth(1)" aria-label="Вперёд">›</button></div></div><div class="prog-calendar-grid">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d => `<div class="prog-calendar-dow">${d}</div>`).join('')}${cells.map(cell => { if (cell.type === 'empty') return '<div></div>'; return `<div class="${cell.cls}" onclick="showCalendarDay(${cell.date.getFullYear()}, ${cell.date.getMonth()}, ${cell.date.getDate()})"><div class="day-num">${cell.day}</div>${cell.dots ? `<div class="day-dots">${cell.dots}</div>` : ''}</div>`; }).join('')}</div></div>`;
+        c.innerHTML = `<div class="prog-calendar"><div class="prog-calendar-header"><div class="prog-calendar-title">${monthName} ${year}</div><div class="prog-calendar-nav"><button onclick="changeCalendarMonth(-1)" aria-label="Назад">‹</button><button onclick="changeCalendarMonth(1)" aria-label="Вперёд">›</button></div></div><div class="prog-calendar-grid">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d => `<div class="prog-calendar-dow">${d}</div>`).join('')}${cells.map(cell => { if (cell.type === 'empty') return '<div></div>'; return `<div class="${cell.cls}" aria-label="${cell.day}: ${cell.label}" title="${cell.label}" onclick="showCalendarDay(${cell.date.getFullYear()}, ${cell.date.getMonth()}, ${cell.date.getDate()})"><div class="day-num">${cell.day}</div>${cell.dots ? `<div class="day-dots">${cell.dots}</div>` : ''}${cell.icon ? `<span class="day-state-icon" aria-hidden="true">${cell.icon}</span>` : ''}</div>`; }).join('')}</div></div>`;
     } catch(e) { console.error('[renderProgramsCalendar error]', e); c.innerHTML = '<div class="empty-state"><span class="icon">⚠️</span><div class="title">Ошибка календаря</div>' + escapeHtml(String(e.message || e)) + '</div>'; }
 }
 function changeCalendarMonth(delta) { try { programsCalendarMonth = new Date(programsCalendarMonth.getFullYear(), programsCalendarMonth.getMonth() + delta, 1); renderProgramsCalendar(); } catch(e) { console.error('[changeCalendarMonth]', e); } }
