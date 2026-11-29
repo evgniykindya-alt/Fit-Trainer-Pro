@@ -1813,10 +1813,10 @@ h2 { letter-spacing:.9px; font-size:.88rem; color:var(--muted); font-weight:800;
 
 /* Compact navigation: 3px lift, full-width background. */
 .bottom-nav {
- height: calc(var(--nav-h) + 9px) !important;
- min-height: calc(var(--nav-h) + 9px) !important;
- max-height: calc(var(--nav-h) + 9px) !important;
- padding: 0 max(10px, env(safe-area-inset-right, 0px)) 9px max(10px, env(safe-area-inset-left, 0px)) !important;
+ height: calc(var(--nav-h) + 11px) !important;
+ min-height: calc(var(--nav-h) + 11px) !important;
+ max-height: calc(var(--nav-h) + 11px) !important;
+ padding: 0 max(10px, env(safe-area-inset-right, 0px)) 11px max(10px, env(safe-area-inset-left, 0px)) !important;
  bottom: 0 !important;
  align-items: stretch !important;
 }
