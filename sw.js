@@ -1,7 +1,7 @@
-const CACHE_VERSION = 'ft-v1.2.23';
+const CACHE_VERSION = 'ft-v1.2.25';
 const CACHE_PREFIX = 'fit-trainer-';
 const CACHE_NAME = 'fit-trainer-' + CACHE_VERSION;
-const PRECACHE_URLS = ['./', './index.html', './css/app.css', './js/app.js', './sw.js'];
+const PRECACHE_URLS = ['./', './index.html', './css/app.css', './js/app.js', './sw.js', './manifest.json', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 const NAV_TIMEOUT_MS = 1500;
 
 self.addEventListener('install', (event) => {
