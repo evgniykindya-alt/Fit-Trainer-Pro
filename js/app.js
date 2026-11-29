@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.17';
+const APP_VERSION = '1.2.18';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -3140,14 +3140,23 @@ async function offerResumeSavedSession() {
     const workout = DB.workouts.find(w => w.id === saved.workoutId);
     const hasTemp = !!(saved.isTemp || saved.workoutSnapshot);
     if (!workout && !hasTemp) { clearSavedRunState(); return; }
+    const resumeKey = 'resume-' + String(saved.startTime || saved.workoutId);
+    const hist = notifRemember(getActiveNotifications());
+    const entry = hist.find(h => h.key === resumeKey);
+    if (entry) { entry.autoAt = Date.now(); notifSave(hist); }
     const name = saved.workoutName || (workout && workout.name) || (saved.workoutSnapshot && saved.workoutSnapshot.name) || 'Тренировка';
     const ageSec = saved.savedAt ? (Date.now() - saved.savedAt) / 1000 : 0;
     const age = saved.savedAt ? ` (${formatAge(ageSec)})` : '';
     const ok = await customConfirm(`Найдена незавершённая тренировка:\n«${name}»${age}\n\nПродолжить?`, {
-        title: 'Продолжить тренировку?', okText: '▶ Продолжить', cancelText: '✕ Отменить', danger: false
+        title: 'Продолжить тренировку?', okText: '▶ Продолжить', cancelText: 'Позже', danger: false
     });
-    if (ok === true) restoreRunState(saved);
-    else if (ok === false) { clearSavedRunState(); showToast('❌ Тренировка отменена'); }
+    if (ok === true) {
+        const current = loadSavedRunState();
+        if (current && current.workoutId === saved.workoutId && current.startTime === saved.startTime) restoreRunState(current);
+    }
+    // Закрытие, свайп и «Позже» не меняют сохранённую сессию.
+    // Отмена доступна только через отдельное подтверждение в центре уведомлений.
+    updateNotifGrabber();
 }
 function restoreRunState(saved) {
     const source = saved.workoutSnapshot || DB.workouts.find(w => w.id === saved.workoutId);
