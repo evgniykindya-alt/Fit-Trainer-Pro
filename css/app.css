@@ -2134,9 +2134,9 @@ button.notif-item.notif-entry { width:100%; flex:none; padding:12px; background:
 .notif-details[hidden] { display:none; }
 .notif-card { border:1px solid var(--border-soft); border-radius:12px; background:var(--card); }
 .prog-calendar-day.rest-day .day-num { color:var(--accent); }
-.prog-calendar-day.rest-day::after { content:'🌿'; font-size:.65rem; }
+
 .notif-snoozed .notif-item { opacity:.58; filter:grayscale(1); }
-.prog-calendar-day.has-workouts:not(.rest-day)::after {content:'💪';font-size:.65rem;}
+
 .ft-dragging {opacity:.55;}.ft-drop-target {outline:2px solid var(--accent);outline-offset:-2px;}
 .week-actions>.btn {flex:1;min-width:0;}
 /* Shared notification controls: same geometry and theme color as Quick Start. */
@@ -2186,3 +2186,15 @@ body.light .notif-side-sheet .notif-item.calendar-cancelled-card { background:#e
 body.light .calendar-cancelled-card .notif-name,body.light .calendar-cancelled-card .notif-sub,body.light .calendar-cancelled-card .notif-status { color:#656976; }
 .notif-item .calendar-restore-btn { width:auto; max-width:45%; white-space:normal; margin:0; padding:8px; font-size:.75rem; line-height:1.2; color:var(--accent); background:var(--accent-soft); border:1px solid var(--accent); border-radius:10px; }
 body.light .notif-item .calendar-restore-btn { color:#21765f; border-color:#91b9aa; }
+
+/* Calendar outcome states */
+.prog-calendar-day .day-state-icon { font-size:.65rem; line-height:1.15; margin-top:2px; }
+.prog-calendar-day.calendar-state-done { background:var(--accent-soft); border-color:var(--accent); }
+.prog-calendar-day.calendar-state-partial { background:var(--warn-soft); }
+.prog-calendar-day.calendar-state-missed { background:color-mix(in srgb,var(--danger) 12%,var(--card)); }
+.prog-calendar-day.calendar-state-pending { background:var(--primary-soft); }
+.prog-calendar-day.calendar-state-rest .day-num { color:var(--accent); }
+.prog-calendar-day.calendar-state-cancelled { color:var(--muted); }
+.prog-calendar-day .day-dot.missed { background:var(--danger); }
+.prog-calendar-day .day-dot.cancelled { background:var(--muted-2); }
+.prog-calendar-day.today { border-color:var(--accent); }
