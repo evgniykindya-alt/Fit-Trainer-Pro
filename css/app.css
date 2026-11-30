@@ -2336,3 +2336,16 @@ body.light .action-menu-overlay .notif-side-sheet { padding:16px 15px 14px !impo
  .week-block { padding:9px; }
  .week-day-row { padding-inline:7px; gap:5px; }
 }
+
+/* 1.2.33: compact notification controls, full available text width. */
+.notif-center-sheet .notif-card .notif-item { gap:5px; padding-inline:7px; }
+.notif-center-sheet .notif-item > .notif-entry { flex:1 1 0%; width:auto; min-width:0; max-width:none; margin:0; padding:2px 0; gap:6px; }
+.notif-center-sheet .notif-entry .notif-body { flex:1 1 0%; width:auto; min-width:0; text-align:left; }
+.notif-center-sheet .notif-entry :is(.notif-name,.notif-sub) { display:block; width:100%; white-space:normal; word-break:normal; overflow-wrap:break-word; text-overflow:clip; }
+.notif-center-sheet .notif-item .notif-control { width:30px; height:30px; min-width:30px; min-height:30px; flex:0 0 30px; border-radius:9px; }
+.notif-center-sheet .notif-item .notif-control svg { width:18px; height:18px; }
+@media (max-width:360px) {
+ .notif-center-sheet .notif-card .notif-item { gap:4px; padding-inline:6px; }
+ .notif-center-sheet .notif-item > .notif-entry { gap:5px; }
+ .notif-center-sheet .notif-item .notif-control { width:28px; height:28px; min-width:28px; min-height:28px; flex-basis:28px; }
+}
