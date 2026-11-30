@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.35';
+const APP_VERSION = '1.2.36';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -3511,6 +3511,12 @@ function performScreenSwipe(direction) {
     const active=document.querySelector('.screen.active')?.id;
     if (direction === -1 && active === 'screen-settings' && settingsReturnScreen !== 'screen-home') {
         closeSettings(); return;
+    }
+    // Nested screens use their own back action, preserving editor cancellation
+    // and the correct parent (workouts, templates or programs).
+    if (direction === -1 && ['screen-editor','screen-program-editor','screen-preview'].includes(active)) {
+        document.querySelector('.screen.active .top-bar .back-btn')?.click();
+        return;
     }
     if (!swipeScreens.has(active) || swipeTrail[swipeIndex]!==active) return;
     const next=swipeIndex+direction;
