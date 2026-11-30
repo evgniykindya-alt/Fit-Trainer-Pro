@@ -2363,3 +2363,12 @@ body.light .action-menu-overlay .notif-side-sheet { padding:16px 15px 14px !impo
 #next-exercise-block { position: relative; }
 #next-exercise-block.has-note-control { padding-inline: 58px; }
 #rest-note-toggle.rest-note-icon { position:absolute; right:10px; top:50%; transform:translateY(-50%); width:38px; height:38px; min-height:0; padding:0; margin:0; border-radius:12px; font-size:1rem; }
+
+/* 1.2.40: readable completion statistics, both themes */
+.finish-card .stat-label { color:var(--text); font-size:1.08rem; font-weight:750; }
+.finish-card .stat-value { font-size:1.22rem; font-weight:800; }
+.finish-card .stat-value.highlight { font-size:1.35rem; }
+.finish-ex-stats > summary { font-size:1.08rem; font-weight:750; gap:8px; padding:12px 2px; }
+.finish-ex-stats > summary::after { font-size:1rem; flex-shrink:0; }
+.finish-ex-stats-body { font-size:1.05rem; }
+.finish-ex-stats-body span { overflow-wrap:anywhere; }
