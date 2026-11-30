@@ -8383,7 +8383,7 @@ function showFinishScreen() {
             if (hasSets) rightMeta = `<span style="color:var(--blue); font-size:1rem; font-weight:600; overflow-wrap:anywhere;">подходы: ${sets.join('/')}</span>`;
             else if (hasWeight) rightMeta = `<span style="color:var(--warn); font-size:1rem; font-weight:600; overflow-wrap:anywhere;">вес: ${weights.map(w => formatWeightVal(w || 0)).join('/')}</span>`;
             exListHtml += `<div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border-soft); gap:8px;">
-                <span style="color:var(--text); font-size:1.05rem; font-weight:650; flex:1; min-width:0; word-break:break-word;">${exCounter}. ${escapeHtml(el.name || 'Упражнение')}</span>
+                <span style="color:var(--text); font-size:0.95rem; font-weight:650; flex:1; min-width:0; word-break:break-word;">${exCounter}. ${escapeHtml(el.name || 'Упражнение')}</span>
                 <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:8px; max-width:55%;">
                     ${rightMeta}
                     <span style="color:${timeColor}; font-weight:700; min-width:48px; text-align:right; white-space:nowrap;">${timeStr}</span>
