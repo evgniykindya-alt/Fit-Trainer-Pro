@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.40';
+const APP_VERSION = '1.2.41';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -7025,7 +7025,7 @@ function beginRestPhase(restEl) {
     const ta = document.getElementById('rest-note-textarea');
     const btn = document.getElementById('rest-note-toggle');
     if (ta) { ta.style.display = 'none'; ta.value = ''; }
-    if (btn) btn.innerText = '📝';
+    if (btn) btn.innerText = '📝\nЗаметка';
     const isWater = restEl.restType === 'water';
     const next = findNextElement(runState.workout.exercises, runState.index);
     const doRestName = getEffectiveSetting('announceRestName') !== false;
@@ -7272,13 +7272,13 @@ function toggleRestNote() {
         document.getElementById('rest-note-block').style.display = 'block';
         ta.value = runState.exerciseNotes[prevIdx] || '';
         ta.focus();
-        btn.innerText = '✓'; btn.setAttribute('aria-label', 'Сохранить заметку');
+        btn.innerText = '✓\nСохранить'; btn.setAttribute('aria-label', 'Сохранить заметку');
     } else {
         ta.style.display = 'none';
         document.getElementById('rest-note-block').style.display = 'none';
         runState.exerciseNotes[prevIdx] = ta.value;
         saveRunState();
-        btn.innerText = '📝'; btn.setAttribute('aria-label', 'Редактировать заметку');
+        btn.innerText = '📝\nЗаметка'; btn.setAttribute('aria-label', 'Редактировать заметку');
         showToast('📝 Заметка сохранена');
     }
 }
@@ -7749,7 +7749,7 @@ function renderRestElement(el) {
     nextBlock.classList.toggle('has-note-control', showNote);
     if (ta.dataset.noteIndex !== String(noteIdx)) { ta.style.display = 'none'; ta.dataset.noteIndex = String(noteIdx); }
     noteBlock.style.display = showNote && ta.style.display === 'block' ? 'block' : 'none';
-    if (ta.style.display !== 'block') { toggle.innerText = '📝'; toggle.setAttribute('aria-label', runState.exerciseNotes[noteIdx] ? 'Редактировать заметку' : 'Добавить заметку'); }
+    if (ta.style.display !== 'block') { toggle.innerText = '📝\nЗаметка'; toggle.setAttribute('aria-label', runState.exerciseNotes[noteIdx] ? 'Редактировать заметку' : 'Добавить заметку'); }
     const pauseBtn = document.getElementById('rest-pause-btn');
     const confirmBtn = document.getElementById('rest-confirm-btn');
     const skipBtn = document.getElementById('rest-skip-btn');
@@ -8351,7 +8351,7 @@ function showFinishScreen() {
 
     let exListHtml = '';
     if ((runState.warmupSeconds || 0) > 0) {
-        exListHtml += `<div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border-soft);"><span style="color:var(--warn); font-size:1.05rem; font-weight:650;">🔥 Разминка</span><span style="color:var(--warn); font-weight:700;">${formatTime(runState.warmupSeconds)}</span></div>`;
+        exListHtml += `<div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border-soft);"><span style="color:var(--warn); font-size:1rem; font-weight:600;">🔥 Разминка</span><span style="color:var(--warn); font-weight:700;">${formatTime(runState.warmupSeconds)}</span></div>`;
     }
     let exCounter = 0;
     runState.workout.exercises.forEach((el, i) => {
@@ -8365,31 +8365,14 @@ function showFinishScreen() {
         const hasWeight = Array.isArray(weights) && weights.length && weights.some(w => w > 0);
         const timeStr = isSkipped ? '⏭' : formatTime(t || 0);
         const timeColor = isSkipped ? 'var(--muted)' : 'var(--accent)';
-        if (hasSets && hasWeight) {
-            exListHtml += `<div style="padding:10px 0; border-bottom:1px solid var(--border-soft);">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <span style="color:var(--text); font-size:1.05rem; font-weight:650; flex:1; min-width:0; word-break:break-word;">${exCounter}. ${escapeHtml(el.name || 'Упражнение')}</span>
-                    <span style="color:${timeColor}; font-weight:700; white-space:nowrap;">${timeStr}</span>
-                </div>
-                <div style="display:flex; justify-content:flex-end; margin-top:4px;">
-                    <span style="color:var(--blue); font-size:1rem; font-weight:600; overflow-wrap:anywhere;">подходы: ${sets.join('/')}</span>
-                </div>
-                <div style="display:flex; justify-content:flex-end; margin-top:2px;">
-                    <span style="color:var(--warn); font-size:1rem; font-weight:600; overflow-wrap:anywhere;">вес: ${weights.map(w => formatWeightVal(w || 0)).join('/')}</span>
-                </div>
-            </div>`;
-        } else {
-            let rightMeta = '';
-            if (hasSets) rightMeta = `<span style="color:var(--blue); font-size:1rem; font-weight:600; overflow-wrap:anywhere;">подходы: ${sets.join('/')}</span>`;
-            else if (hasWeight) rightMeta = `<span style="color:var(--warn); font-size:1rem; font-weight:600; overflow-wrap:anywhere;">вес: ${weights.map(w => formatWeightVal(w || 0)).join('/')}</span>`;
-            exListHtml += `<div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border-soft); gap:8px;">
-                <span style="color:var(--text); font-size:0.95rem; font-weight:650; flex:1; min-width:0; word-break:break-word;">${exCounter}. ${escapeHtml(el.name || 'Упражнение')}</span>
-                <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:8px; max-width:55%;">
-                    ${rightMeta}
-                    <span style="color:${timeColor}; font-weight:700; min-width:48px; text-align:right; white-space:nowrap;">${timeStr}</span>
-                </div>
-            </div>`;
-        }
+        exListHtml += `<div class="finish-ex-row">
+            <div class="finish-ex-main">
+                <span class="finish-ex-name">${exCounter}. ${escapeHtml(el.name || 'Упражнение')}</span>
+                <span class="finish-ex-time" style="color:${timeColor}">${timeStr}</span>
+            </div>
+            ${hasSets ? `<div class="finish-ex-meta" style="color:var(--blue)">Подходы: ${sets.join(' / ')}</div>` : ''}
+            ${hasWeight ? `<div class="finish-ex-meta" style="color:var(--warn)">Вес: ${weights.map(w => formatWeightVal(w || 0)).join(' / ')}</div>` : ''}
+        </div>`;
 		});
 
     // Личные рекорды (сравниваем с историей без только что добавленной записи)
