@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.37';
+const APP_VERSION = '1.2.39';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -7020,7 +7020,7 @@ function beginRestPhase(restEl) {
     const ta = document.getElementById('rest-note-textarea');
     const btn = document.getElementById('rest-note-toggle');
     if (ta) { ta.style.display = 'none'; ta.value = ''; }
-    if (btn) btn.innerText = '📝 Добавить заметку';
+    if (btn) btn.innerText = '📝';
     const isWater = restEl.restType === 'water';
     const next = findNextElement(runState.workout.exercises, runState.index);
     const doRestName = getEffectiveSetting('announceRestName') !== false;
@@ -7260,18 +7260,20 @@ function toggleRestNote() {
     const ta = document.getElementById('rest-note-textarea');
     const btn = document.getElementById('rest-note-toggle');
     if (!ta || !btn) return;
-    const prevIdx = findPrevExerciseIndex(runState.workout.exercises, runState.index);
+    const prevIdx = runState.restPhase === 'between-sets' ? runState.index : findPrevExerciseIndex(runState.workout.exercises, runState.index);
     if (prevIdx < 0) { showToast('Нет предыдущего упражнения'); return; }
     if (ta.style.display === 'none' || ta.style.display === '') {
         ta.style.display = 'block';
+        document.getElementById('rest-note-block').style.display = 'block';
         ta.value = runState.exerciseNotes[prevIdx] || '';
         ta.focus();
-        btn.innerText = '✅ Сохранить заметку';
+        btn.innerText = '✓'; btn.setAttribute('aria-label', 'Сохранить заметку');
     } else {
         ta.style.display = 'none';
+        document.getElementById('rest-note-block').style.display = 'none';
         runState.exerciseNotes[prevIdx] = ta.value;
         saveRunState();
-        btn.innerText = runState.exerciseNotes[prevIdx] ? '📝 Редактировать заметку' : '📝 Добавить заметку';
+        btn.innerText = '📝'; btn.setAttribute('aria-label', 'Редактировать заметку');
         showToast('📝 Заметка сохранена');
     }
 }
@@ -7734,14 +7736,15 @@ function renderRestElement(el) {
         }
     }
     const noteBlock = document.getElementById('rest-note-block');
-    if (runState.restFinished || isBetween) noteBlock.style.display = 'none';
-    else {
-        noteBlock.style.display = 'block';
-        const toggle = document.getElementById('rest-note-toggle');
-        const prevIdx = findPrevExerciseIndex(runState.workout.exercises, runState.index);
-        const existing = prevIdx >= 0 ? runState.exerciseNotes[prevIdx] : '';
-        if (document.getElementById('rest-note-textarea').style.display === 'none') toggle.innerText = existing ? '📝 Редактировать заметку' : '📝 Добавить заметку';
-    }
+    const toggle = document.getElementById('rest-note-toggle');
+    const ta = document.getElementById('rest-note-textarea');
+    const noteIdx = isBetween ? runState.index : findPrevExerciseIndex(runState.workout.exercises, runState.index);
+    const showNote = !runState.restFinished && noteIdx >= 0;
+    toggle.style.display = showNote ? '' : 'none';
+    nextBlock.classList.toggle('has-note-control', showNote);
+    if (ta.dataset.noteIndex !== String(noteIdx)) { ta.style.display = 'none'; ta.dataset.noteIndex = String(noteIdx); }
+    noteBlock.style.display = showNote && ta.style.display === 'block' ? 'block' : 'none';
+    if (ta.style.display !== 'block') { toggle.innerText = '📝'; toggle.setAttribute('aria-label', runState.exerciseNotes[noteIdx] ? 'Редактировать заметку' : 'Добавить заметку'); }
     const pauseBtn = document.getElementById('rest-pause-btn');
     const confirmBtn = document.getElementById('rest-confirm-btn');
     const skipBtn = document.getElementById('rest-skip-btn');
@@ -8438,17 +8441,17 @@ function showFinishScreen() {
         ${volumeHtml}
         ${prHtml}
         ${noteItems.length ? `<details class="finish-section-details" open><summary>📝 Заметки по упражнениям</summary><div class="finish-section-body">${noteItems.join('')}</div></details>` : ''}
-        <div id="finish-note-card" class="finish-note-wrap">
-            <button type="button" id="finish-note-toggle" class="btn ghost" onclick="toggleFinishNote()">📝 Добавить заметку к тренировке</button>
+        <div class="finish-actions">
+            <button type="button" class="btn" onclick="repeatLastWorkout(${runState.workout.id})">🔁 Повторить</button>
+            <button type="button" id="finish-note-toggle" class="btn ghost" onclick="toggleFinishNote()" aria-expanded="false" aria-controls="finish-note-block">📝 Заметка</button>
+            <button type="button" class="btn accent" onclick="shareResult(${record.id})">📤 Поделиться</button>
+            <button type="button" class="btn ghost" onclick="saveCurrentRunAsTemplate()">💾 Сохранить шаблон</button>
+        </div>
+        <div id="finish-note-card" class="finish-note-wrap" style="margin-top:0;">
             <div id="finish-note-block" style="display:none; margin-top:10px;">
                 <textarea id="finish-note" class="input" placeholder="Как самочувствие?" style="min-height:70px;">${escapeHtml(runState.workoutNoteDraft || '')}</textarea>
                 <button type="button" class="btn small accent" style="margin-top:8px; width:100%;" onclick="saveWorkoutNote(${record.id})">💾 Сохранить</button>
             </div>
-        </div>
-        <div class="finish-actions">
-            <button type="button" class="btn accent" onclick="shareResult(${record.id})">📤 Поделиться</button>
-            <button type="button" class="btn ghost" onclick="saveCurrentRunAsTemplate()">💾 Сохранить как шаблон</button>
-            <button type="button" class="btn" onclick="repeatLastWorkout(${runState.workout.id})">🔁 Повторить тренировку</button>
         </div>
         <div class="finish-nav">
             <button type="button" class="btn ghost" onclick="goAfterRunEnd()" id="finish-back-btn">← Назад</button>
@@ -8463,8 +8466,9 @@ function toggleFinishNote() {
     const block = document.getElementById('finish-note-block');
     const toggle = document.getElementById('finish-note-toggle');
     if (!block || !toggle) return;
-    if (block.style.display === 'none') { block.style.display = 'block'; toggle.style.display = 'none'; }
-    else { block.style.display = 'none'; toggle.style.display = 'block'; }
+    const opening = block.style.display === 'none';
+    block.style.display = opening ? 'block' : 'none';
+    toggle.setAttribute('aria-expanded', String(opening));
 }
 function saveWorkoutNote(recordId) {
     const ta = document.getElementById('finish-note');
@@ -8477,7 +8481,7 @@ function saveWorkoutNote(recordId) {
         const block = document.getElementById('finish-note-block');
         const toggle = document.getElementById('finish-note-toggle');
         if (block) block.style.display = 'none';
-        if (toggle) { toggle.style.display = 'block'; toggle.innerText = '📝 Редактировать заметку к тренировке'; }
+        if (toggle) { toggle.setAttribute('aria-expanded', 'false'); toggle.innerText = '📝 Заметка ✓'; }
     }
 }
 let _lastFinishedWorkoutSnapshot = null;
