@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.41';
+const APP_VERSION = '1.2.44';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -3273,6 +3273,7 @@ let editingProgramId = null, editorProgram = null;
 let previewWorkoutId = null;
 let restAlarmTimeout = null, restVoiceTimeout = null;
 let exerciseAlarmTimeout = null, exerciseVoiceTimeout = null;
+let restAlarmGeneration = 0, exerciseAlarmGeneration = 0;
 let previewCtx = null;
 let collapsedWeeks = {};
 let collapsedEditorElements = {};
@@ -3324,53 +3325,58 @@ function playPatternStep(ctx, step) {
     }
 }
 async function startRestAlarm() {
-    if (runState && runState.isMuted) return;
+    if (!runState || runState.isMuted || runState.phase !== 'rest' || !runState.restFinished) return;
     stopRestAlarm();
+    const session = runState, generation = restAlarmGeneration;
+    const active = () => runState === session && restAlarmGeneration === generation && !session.isMuted && session.phase === 'rest' && session.restFinished;
     if (isBeepMode()) {
         try {
             const ctx = await getAudioCtx();
-            if (ctx && ctx.state === 'running') {
+            if (active() && ctx && ctx.state === 'running') {
                 const sound = ALARM_SOUNDS[getEffectiveSetting('alarmSound')] || ALARM_SOUNDS.alarm;
                 let idx = 0;
-                const next = () => { if (runState && runState.isMuted) return; const s = sound.loopPattern[idx % sound.loopPattern.length]; playPatternStep(ctx, s); restAlarmTimeout = setTimeout(next, s.dur); idx++; };
+                const next = () => { if (!active()) return; const s = sound.loopPattern[idx % sound.loopPattern.length]; playPatternStep(ctx, s); restAlarmTimeout = setTimeout(next, s.dur); idx++; };
                 next();
             }
         } catch(e) {}
     } else {
         try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {}
-        speakCritical('отдых закончен');
+        if (!session._restEndSpoken) { session._restEndSpoken = true; speakCritical('отдых закончен'); }
         let cnt = 0;
-        const vn = () => { if (cnt >= 20) return; if (!runState || runState.isMuted || runState.phase !== 'rest' || !runState.restFinished) return; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} speakCritical('время вышло'); cnt++; restVoiceTimeout = setTimeout(vn, 5000); };
+        const vn = () => { if (cnt >= 20) return; if (!active()) return; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} speakCritical('время вышло'); cnt++; restVoiceTimeout = setTimeout(vn, 5000); };
         restVoiceTimeout = setTimeout(vn, 3500);
     }
-    if (navigator.vibrate && !(runState && runState.isMuted)) { const vp = []; for (let i = 0; i < 30; i++) vp.push(150,100,150,600); navigator.vibrate(vp); }
+    if (active() && navigator.vibrate) { const vp = []; for (let i = 0; i < 30; i++) vp.push(150,100,150,600); navigator.vibrate(vp); }
 }
 function stopRestAlarm() {
+    restAlarmGeneration++;
     if (restAlarmTimeout) { clearTimeout(restAlarmTimeout); restAlarmTimeout = null; }
-    if (restVoiceTimeout) { clearTimeout(restVoiceTimeout); restVoiceTimeout = null; }
+    if (restVoiceTimeout) { clearTimeout(restVoiceTimeout); restVoiceTimeout = null; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} }
     if (navigator.vibrate) navigator.vibrate(0);
 }
 
 async function startExerciseAlarm() {
-    if (runState && runState.isMuted) return;
+    if (!runState || runState.isMuted || runState.phase !== 'work' || !runState.timerFinished) return;
     stopExerciseAlarm();
+    const session = runState, generation = exerciseAlarmGeneration;
+    const active = () => runState === session && exerciseAlarmGeneration === generation && !session.isMuted && session.phase === 'work' && session.timerFinished;
     if (isBeepMode()) {
         try {
             const ctx = await getAudioCtx();
-            if (ctx && ctx.state === 'running') {
+            if (active() && ctx && ctx.state === 'running') {
                 const sound = ALARM_SOUNDS[getEffectiveSetting('alarmSound')] || ALARM_SOUNDS.alarm;
                 let idx = 0;
-                const next = () => { if (runState && runState.isMuted) return; const s = sound.loopPattern[idx % sound.loopPattern.length]; playPatternStep(ctx, s); exerciseAlarmTimeout = setTimeout(next, s.dur); idx++; };
+                const next = () => { if (!active()) return; const s = sound.loopPattern[idx % sound.loopPattern.length]; playPatternStep(ctx, s); exerciseAlarmTimeout = setTimeout(next, s.dur); idx++; };
                 next();
             }
         } catch(e) {}
     } else {
         try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {}
-        speakCritical('упражнение сделано');
+        if (!session._workEndSpoken) { session._workEndSpoken = true; speakCritical('упражнение сделано'); }
         let cnt = 0;
         const vn = () => {
             if (cnt >= 20) return;
-            if (!runState || runState.isMuted || runState.phase !== 'work' || !runState.timerFinished) return;
+            if (!active()) return;
             try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {}
             speakCritical('время вышло');
             cnt++;
@@ -3378,11 +3384,12 @@ async function startExerciseAlarm() {
         };
         exerciseVoiceTimeout = setTimeout(vn, 3500);
     }
-    if (navigator.vibrate && !(runState && runState.isMuted)) { const vp = []; for (let i = 0; i < 30; i++) vp.push(150,100,150,600); navigator.vibrate(vp); }
+    if (active() && navigator.vibrate) { const vp = []; for (let i = 0; i < 30; i++) vp.push(150,100,150,600); navigator.vibrate(vp); }
 }
 function stopExerciseAlarm() {
+    exerciseAlarmGeneration++;
     if (exerciseAlarmTimeout) { clearTimeout(exerciseAlarmTimeout); exerciseAlarmTimeout = null; }
-    if (exerciseVoiceTimeout) { clearTimeout(exerciseVoiceTimeout); exerciseVoiceTimeout = null; }
+    if (exerciseVoiceTimeout) { clearTimeout(exerciseVoiceTimeout); exerciseVoiceTimeout = null; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} }
     if (navigator.vibrate) navigator.vibrate(0);
 }
 function previewAlarmSound(key) {
@@ -6593,6 +6600,7 @@ function hideRingDot(dotId, ringId) {
 }
 function startTimer(type, duration) {
     if (!runState) return;
+    if (type === 'rest' || type === 'work') runState[`_${type}EndSpoken`] = false;
     runState[`${type}StartTime`] = nowMs();
     runState[`${type}ElapsedBeforePause`] = 0;
     runState[`${type}Paused`] = false;
@@ -7210,7 +7218,7 @@ function adjustRest(d) {
         const elapsed = getCurrentElapsed('rest');
         let newDur = runState.restDuration + d;
         if (newDur <= elapsed) newDur = elapsed + d;
-        runState.restDuration = newDur; runState.restFinished = false;
+        runState.restDuration = newDur; runState.restFinished = false; runState._restEndSpoken = false;
         runState.restOvertime = 0; runState.restBeepPlayed = false;
         stopRestAlarm();
     } else {
@@ -7248,9 +7256,11 @@ function confirmRestFinished() {
 }
 function confirmBanner() { confirmRestFinished(); }
 function onRestFinished() {
-    if (runState.restFinished) return;
+    if (!runState || runState.phase !== 'rest' || runState.restFinished) return;
+    runState.restFinished = true;
     if (getEffectiveSetting('continuousBeep')) {
         runState.restFinished = true; runState.restOvertime = 0;
+        stopExerciseAlarm();
         startRestAlarm(); updateTimersUI();
         setRingProgress('ring-rest', 1, 'danger');
         renderRun();
@@ -7482,11 +7492,11 @@ function updateTimersUI() {
 }
 
 function onExerciseTimerFinished() {
-    if (!runState || runState.timerFinished) return;
+    if (!runState || runState.phase !== 'work' || runState.timerFinished) return;
     if (getEffectiveSetting('continuousBeep')) {
         runState.timerFinished = true;
+        stopRestAlarm();
         startExerciseAlarm();
-        if (isVoiceMode()) { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} speakCritical('упражнение сделано'); }
         updateTimersUI();
         setRingProgress('ring-work', 1, 'danger');
         renderRun();
@@ -7504,6 +7514,23 @@ function onExerciseTimerFinished() {
 }
 function elapsedMinutesText(n) { if (n === 1) return 'минута'; return n + ' ' + pluralMinutes(n); }
 function remainingMinutesText(n) { if (n === 1) return 'одна минута'; return n + ' ' + pluralMinutes(n); }
+
+function formatRunStartWithElapsed(start, now = Date.now()) {
+    const date = new Date(start);
+    const minutes = Math.max(0, Math.floor((now - date.getTime()) / 60000));
+    const elapsed = minutes < 60 ? `${minutes} мин` : `${Math.floor(minutes / 60)} ч ${String(minutes % 60).padStart(2, '0')} мин`;
+    return `${formatClock(date)} (${elapsed})`;
+}
+function refreshRunStartElapsed() {
+    const display = document.getElementById('start-time-display');
+    const value = document.getElementById('start-time-value');
+    if (!runState?.startTime || runState.phase === 'finish' || !display || !value || display.style.display === 'none' || !document.getElementById('screen-run')?.classList.contains('active')) return;
+    const next = formatRunStartWithElapsed(runState.startTime);
+    if (value.innerText !== next) value.innerText = next;
+}
+setInterval(refreshRunStartElapsed, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshRunStartElapsed(); });
+window.addEventListener('pageshow', refreshRunStartElapsed);
 
 function renderRun() {
     syncTimerResetButton();
@@ -7534,7 +7561,7 @@ function renderRun() {
     currentExEl.style.color = '';
     currentExEl.classList.remove('long', 'very-long');
     phaseLabel.className = 'phase-label';
-    if (getEffectiveSetting('showStartTime') && runState.startTime) { startDisplay.style.display = 'block'; startValue.innerText = formatClock(runState.startTime); }
+    if (getEffectiveSetting('showStartTime') && runState.startTime) { startDisplay.style.display = 'block'; startValue.innerText = formatRunStartWithElapsed(runState.startTime); }
     else startDisplay.style.display = 'none';
     phaseLabel.style.display = 'block';
     const nameLen = (el.kind === 'exercise' ? (el.name || '').length : 0);
