@@ -2349,3 +2349,7 @@ body.light .action-menu-overlay .notif-side-sheet { padding:16px 15px 14px !impo
  .notif-center-sheet .notif-item > .notif-entry { gap:5px; }
  .notif-center-sheet .notif-item .notif-control { width:28px; height:28px; min-width:28px; min-height:28px; flex-basis:28px; }
 }
+
+/* 1.2.34: one workout per row in weekly program summaries. */
+.week-day-row .day-workouts { flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:3px; }
+.week-day-row .day-workouts > .week-workout-label { display:block; width:100%; min-width:0; text-align:left; }
