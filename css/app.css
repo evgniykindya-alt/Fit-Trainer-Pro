@@ -2361,14 +2361,20 @@ body.light .action-menu-overlay .notif-side-sheet { padding:16px 15px 14px !impo
 .notif-side-overlay[data-ft-confirm] .notif-side-sheet { transition:transform .2s ease; }
 
 #next-exercise-block { position: relative; }
-#next-exercise-block.has-note-control { padding-inline: 58px; }
-#rest-note-toggle.rest-note-icon { position:absolute; right:10px; top:50%; transform:translateY(-50%); width:38px; height:38px; min-height:0; padding:0; margin:0; border-radius:12px; font-size:1rem; }
+#next-exercise-block.has-note-control { display:grid !important; grid-template-columns:minmax(0,1fr) 78px; align-items:stretch; gap:8px; padding:12px; }
+#next-exercise-block.has-note-control[style*="display: none"] { display:none !important; }
+.next-exercise-info { min-width:0; align-self:center; }
+#rest-note-toggle.rest-note-icon { position:static; transform:none; width:100%; min-height:44px; height:auto; padding:4px 2px 4px 8px; margin:0; border:0; border-left:1px solid var(--border-soft); border-radius:0; background:transparent !important; box-shadow:none !important; color:var(--text); font-size:.78rem; font-weight:600; line-height:1.5; white-space:pre-line; }
 
-/* 1.2.40: readable completion statistics, both themes */
+/* 1.2.41: balanced completion typography and independent result rows */
 .finish-card .stat-label { color:var(--text); font-size:1rem; font-weight:600; }
 .finish-card .stat-value { font-size:1.1rem; font-weight:700; }
-.finish-card .stat-value.highlight { font-size:1.2em; }
+.finish-card .stat-value.highlight { font-size:1.2rem; }
 .finish-ex-stats > summary { font-size:1rem; font-weight:600; gap:8px; padding:12px 2px; }
 .finish-ex-stats > summary::after { font-size:1rem; flex-shrink:0; }
-.finish-ex-stats-body { font-size:0.95rem; }
-.finish-ex-stats-body span { overflow-wrap:anywhere; }
+.finish-ex-stats-body { font-size:.95rem; }
+.finish-ex-row { padding:10px 0; border-bottom:1px solid var(--border-soft); }
+.finish-ex-main { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:start; }
+.finish-ex-name { color:var(--text); font-size:1rem; font-weight:600; min-width:0; overflow-wrap:anywhere; }
+.finish-ex-time { font-size:1rem; font-weight:600; white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; }
+.finish-ex-meta { font-size:.95rem; font-weight:500; margin-top:5px; overflow-wrap:anywhere; line-height:1.4; }
