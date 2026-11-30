@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.26';
+const APP_VERSION = '1.2.27';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -3449,10 +3449,8 @@ const swipeScreens = new Set(['screen-home','screen-workouts','screen-templates'
 let swipeTrail = [], swipeIndex = -1, swipeReplay = false;
 function recordSwipeScreen(prev,id) {
     if (swipeReplay || prev === id) return;
-    if (!swipeScreens.has(id) || (prev && !swipeScreens.has(prev))) { swipeTrail = swipeScreens.has(id)?[id]:[]; swipeIndex=swipeTrail.length-1; return; }
-    if (swipeIndex < 0 || swipeTrail[swipeIndex] !== prev) { swipeTrail=prev?[prev]:[]; swipeIndex=swipeTrail.length-1; }
-    swipeTrail.splice(swipeIndex+1); swipeTrail.push(id); swipeIndex=swipeTrail.length-1;
-    if (swipeTrail.length>50) { swipeTrail.shift(); swipeIndex--; }
+    swipeTrail = id === 'screen-home' ? ['screen-home'] : swipeScreens.has(id) ? ['screen-home', id] : [];
+    swipeIndex = swipeTrail.length - 1;
 }
 function swipeDirection(x,y,endX,endY,width) {
     const dx=endX-x,dy=endY-y;
@@ -3470,6 +3468,13 @@ function performScreenSwipe(direction) {
     }
     if (hasOpenOverlay() || isWorkoutActive()) return;
     const active=document.querySelector('.screen.active')?.id;
+    if (direction === -1 && ['screen-editor','screen-program-editor','screen-preview'].includes(active)) {
+        document.querySelector('#'+active+' .back-btn')?.click(); return;
+    }
+    if (direction === -1 && active === 'screen-settings') {
+        if (['screen-editor','screen-program-editor','screen-preview'].includes(settingsReturnScreen)) { closeSettings(); return; }
+        settingsReturnScreen = 'screen-home';
+    }
     if (!swipeScreens.has(active) || swipeTrail[swipeIndex]!==active) return;
     const next=swipeIndex+direction;
     if (next<0 || next>=swipeTrail.length) return;
@@ -3976,7 +3981,7 @@ function renderHomeTodayBanner() {
         banner.style.display = 'block';
         banner.innerHTML = `<div class="home-hero" style="margin-top:0;">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
-                <div class="subtitle" style="margin-bottom:0;">📅 ${DAY_NAMES_FULL[todayKey]} · Тренировка ${homeSelectedExerciseIndex + 1} из ${pending.length}</div>
+                <div class="subtitle home-plan-subtitle"><span>📅 ${DAY_NAMES_FULL[todayKey]}</span><span>· Тренировка ${homeSelectedExerciseIndex + 1} из ${pending.length}</span></div>
                 <button class="icon-toggle-btn" onclick="toggleHomePlan()" style="border:none; background:transparent; padding:0; width:auto; height:auto;">${icon}</button>
             </div>
             <div style="display: ${isCollapsed ? 'none' : 'block'};">
