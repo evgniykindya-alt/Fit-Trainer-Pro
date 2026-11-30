@@ -2353,3 +2353,9 @@ body.light .action-menu-overlay .notif-side-sheet { padding:16px 15px 14px !impo
 /* 1.2.34: one workout per row in weekly program summaries. */
 .week-day-row .day-workouts { flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:3px; }
 .week-day-row .day-workouts > .week-workout-label { display:block; width:100%; min-width:0; text-align:left; }
+
+/* 1.2.35: symmetric timer reset control */
+.timer-reset-btn { left:20px; right:auto; }
+.timer-reset-btn[hidden] { display:none !important; }
+.timer-reset-btn:disabled { opacity:.55; }
+.notif-side-overlay[data-ft-confirm] .notif-side-sheet { transition:transform .2s ease; }
