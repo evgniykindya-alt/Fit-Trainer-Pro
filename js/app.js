@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.30';
+const APP_VERSION = '1.2.31';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -5542,9 +5542,9 @@ function renderProgramWeeksList() {
                         const wo = DB.workouts.find(x => x.id === id);
                         const name = wo ? wo.name : '(удалено)';
                         const st = getPlanStatus(id, dk_date, occIdx, editingProgramId);
-                        if(st.status==='cancelled') return `<span class="plan-cancelled-label">⊘ ${escapeHtml(name)} — отменена</span>`;
-                        if (st.status === 'done') { doneCount++; return `<span style="color:var(--accent);">✅ ${escapeHtml(name)}</span>`; }
-                        return `<span style="color:var(--danger);">❌ ${escapeHtml(name)}</span>`;
+                        if(st.status==='cancelled') return `<span class="plan-cancelled-label week-workout-label">⊘&nbsp;${escapeHtml(name)} — отменена</span>`;
+                        if (st.status === 'done') { doneCount++; return `<span class="week-workout-label" style="color:var(--accent);">✅&nbsp;${escapeHtml(name)}</span>`; }
+                        return `<span class="week-workout-label" style="color:var(--danger);">❌&nbsp;${escapeHtml(name)}</span>`;
                     }).join(' ');
                 }
                 const eligible=ids.length-planSlots(dk_date).filter(x=>x.program.id===editingProgramId&&x.cancelled).length;
@@ -5552,8 +5552,8 @@ function renderProgramWeeksList() {
                 daysHtml += `<div class="week-day-row ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="showToast('Прошедший день нельзя менять')"><span class="day-name">${DAY_NAMES_SHORT[DAY_KEYS[(dk_date.getDay()+6)%7]]}</span><span class="day-workouts">${itemsHtml}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${counter}</div>`;
             } else {
                 const occ={}; let eligible=0;
-                const names=ids.map(id=>{const i=occ[id]||0;occ[id]=i+1;const name=escapeHtml(DB.workouts.find(x=>x.id===id)?.name||'(удалено)');const st=getPlanStatus(id,dk_date,i,editingProgramId);if(st.status==='cancelled')return `<span class="plan-cancelled-label">⊘ ${name}</span>`;eligible++;return st.status==='done'?`<span style="color:var(--accent)">✅ ${name}</span>`:name;});
-                daysHtml += `<div class="week-day-row ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="openDayEditor(${idx}, '${dk}')"><span class="day-name">${DAY_NAMES_SHORT[DAY_KEYS[(dk_date.getDay()+6)%7]]}</span><span class="day-workouts">${names.length ? names.join(' → ') : w.restDays?.[dk]?'🌿 Отдых':'—'}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${eligible ? `<span class="day-count">${eligible}</span>` : ''}</div>`;
+                const names=ids.map(id=>{const i=occ[id]||0;occ[id]=i+1;const name=escapeHtml(DB.workouts.find(x=>x.id===id)?.name||'(удалено)');const st=getPlanStatus(id,dk_date,i,editingProgramId);if(st.status==='cancelled')return `<span class="plan-cancelled-label week-workout-label">⊘&nbsp;${name}</span>`;eligible++;return st.status==='done'?`<span class="week-workout-label" style="color:var(--accent)">✅&nbsp;${name}</span>`:`<span class="week-workout-label">${name}</span>`;});
+                daysHtml += `<div class="week-day-row ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="openDayEditor(${idx}, '${dk}')"><span class="day-name">${DAY_NAMES_SHORT[DAY_KEYS[(dk_date.getDay()+6)%7]]}</span><span class="day-workouts">${names.length ? names.join('<span class="week-workout-separator">→</span>') : w.restDays?.[dk]?'🌿 Отдых':'—'}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${eligible ? `<span class="day-count">${eligible}</span>` : ''}</div>`;
             }
         });
         return `<div class="week-block"><div class="week-header" onclick="toggleWeekCollapse('${w.startDate}')"><div><div class="week-title">${isCurrent ? '📅 ' : ''}Неделя ${idx + 1}${isCurrent ? ' (текущая)' : ''}</div><div class="week-subtitle">${formatWeekRange(w.startDate)}</div></div><div style="color:var(--muted); font-size:1.2rem;">${isCollapsed ? '▸' : '▾'}</div></div>${isCollapsed ? '' : `<div class="week-days">${daysHtml}</div><div class="week-actions"><button type="button" class="btn ghost small" onclick="event.preventDefault(); event.stopPropagation(); copyWeek(${idx})" style="flex:1;">📋 Скопировать неделю</button><button type="button" class="btn ghost small" onclick="event.preventDefault(); event.stopPropagation(); deleteWeek(${idx})" style="color:var(--danger); flex:1;" aria-label="Удалить неделю">🗑 Удалить неделю</button></div>`}</div>`;
