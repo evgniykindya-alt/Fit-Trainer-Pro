@@ -2268,3 +2268,36 @@ body.light {
 .notif-center-sheet .notif-card { background:var(--glass-raised); border-color:var(--glass-edge); }
 .notif-center-sheet .notif-item .notif-control { background-image:var(--glass-button-shine); }
 /* Existing navigation, timer states, safe areas, semantic colors and dimensions are unchanged. */
+
+/* 1.2.31: glass action menus and compact program weeks. */
+.action-menu-overlay .notif-side-sheet,
+body.light .action-menu-overlay .notif-side-sheet {
+  background:var(--glass-sheet) !important;
+  border-color:var(--glass-edge) !important;
+  box-shadow:var(--glass-shadow),var(--shadow-lg) !important;
+  padding:14px 13px 12px !important; gap:7px !important;
+}
+.action-menu-overlay .notif-side-sheet .sheet-title { margin:2px 0 5px !important; font-size:.98rem !important; }
+.action-menu-overlay .action-menu-item { gap:3px; }
+.action-menu-overlay .action-menu-item > .btn {
+  background-image:var(--glass-button-shine) !important;
+  box-shadow:var(--glass-shadow) !important;
+  min-height:44px !important; padding:8px 10px !important;
+  font-size:.9rem !important; border-radius:14px !important; white-space:normal;
+}
+.action-menu-overlay .action-menu-description { padding:1px 5px 3px !important; font-size:.72rem !important; line-height:1.3 !important; }
+.action-menu-overlay .notif-side-sheet > .btn.sheet-btn-cancel {
+  background:var(--glass-raised) !important; border:1px solid var(--glass-edge) !important;
+  box-shadow:var(--glass-shadow) !important; margin-top:0 !important;
+}
+.week-block { padding:10px; }
+.week-days { gap:5px; }
+.week-day-row { padding:6px 7px; gap:5px; border-radius:13px; font-size:.78rem; }
+.week-day-row .day-name { width:23px; }
+.week-day-row .day-workouts { min-width:0; padding:0; text-align:left; display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; line-height:1.35; }
+.week-workout-label { display:inline-block; max-width:100%; overflow-wrap:anywhere; word-break:normal; }
+.week-workout-separator { color:var(--muted); }
+.week-day-row .day-count { margin-left:0; padding:2px 5px; white-space:nowrap; font-size:.65rem; }
+.week-day-row .day-deload-badge { margin-left:0; padding:2px 3px; }
+.week-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:8px; }
+.week-actions > .btn.small { width:100%; margin:0; padding:7px 3px; min-height:44px; font-size:clamp(10px,2.9vw,13px); line-height:1.25; white-space:normal; overflow-wrap:normal; text-align:center; }
