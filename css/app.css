@@ -2385,3 +2385,13 @@ body.light .action-menu-overlay .notif-side-sheet { padding:16px 15px 14px !impo
 .prog-calendar-grid > *, .week-graph > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .prog-calendar-day { width: 100%; min-height: 0; }
 .prog-calendar-day .day-dots { min-width: 0; }
+
+/* 1.2.45: centered run heading and larger notification hit area */
+#screen-run .top-bar { align-items:center; }
+#screen-run .run-heading { flex:1 1 0; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:6px; }
+#screen-run .run-heading #run-title { flex:none; min-width:0; }
+#screen-run .run-heading .start-time-display { margin:0; padding:0; font-size:.8rem; white-space:normal; overflow-wrap:anywhere; }
+.notif-grabber { width:44px !important; min-height:64px; justify-content:flex-end; }
+.notif-grabber-bar { width:18px; height:64px; }
+.notif-grabber:active .notif-grabber-bar { height:69px; }
+.notif-grabber-badge { left:auto; right:11px; }
