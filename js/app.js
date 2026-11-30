@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.39';
+const APP_VERSION = '1.2.40';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -2734,6 +2734,7 @@ function saveRunState() {
     if (document.visibilityState === 'hidden' && hiddenAt > 0) savedAtTs = hiddenAt;
     const snapshot = {
         workoutId: runState.workout.id, workoutName: runState.workout.name,
+        returnOrigin: runState.returnOrigin,
         index: runState.index, phase: runState.phase,
         currentSet: runState.currentSet || 1,
         restPhase: runState.restPhase || null,
@@ -3253,7 +3254,8 @@ function restoreRunState(saved) {
         const timerEl = document.getElementById('warmup-timer');
         if (timerEl) { if (runState.warmupMode === 'free') timerEl.innerText = formatTime(getCurrentElapsed('warmup')); else timerEl.innerText = formatTime(getRemainingTime('warmup')); }
     }
-    runReturnScreen = runState.isTemp ? 'screen-home' : 'screen-workouts';
+    runState.returnOrigin = saved.returnOrigin || captureRunOrigin();
+    runReturnScreen = runState.returnOrigin.screen;
     showScreen('screen-run');
     ensureTicker();
     showToast('▶ Тренировка на паузе. Нажмите «Продолжить»', 4000);
@@ -3507,8 +3509,10 @@ function performScreenSwipe(direction) {
         else closeTopSheet();
         return;
     }
-    if (hasOpenOverlay() || isWorkoutActive()) return;
+    if (hasOpenOverlay()) return;
     const active=document.querySelector('.screen.active')?.id;
+    if (active === 'screen-run' && direction === -1) { confirmExit(); return; }
+    if (isWorkoutActive()) return;
     if (direction === -1 && active === 'screen-settings' && settingsReturnScreen !== 'screen-home') {
         closeSettings(); return;
     }
@@ -5514,7 +5518,7 @@ function showCalendarDay(year, month, day) {
             if (isDone && recordId) {
                 action = `openHistoryItemDetail(${recordId})`;
             } else if(e.status.status !== 'cancelled') {
-                action = `closeTopSheet(); startWorkout(${e.wid}, ${!!e.isDeload})`;
+                action = `closeTopSheet(); startWorkout(${e.wid}, ${!!e.isDeload}, {screen:'screen-programs',calendar:[${year},${month},${day}]})`;
             }
             const cancelled = e.status.status === 'cancelled';
             return `<div class="notif-item${cancelled?' calendar-cancelled-card':''}" style="cursor:${action?'pointer':'default'};" ${action?`onclick="${action}"`:''}><div class="notif-status">${icon}</div><div class="notif-body"><div class="notif-name">${escapeHtml(e.wName)}${cancelled?'':deloadBadge}</div>${cancelled?'<div class="notif-sub">Отменена</div>':''}<div class="notif-sub">📅 ${escapeHtml(e.program.name)}</div></div>${cancelled?`<button type="button" class="btn ghost small calendar-restore-btn" data-restore-index="${idx}">↶ Восстановить</button>`:action?'<div style="font-size:1.2rem; color:var(--muted);">›</div>':''}</div>`; }).join('')}</div><button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button></div>`;
@@ -6661,7 +6665,7 @@ function calcProgress() {
     return Math.min(100, ((doneEx + partial) / totalEx) * 100);
 }
 let startWorkoutInProgress = false;
-async function startWorkout(id, isDeload) {
+async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
     if (startWorkoutInProgress) return;
     // Clear stuck finish / orphan state (same reliability as 1.2.1)
     if (typeof ensureNoStuckRunState === 'function') ensureNoStuckRunState();
@@ -6748,7 +6752,8 @@ async function startWorkout(id, isDeload) {
             _removedExercises: []
         };
         document.getElementById('run-title').innerText = w.name + (deloadPercent > 0 ? ' 🏷' : '');
-        runReturnScreen = 'screen-workouts';
+        runReturnScreen = origin.screen;
+        runState.returnOrigin = origin;
         acquireWakeLock(); enableExitProtection();
         renderRun(); showScreen('screen-run'); saveRunState();
         if (workoutForRun.autoStart) setTimeout(() => {
@@ -7829,8 +7834,9 @@ async function confirmExit() {
     if (runState && runState.countdownInterval) clearInterval(runState.countdownInterval);
     stopRestAlarm(); stopExerciseAlarm(); releaseWakeLock();
     saveRunState(); disableExitProtection();
+    const origin = runState?.returnOrigin;
     runState = null;
-    goAfterRunEnd();
+    goAfterRunEnd(origin);
     return true;
 }
 function fireConfetti() {
@@ -8108,7 +8114,7 @@ async function quickStartPreset(type) {
     }
 }
 
-function startTempWorkout(workout) {
+function startTempWorkout(workout, origin = captureRunOrigin()) {
     ensureNoStuckRunState();
     if (isWorkoutActive()) {
         showToast('⚠️ Тренировка уже запущена');
@@ -8175,7 +8181,8 @@ function startTempWorkout(workout) {
         if (titleEl) titleEl.innerText = workout.name || 'Быстрый старт';
     } catch(e) {}
 
-    runReturnScreen = 'screen-home'; // быстрый старт всегда с главного
+    runReturnScreen = origin.screen;
+    runState.returnOrigin = origin;
     if (DB.settings && DB.settings.wakeLock) acquireWakeLock();
     enableExitProtection();
     try { _restoreRunHeaderForNewWorkout(); } catch(e) {}
@@ -8344,7 +8351,7 @@ function showFinishScreen() {
 
     let exListHtml = '';
     if ((runState.warmupSeconds || 0) > 0) {
-        exListHtml += `<div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border-soft);"><span style="color:var(--warn); font-size:0.9rem;">🔥 Разминка</span><span style="color:var(--warn); font-weight:700;">${formatTime(runState.warmupSeconds)}</span></div>`;
+        exListHtml += `<div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border-soft);"><span style="color:var(--warn); font-size:1.05rem; font-weight:650;">🔥 Разминка</span><span style="color:var(--warn); font-weight:700;">${formatTime(runState.warmupSeconds)}</span></div>`;
     }
     let exCounter = 0;
     runState.workout.exercises.forEach((el, i) => {
@@ -8361,23 +8368,23 @@ function showFinishScreen() {
         if (hasSets && hasWeight) {
             exListHtml += `<div style="padding:10px 0; border-bottom:1px solid var(--border-soft);">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <span style="color:var(--muted); font-size:0.9rem; flex:1; min-width:0; word-break:break-word;">${exCounter}. ${escapeHtml(el.name || 'Упражнение')}</span>
+                    <span style="color:var(--text); font-size:1.05rem; font-weight:650; flex:1; min-width:0; word-break:break-word;">${exCounter}. ${escapeHtml(el.name || 'Упражнение')}</span>
                     <span style="color:${timeColor}; font-weight:700; white-space:nowrap;">${timeStr}</span>
                 </div>
                 <div style="display:flex; justify-content:flex-end; margin-top:4px;">
-                    <span style="color:var(--blue); font-size:0.85rem; font-weight:600; white-space:nowrap;">подходы: ${sets.join('/')}</span>
+                    <span style="color:var(--blue); font-size:1rem; font-weight:600; overflow-wrap:anywhere;">подходы: ${sets.join('/')}</span>
                 </div>
                 <div style="display:flex; justify-content:flex-end; margin-top:2px;">
-                    <span style="color:var(--warn); font-size:0.85rem; font-weight:600; white-space:nowrap;">вес: ${weights.map(w => formatWeightVal(w || 0)).join('/')}</span>
+                    <span style="color:var(--warn); font-size:1rem; font-weight:600; overflow-wrap:anywhere;">вес: ${weights.map(w => formatWeightVal(w || 0)).join('/')}</span>
                 </div>
             </div>`;
         } else {
             let rightMeta = '';
-            if (hasSets) rightMeta = `<span style="color:var(--blue); font-size:0.85rem; font-weight:600; white-space:nowrap;">подходы: ${sets.join('/')}</span>`;
-            else if (hasWeight) rightMeta = `<span style="color:var(--warn); font-size:0.85rem; font-weight:600; white-space:nowrap;">вес: ${weights.map(w => formatWeightVal(w || 0)).join('/')}</span>`;
+            if (hasSets) rightMeta = `<span style="color:var(--blue); font-size:1rem; font-weight:600; overflow-wrap:anywhere;">подходы: ${sets.join('/')}</span>`;
+            else if (hasWeight) rightMeta = `<span style="color:var(--warn); font-size:1rem; font-weight:600; overflow-wrap:anywhere;">вес: ${weights.map(w => formatWeightVal(w || 0)).join('/')}</span>`;
             exListHtml += `<div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border-soft); gap:8px;">
-                <span style="color:var(--muted); font-size:0.9rem; flex:1; min-width:0; word-break:break-word;">${exCounter}. ${escapeHtml(el.name || 'Упражнение')}</span>
-                <div style="display:flex; flex-shrink:0; align-items:center; gap:12px;">
+                <span style="color:var(--text); font-size:1.05rem; font-weight:650; flex:1; min-width:0; word-break:break-word;">${exCounter}. ${escapeHtml(el.name || 'Упражнение')}</span>
+                <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:8px; max-width:55%;">
                     ${rightMeta}
                     <span style="color:${timeColor}; font-weight:700; min-width:48px; text-align:right; white-space:nowrap;">${timeStr}</span>
                 </div>
@@ -8435,7 +8442,7 @@ function showFinishScreen() {
             </div>
             <details class="finish-ex-stats">
                 <summary>📈 Статистика по упражнениям</summary>
-                <div class="finish-ex-stats-body">${exListHtml || '<div style="color:var(--muted);font-size:0.85rem;padding:6px 0;">Нет данных</div>'}</div>
+                <div class="finish-ex-stats-body">${exListHtml || '<div style="color:var(--muted);font-size:1rem;padding:6px 0;">Нет данных</div>'}</div>
             </details>
         </div>
         ${volumeHtml}
@@ -8443,8 +8450,8 @@ function showFinishScreen() {
         ${noteItems.length ? `<details class="finish-section-details" open><summary>📝 Заметки по упражнениям</summary><div class="finish-section-body">${noteItems.join('')}</div></details>` : ''}
         <div class="finish-actions">
             <button type="button" class="btn" onclick="repeatLastWorkout(${runState.workout.id})">🔁 Повторить</button>
-            <button type="button" id="finish-note-toggle" class="btn ghost" onclick="toggleFinishNote()" aria-expanded="false" aria-controls="finish-note-block">📝 Заметка</button>
             <button type="button" class="btn accent" onclick="shareResult(${record.id})">📤 Поделиться</button>
+            <button type="button" id="finish-note-toggle" class="btn ghost" onclick="toggleFinishNote()" aria-expanded="false" aria-controls="finish-note-block">📝 Заметка</button>
             <button type="button" class="btn ghost" onclick="saveCurrentRunAsTemplate()">💾 Сохранить шаблон</button>
         </div>
         <div id="finish-note-card" class="finish-note-wrap" style="margin-top:0;">
@@ -8491,8 +8498,9 @@ function repeatLastWorkout(workoutId) {
     if (workoutId) {
         const w = DB.workouts.find(x => x.id === workoutId);
         if (w) {
+            const origin = captureRunOrigin();
             runState = null;
-            startWorkout(workoutId, false);
+            startWorkout(workoutId, false, origin);
             return;
         }
     }
@@ -10443,10 +10451,20 @@ function getRunReturnScreen() {
     if (runState && runState.isTemp) return 'screen-home';
     return 'screen-workouts';
 }
-function goAfterRunEnd() {
-    const target = getRunReturnScreen();
+function captureRunOrigin() {
+    const screen = document.querySelector('.screen.active')?.id;
+    if (screen === 'screen-run') return runState?.returnOrigin || {screen:runReturnScreen};
+    return {screen: screen || 'screen-home'};
+}
+function goAfterRunEnd(origin = runState?.returnOrigin) {
+    const target = origin?.screen || getRunReturnScreen();
     runReturnScreen = 'screen-home';
-    showScreen(target);
+    showScreen(document.getElementById(target) ? target : 'screen-home');
+    if (origin?.calendar && target === 'screen-programs') {
+        programsCalendarMonth = new Date(origin.calendar[0], origin.calendar[1], 1);
+        renderProgramsCalendar();
+        showCalendarDay(...origin.calendar);
+    }
 }
 
 async function cancelWorkout() {
@@ -10469,8 +10487,9 @@ async function cancelWorkout() {
             try { if (typeof ov._ftOnDismiss === 'function') ov._ftOnDismiss(); else ov.remove(); } catch(err) {}
         });
     } catch(e) {}
+    const origin = runState?.returnOrigin;
     runState = null;
-    goAfterRunEnd();
+    goAfterRunEnd(origin);
     showToast('❌ Тренировка отменена');
 }
 
