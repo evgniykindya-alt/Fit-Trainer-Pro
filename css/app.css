@@ -2211,19 +2211,28 @@ body.light .notif-item .calendar-restore-btn { color:#21765f; border-color:#91b9
 .notif-center-sheet .notif-entry { padding:2px 0; gap:7px; min-height:44px; }
 .notif-center-sheet .notif-name { font-size:.94rem; line-height:1.25; overflow-wrap:anywhere; }
 .notif-center-sheet .notif-sub { font-size:.73rem; line-height:1.25; color:var(--muted); overflow-wrap:anywhere; }
-.notif-center-sheet .notif-control { width:40px; height:44px; flex-basis:40px; }
+.notif-center-sheet .notif-item .notif-control { width:30px; height:30px; min-width:30px; flex:0 0 30px; border-radius:9px; }
+.notif-center-sheet .notif-item .notif-control svg { width:17px; height:17px; }
 .notif-center-sheet .notif-details { padding:6px 10px 10px; gap:5px; }
 
-/* 1.2.28: workout notification quick actions, expanded by tapping the title. */
-.notif-center-sheet .notif-training .notif-expand { display:none; }
+/* Workout notification quick actions: arrow remains available in both states. */
+.notif-center-sheet .notif-training .notif-expand { display:inline-flex; }
 .notif-center-sheet .notif-training.notif-open .notif-expand { display:inline-flex; }
 .notif-center-sheet .notif-training.notif-open .notif-play,
 .notif-center-sheet .notif-training.notif-open .notif-cancel { display:none; }
-.notif-center-sheet .notif-training .notif-play { color:#34d9a4; border-color:currentColor; background:var(--card-2); }
-.notif-center-sheet .notif-training .notif-cancel { color:#ff535f; border-color:currentColor; background:var(--card-2); }
+.notif-center-sheet .notif-training .notif-play { color:var(--accent); border-color:currentColor; background:var(--card-2); }
+.notif-center-sheet .notif-training .notif-cancel { color:var(--danger); border-color:currentColor; background:var(--card-2); }
 .notif-center-sheet .notif-training .notif-play svg { stroke:none; }
 .notif-center-sheet .notif-training .notif-details .btn { width:100%; margin:0; min-height:42px; border-radius:14px; }
-.notif-center-sheet .notif-training .notif-cancel-action { color:#fff; background:#b52232; border:1px solid #ff535f; }
+.notif-center-sheet .notif-training .notif-cancel-action { border-color:var(--danger); }
 body.light .notif-center-sheet .notif-training .notif-play { color:#087e59; }
 body.light .notif-center-sheet .notif-training .notif-cancel { color:#c52839; }
-body.light .notif-center-sheet .notif-training .notif-cancel-action { color:#fff; background:#b52232; }
+
+
+/* 1.2.29: native theme notification center. */
+.notif-center-sheet { background:var(--card); border:1px solid var(--border); box-shadow:var(--shadow-lg); font-family:inherit; }
+.notif-center-sheet .notif-card { background:var(--card-2); border-radius:var(--r-sm); }
+.notif-center-sheet .notif-card .notif-item { background:transparent; gap:5px; }
+.notif-center-sheet .notif-training .notif-details .btn { border-radius:var(--r-sm); padding:8px 10px; }
+.notif-center-sheet .notif-training .notif-details .btn.accent { border-color:var(--accent); }
+.notif-center-sheet .notif-training .notif-details { border-top:1px solid var(--border-soft); }
