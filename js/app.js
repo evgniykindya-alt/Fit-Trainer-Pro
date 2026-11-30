@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.27';
+const APP_VERSION = '1.2.28';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -2989,7 +2989,7 @@ function notifDetails(n) {
     const w=saved?.workoutSnapshot || n.workout || DB.workouts.find(x=>x.id===saved?.workoutId);
     const exercises=w?.exercises || [];
     const current=exercises[saved?.index || 0];
-    return `<div class="notif-details"><div>${exercises.length} элементов тренировки</div>${saved?`<div>Начата: ${escapeHtml(new Date(saved.startTime).toLocaleString('ru-RU'))}</div><div>Текущий этап: ${escapeHtml(current?.name || 'Подготовка')} · ${Math.min((saved.index||0)+1,exercises.length)} / ${exercises.length}</div>`:`<div>${escapeHtml(exercises.slice(0,5).map(e=>e.name||e.type).join(' · '))}${exercises.length>5?' …':''}</div>`}<button class="btn accent small" onclick="${saved?'notifOpenResume(this)':`notifStartPlan(${n.workout.id},this,${!!n.isDeload})`}">${saved?'Продолжить':'Начать тренировку'}</button></div>`;
+    return `<div class="notif-details"><div>${exercises.length} элементов тренировки</div>${saved?`<div>Начата: ${escapeHtml(new Date(saved.startTime).toLocaleString('ru-RU'))}</div><div>Текущий этап: ${escapeHtml(current?.name || 'Подготовка')} · ${Math.min((saved.index||0)+1,exercises.length)} / ${exercises.length}</div>`:`<div>${escapeHtml(exercises.slice(0,5).map(e=>e.name||e.type).join(' · '))}${exercises.length>5?' …':''}</div>`}<button class="btn accent small" onclick="${saved?'notifOpenResume(this)':`notifStartPlan(${n.workout.id},this,${!!n.isDeload})`}">${saved?'Продолжить тренировку':'Начать тренировку'}</button><button class="btn danger small notif-cancel-action" data-key="${escapeHtml(n.key)}" onclick="notifHide(this.dataset.key,this)">Отмена тренировки</button></div>`;
 }
 function openNotifCenter() {
     if (hasOpenOverlay()) return;
@@ -3001,9 +3001,10 @@ function openNotifCenter() {
         const key = escapeHtml(n.key);
         const sub = n.dismissed?'Отложено до '+new Date(DB.settings.dismissedUntil[n.key]).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):n.type==='measure'?'':n.type==='streak'?'Вечернее напоминание':n.type==='digest'?'Посмотреть отчёт':n.type==='resume'?'Незавершённая тренировка':escapeHtml(n.program?.name || 'План на сегодня');
         const expandable=['plan','resume','measure','digest','streak'].includes(n.type);
-        const body=`<span class="notif-status">${n.icon || (n.type==='resume'?'⏰':'📅')}</span><span class="notif-body"><span class="notif-name">${title}</span>${sub?`<span class="notif-sub">${sub}</span>`:''}</span>`;
-        const entry=expandable?`<button class="notif-entry" aria-expanded="false" onclick="const d=this.closest('.notif-card').querySelector('.notif-details'); d.hidden=!d.hidden; this.setAttribute('aria-expanded',String(!d.hidden)); const b=this.nextElementSibling; if(b?.classList.contains('notif-expand')){b.classList.toggle('is-expanded',!d.hidden);b.setAttribute('aria-expanded',String(!d.hidden))}">${body}</button>`:n.type==='digest'?`<button class="notif-entry" data-key="${key}" onclick="showWeekActivityDetail('${n.weekStartKey}')">${body}<span>›</span></button>`:`<div class="notif-entry" style="cursor:default">${body}</div>`;
-        return `<div class="notif-card ${n.dismissed?'notif-snoozed':''}"><div class="notif-item">${entry}${expandable?`<button class="icon-toggle-btn notif-control notif-expand" aria-expanded="false" aria-label="Подробности" onclick="this.previousElementSibling.click()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>`:''}<button class="icon-toggle-btn notif-control" data-key="${key}" onclick="notifHide(this.dataset.key,this)" aria-label="${['plan','resume'].includes(n.type)?'Отменить тренировку':'Управление уведомлением'}"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${expandable?notifDetails(n).replace('class="notif-details"','class="notif-details" hidden'):''}${n.dismissed&&!['plan','resume'].includes(n.type)?`<button class="btn ghost small notif-restore-one" data-key="${key}" onclick="restoreIndividualNotif(this)">Включить уведомление</button>`:''}</div>`;
+        const training=['plan','resume'].includes(n.type);
+        const body=`<span class="notif-status">${n.type==='resume'?'💪':(n.icon || '📅')}</span><span class="notif-body"><span class="notif-name">${title}</span>${sub?`<span class="notif-sub">${sub}</span>`:''}</span>`;
+        const entry=expandable?`<button class="notif-entry" aria-expanded="false" onclick="const d=this.closest('.notif-card').querySelector('.notif-details'); d.hidden=!d.hidden; this.closest('.notif-card').classList.toggle('notif-open',!d.hidden); this.setAttribute('aria-expanded',String(!d.hidden)); const b=this.nextElementSibling; if(b?.classList.contains('notif-expand')){b.classList.toggle('is-expanded',!d.hidden);b.setAttribute('aria-expanded',String(!d.hidden))}">${body}</button>`:n.type==='digest'?`<button class="notif-entry" data-key="${key}" onclick="showWeekActivityDetail('${n.weekStartKey}')">${body}<span>›</span></button>`:`<div class="notif-entry" style="cursor:default">${body}</div>`;
+        return `<div class="notif-card ${training?'notif-training':''} ${n.dismissed?'notif-snoozed':''}"><div class="notif-item">${entry}${expandable?`<button class="icon-toggle-btn notif-control notif-expand" aria-expanded="false" aria-label="Подробности" onclick="this.previousElementSibling.click()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>`:''}${training?`<button class="icon-toggle-btn notif-control notif-play" aria-label="${n.type==='resume'?'Продолжить тренировку':'Начать тренировку'}" onclick="${n.type==='resume'?'notifOpenResume(this)':`notifStartPlan(${n.workout.id},this,${!!n.isDeload})`}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z" fill="currentColor" stroke="none"/></svg></button>`:''}<button class="icon-toggle-btn notif-control ${training?'notif-cancel':''}" data-key="${key}" onclick="notifHide(this.dataset.key,this)" aria-label="${['plan','resume'].includes(n.type)?'Отменить тренировку':'Управление уведомлением'}"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${expandable?notifDetails(n).replace('class="notif-details"','class="notif-details" hidden'):''}${n.dismissed&&!['plan','resume'].includes(n.type)?`<button class="btn ghost small notif-restore-one" data-key="${key}" onclick="restoreIndividualNotif(this)">Включить уведомление</button>`:''}</div>`;
     }).join('');
     if (!html) html='<div style="text-align:center;color:var(--muted);padding:32px 16px;">Нет новых уведомлений. Старые доступны в истории.</div>';
     const hours=DB.settings.snoozeDuration||2;
@@ -3449,7 +3450,7 @@ const swipeScreens = new Set(['screen-home','screen-workouts','screen-templates'
 let swipeTrail = [], swipeIndex = -1, swipeReplay = false;
 function recordSwipeScreen(prev,id) {
     if (swipeReplay || prev === id) return;
-    swipeTrail = id === 'screen-home' ? ['screen-home'] : swipeScreens.has(id) ? ['screen-home', id] : [];
+    swipeTrail = !swipeScreens.has(id) ? [] : id === 'screen-home' ? [id] : ['screen-home', id];
     swipeIndex = swipeTrail.length - 1;
 }
 function swipeDirection(x,y,endX,endY,width) {
@@ -3468,12 +3469,8 @@ function performScreenSwipe(direction) {
     }
     if (hasOpenOverlay() || isWorkoutActive()) return;
     const active=document.querySelector('.screen.active')?.id;
-    if (direction === -1 && ['screen-editor','screen-program-editor','screen-preview'].includes(active)) {
-        document.querySelector('#'+active+' .back-btn')?.click(); return;
-    }
-    if (direction === -1 && active === 'screen-settings') {
-        if (['screen-editor','screen-program-editor','screen-preview'].includes(settingsReturnScreen)) { closeSettings(); return; }
-        settingsReturnScreen = 'screen-home';
+    if (direction === -1 && active === 'screen-settings' && settingsReturnScreen !== 'screen-home') {
+        closeSettings(); return;
     }
     if (!swipeScreens.has(active) || swipeTrail[swipeIndex]!==active) return;
     const next=swipeIndex+direction;
@@ -3981,7 +3978,7 @@ function renderHomeTodayBanner() {
         banner.style.display = 'block';
         banner.innerHTML = `<div class="home-hero" style="margin-top:0;">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
-                <div class="subtitle home-plan-subtitle"><span>📅 ${DAY_NAMES_FULL[todayKey]}</span><span>· Тренировка ${homeSelectedExerciseIndex + 1} из ${pending.length}</span></div>
+                <div class="subtitle home-plan-caption" style="margin-bottom:0;"><span>📅 ${DAY_NAMES_FULL[todayKey]} ·</span> <span>Тренировка ${homeSelectedExerciseIndex + 1} из ${pending.length}</span></div>
                 <button class="icon-toggle-btn" onclick="toggleHomePlan()" style="border:none; background:transparent; padding:0; width:auto; height:auto;">${icon}</button>
             </div>
             <div style="display: ${isCollapsed ? 'none' : 'block'};">
