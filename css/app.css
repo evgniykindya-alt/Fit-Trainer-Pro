@@ -2301,3 +2301,38 @@ body.light .action-menu-overlay .notif-side-sheet {
 .week-day-row .day-deload-badge { margin-left:0; padding:2px 3px; }
 .week-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:8px; }
 .week-actions > .btn.small { width:100%; margin:0; padding:7px 3px; min-height:44px; font-size:clamp(10px,2.9vw,13px); line-height:1.25; white-space:normal; overflow-wrap:normal; text-align:center; }
+
+/* 1.2.32: balanced mobile typography and touch targets in three sections. */
+.action-menu-overlay .notif-side-sheet,
+body.light .action-menu-overlay .notif-side-sheet { padding:16px 15px 14px !important; gap:9px !important; }
+.action-menu-overlay .notif-side-sheet .sheet-title { font-size:1.06rem !important; margin:3px 0 6px !important; }
+.action-menu-overlay .action-menu-item { gap:4px; }
+.action-menu-overlay .action-menu-item > .btn { min-height:48px !important; padding:10px 12px !important; font-size:1rem !important; }
+.action-menu-overlay .action-menu-description { font-size:.83rem !important; line-height:1.4 !important; padding:2px 5px 4px !important; }
+.action-menu-overlay .notif-side-sheet > .btn.sheet-btn-cancel { font-size:.95rem !important; min-height:46px !important; }
+.week-block { padding:12px; }
+.week-days { gap:7px; }
+.week-day-row { padding:9px 9px; gap:7px; font-size:.9rem; }
+.week-day-row .day-name { width:25px; }
+.week-day-row .day-workouts { gap:3px 7px; line-height:1.4; }
+.week-day-row .day-count { font-size:.74rem; padding:3px 6px; }
+.week-actions { gap:8px; margin-top:10px; }
+.week-actions > .btn.small { font-size:.86rem; min-height:48px; padding:8px 5px; line-height:1.25; }
+.notif-center-sheet { padding:14px; gap:10px; }
+.notif-center-sheet .notif-center-list { gap:7px !important; }
+.notif-center-sheet .notif-card .notif-item { padding:7px 8px; gap:5px; }
+.notif-center-sheet .notif-entry { min-height:46px; gap:7px; }
+.notif-center-sheet .notif-name { font-size:1rem; line-height:1.3; }
+.notif-center-sheet .notif-sub { font-size:.82rem; line-height:1.3; }
+.notif-center-sheet .notif-item .notif-control { width:36px; height:36px; min-width:36px; flex:0 0 36px; }
+.notif-center-sheet .notif-item .notif-control svg { width:19px; height:19px; }
+.notif-center-sheet .notif-details { padding:8px 11px 12px; gap:7px; font-size:.9rem; }
+.notif-center-sheet .notif-training .notif-details .btn { min-height:46px; font-size:.95rem; }
+.notif-center-sheet .notif-toolbar-btn { min-height:60px; font-size:.78rem; }
+@media (max-width:360px) {
+ .notif-center-sheet { padding:10px; }
+ .notif-center-sheet .notif-card .notif-item { gap:4px; padding-inline:6px; }
+ .notif-center-sheet .notif-item .notif-control { width:32px; min-width:32px; flex-basis:32px; }
+ .week-block { padding:9px; }
+ .week-day-row { padding-inline:7px; gap:5px; }
+}
