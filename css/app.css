@@ -930,7 +930,7 @@ body.light .ft-toast { background: rgba(255,255,255,0.95); }
 .prog-calendar-title { font-weight: 700; font-size: 1.05rem; }
 .prog-calendar-nav { display: flex; gap: 6px; }
 .prog-calendar-nav button { background: var(--card-2); border: 1px solid var(--border-soft); color: var(--text); width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center; }
-.prog-calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.prog-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .prog-calendar-dow { text-align: center; font-size: 0.7rem; font-weight: 600; color: var(--muted); padding: 4px 0; text-transform: uppercase; letter-spacing: 0.5px; }
 .prog-calendar-day { aspect-ratio: 1; border-radius: 8px; background: var(--card-2); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.8rem; cursor: pointer; position: relative; border: 1px solid transparent; transition: background 0.15s; padding: 2px; }
 .prog-calendar-day.today { border-color: var(--accent); font-weight: 700; }
@@ -1011,7 +1011,7 @@ body.light .ft-toast { background: rgba(255,255,255,0.95); }
 }
 .activity-card-body > .heatmap-grid { width: 100%; max-width: 100%; min-width: 0; }
 #activity-content .activity-card { min-width: 0; max-width: 100%; }
-.week-graph { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
+.week-graph { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
 .week-graph-day { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 8px; padding: 4px 2px; transition: background 0.15s, transform 0.1s; }
 .week-graph-day:active { background: var(--card-2); transform: scale(0.96); }
 .week-graph-day:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -2378,3 +2378,10 @@ body.light .action-menu-overlay .notif-side-sheet { padding:16px 15px 14px !impo
 .finish-ex-name { color:var(--text); font-size:1rem; font-weight:600; min-width:0; overflow-wrap:anywhere; }
 .finish-ex-time { font-size:1rem; font-weight:600; white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; }
 .finish-ex-meta { font-size:.95rem; font-weight:500; margin-top:5px; overflow-wrap:anywhere; line-height:1.4; }
+
+/* 1.2.42: calendar tracks must shrink after orientation changes (including WebKit). */
+#programs-calendar-wrap, #programs-calendar, .prog-calendar, .prog-calendar-grid, .week-graph { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.prog-calendar-grid, .week-graph { width: 100%; }
+.prog-calendar-grid > *, .week-graph > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.prog-calendar-day { width: 100%; min-height: 0; }
+.prog-calendar-day .day-dots { min-width: 0; }
