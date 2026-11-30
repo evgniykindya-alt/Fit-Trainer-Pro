@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.34';
+const APP_VERSION = '1.2.35';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -2557,6 +2557,46 @@ function applyVoiceToUtterance(u) {
             if (v) u.voice = v;
         }
     } catch(e) {}
+}
+let timerResetPending = false;
+function canResetRunTimer(s = runState) {
+    if (!s || s._menuOpen) return false;
+    if (s.phase === 'work') return !s.timerFinished && !s.setFinishing && !finishExerciseInProgress;
+    if (s.phase === 'rest') return !s.restFinished && !s.restBannerMode;
+    return s.phase === 'warmup' && !s.warmupFinished;
+}
+function syncTimerResetButton() {
+    const b = document.getElementById('timer-reset-btn');
+    if (b) { b.hidden = !canResetRunTimer(); b.disabled = timerResetPending; }
+}
+async function resetRunTimer() {
+    if (timerResetPending || !canResetRunTimer()) return;
+    const s = runState, type = s.phase, index = s.index, set = s.currentSet;
+    const paused = !!s[`${type}Paused`];
+    const el = s.workout.exercises[index];
+    const countdown = type === 'rest' || (type === 'warmup' && s.warmupMode !== 'free') || (type === 'work' && (el.type === 'timer' || (el.type === 'sets' && el.setMode === 'time')));
+    const duration = type === 'rest' ? (s.restPhase === 'between-sets' ? (el.restBetweenSets || 60) : (el.duration || s.restDuration)) : type === 'warmup' ? s.warmupDuration : el.type === 'timer' ? (el.timerDuration || 60) : el.type === 'sets' && el.setMode === 'time' ? (el.setDuration || 45) : 0;
+    timerResetPending = true;
+    if (!paused) pauseTimer(type);
+    syncTimerResetButton();
+    let ok = false;
+    try {
+        ok = await customConfirm(countdown ? 'Таймер вернётся к первоначальному времени. Результаты предыдущих подходов сохранятся.' : 'Секундомер вернётся к 00:00. Результаты предыдущих подходов сохранятся.', {title: countdown ? 'Сбросить таймер?' : 'Сбросить секундомер?', danger:true, okText:'Сбросить', cancelText:'Отмена'});
+    } finally {
+        timerResetPending = false;
+        if (runState === s && s.phase === type && s.index === index && s.currentSet === set && canResetRunTimer(s)) {
+            if (ok) {
+                s[`${type}ElapsedBeforePause`] = 0;
+                s[`${type}Duration`] = duration || 0;
+                s[`${type}BeepPlayed`] = false;
+                s.lastBeepTargetTime = undefined;
+                if (type === 'work') s.timerBeepPlayed = false;
+            }
+            if (!paused) resumeTimer(type);
+            updateTimersUI(); saveRunState(); renderRun();
+        }
+        syncTimerResetButton();
+    }
 }
 function toggleTimerMute() {
     if (!runState) return;
@@ -7346,6 +7386,7 @@ function _updateRestRing() {
 }
 
 function updateTimersUI() {
+    syncTimerResetButton();
     if (!runState) return;
     const { phase } = runState;
     const workEl = runState.workout.exercises[runState.index];
@@ -7412,7 +7453,7 @@ function updateTimersUI() {
             else { if (el) el.style.color = ''; setRingProgress('ring-warmup', rem / dur, runState.warmupPaused ? 'paused' : 'warmup'); }
             const warnAtWarm = getFinalWarnSeconds();
             if (warnAtWarm > 0 && rem > 0 && rem <= warnAtWarm && !runState.warmupBeepPlayed && !runState.warmupPaused && !runState._menuOpen) { runState.warmupBeepPlayed = true; announceFinalCount(Math.ceil(rem)); }
-            if (rem === 0 && !runState.warmupFinished && !runState._menuOpen) onWarmupFinished();
+            if (rem === 0 && !runState.warmupFinished && !runState.warmupPaused && !runState._menuOpen) onWarmupFinished();
             hideRingDot('dot-warmup', 'ring-warmup');
         }
     } else if (phase === 'rest' && !runState.restBannerMode) {
@@ -7452,6 +7493,7 @@ function elapsedMinutesText(n) { if (n === 1) return 'минута'; return n + 
 function remainingMinutesText(n) { if (n === 1) return 'одна минута'; return n + ' ' + pluralMinutes(n); }
 
 function renderRun() {
+    syncTimerResetButton();
     if (!runState) return;
     try { applyLargeRunControls(); } catch(e) {}
     const { workout, index, phase } = runState;
@@ -8210,6 +8252,7 @@ function showFinishScreen() {
 
     const muteBtnEl = document.getElementById('timer-mute-btn');
     if (muteBtnEl) muteBtnEl.style.display = 'none';
+    document.getElementById('timer-reset-btn').hidden = true;
 
        const runMenuBtn = document.querySelector('#screen-run .top-bar .back-btn[onclick="openRunMenu()"]');
     if (runMenuBtn) {
