@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'ft-v1.2.28';
+const CACHE_VERSION = 'ft-v1.2.29';
 const CACHE_PREFIX = 'fit-trainer-';
 const CACHE_NAME = 'fit-trainer-' + CACHE_VERSION;
 const PRECACHE_URLS = ['./', './index.html', './css/app.css', './js/app.js', './sw.js', './manifest.json', './manifest.json?v=126', './icons/fit-icon-180-v126.png', './icons/fit-icon-192-v126.png', './icons/fit-icon-512-v126.png'];
