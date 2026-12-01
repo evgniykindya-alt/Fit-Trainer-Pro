@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.46">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.48">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.46</title>
+<title>Fit Trainer Pro v1.2.48</title>
 <link rel="icon" href="icons/fit-icon-192-v126.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=126">
@@ -19,7 +19,7 @@
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.46</h1>
+    <h1>💪 Fit Trainer Pro v1.2.48</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -442,189 +442,184 @@
     <div id="measurements-content"></div>
 </div>
 
-<div id="screen-settings" class="screen">
-    <div class="top-bar">
-        <button class="back-btn" onclick="closeSettings()" aria-label="Назад">←</button>
-        <h1>Настройки</h1>
-        <button class="back-btn" onclick="openSettingsActions()" aria-label="Действия" title="Действия" style="font-size:1.2rem;">⋮</button>
-    </div>
-    <input type="text" id="settings-search" class="input" placeholder="🔍 Поиск по настройкам..." oninput="filterSettings(this.value)" style="margin-bottom:16px;">
-    <details class="settings-group" open data-group="appearance">
-        <summary>🎨 Внешний вид</summary>
-        <div class="group-body">
-            <div class="sound-section"><div class="sound-section-title">Тема</div><div class="sound-options" id="theme-mode-options"></div></div>
-            <div class="sound-section"><div class="sound-section-title">Размер шрифта</div><div class="sound-options" id="font-size-options"></div></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-compact-workouts"><label for="set-compact-workouts">📋 Компактный список тренировок</label></div>
-        </div>
-    </details>
-    <details class="settings-group" open data-group="sound">
-        <summary>🔊 Звук и голос</summary>
-        <div class="group-body">
-            <div class="sound-section"><div class="sound-section-title">Режим звука</div><div class="sound-options" id="sound-mode-options"></div></div>
-            <div class="sound-section"><div class="sound-section-title">Голос</div><div class="sound-options" id="voice-options"></div></div>
-            <div class="sound-section"><div class="sound-section-title">Скорость речи</div><div class="sound-options" id="voice-rate-options"></div></div>
-            <div id="settings-announce-voice-hint" style="display:none; margin:0 0 10px; padding:10px 12px; border-radius:12px; background:var(--warn-soft); color:var(--warn); font-size:0.78rem; line-height:1.4;">
-                Галочки озвучки работают только в режиме «🗣 Озвучивать». Сейчас выбран «Пикать» — голосовые объявления отключены.
-            </div>
-            <div class="checkbox-row" id="announce-buttons-row"><input type="checkbox" id="set-announce-buttons"><label for="set-announce-buttons">👆 Озвучивать кнопки</label></div>
-            <div class="checkbox-row announce-opt-row"><input type="checkbox" id="set-announce-numbers"><label for="set-announce-numbers">🔢 Озвучивать номер упражнения</label></div>
-            <div class="checkbox-row announce-opt-row"><input type="checkbox" id="set-announce-workout-name"><label for="set-announce-workout-name">🔊 Озвучивать название тренировки</label></div>
-            <div class="checkbox-row announce-opt-row"><input type="checkbox" id="set-announce-exercise-name"><label for="set-announce-exercise-name">🏋️ Озвучивать название упражнения</label></div>
-            <div class="checkbox-row announce-opt-row"><input type="checkbox" id="set-announce-exercise-goal"><label for="set-announce-exercise-goal">🎯 Озвучивать цель и время упражнения</label></div>
-            <div class="checkbox-row announce-opt-row"><input type="checkbox" id="set-announce-rest-name"><label for="set-announce-rest-name">🛌 Озвучивать название отдыха</label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-minute-beep"><label for="set-minute-beep">⏱ Пикать каждую минуту</label></div>
-            <div id="minute-beep-options" style="display:none;"><div class="sound-section"><div class="sound-section-title">Интервал пиканья</div><div class="sound-options" id="minute-beep-interval-options"></div></div></div>
-            <div class="sound-section"><div class="sound-section-title">Звук окончания отдыха</div><div class="sound-options" id="sound-options"></div></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-continuous-beep"><label for="set-continuous-beep">🔁 Непрерывно повторять</label></div>
-        </div>
-    </details>
-    <details class="settings-group" open data-group="notify">
-        <summary>🔔 Уведомления</summary>
-        <div class="group-body">
-            <div class="checkbox-row"><input type="checkbox" id="set-notify-scheduled"><label for="set-notify-scheduled">📅 Напоминать о тренировках<span class="hint">Уведомления всегда в шторке снизу</span></label></div>
-            <div class="settings-row-with-sub"><div class="checkbox-row"><input type="checkbox" id="set-measure-reminder"><label for="set-measure-reminder">📏 Напомнить сделать замер<span class="hint">Если сегодня ещё не записан вес</span></label></div><div class="sub-row"><label for="set-measure-time">Время</label><input type="time" id="set-measure-time" class="select" value="12:00"></div></div><div class="checkbox-row"><input type="checkbox" id="set-notify-show-completed"><label for="set-notify-show-completed">✅ Показывать выполненные</label></div>
-            <div class="settings-row-with-sub">
-    <div class="checkbox-row" style="margin-bottom: 0; border-radius: 0;">
-        <input type="checkbox" id="set-streak-guard">
-        <label for="set-streak-guard">🔥 Стрик-гард<span class="hint">Напомним вечером, если серия под угрозой</span></label>
-    </div>
-    <div id="streak-guard-hour-row" class="sub-row" style="display:none; padding-bottom: 10px;">
-        <label>Время:</label>
-        <select id="set-streak-guard-hour" class="select">
-            <option value="16">16:00</option><option value="17">17:00</option><option value="18">18:00</option><option value="19">19:00</option><option value="20">20:00</option>
-        </select>
-    </div>
+<div class="screen" id="screen-settings">
+<div class="top-bar">
+<button aria-label="Назад" class="back-btn" onclick="closeSettings()">←</button>
+<h1>Настройки</h1>
+<button aria-label="Действия" class="back-btn" onclick="openSettingsActions()" style="font-size:1.2rem;" title="Действия">⋮</button>
 </div>
+<input class="input" id="settings-search" oninput="filterSettings(this.value)" placeholder="🔍 Поиск по настройкам..." style="margin-bottom:16px;" type="text"/>
 
-<div class="checkbox-row"><input type="checkbox" id="set-weekly-digest"><label for="set-weekly-digest">📈 Итоги недели<span class="hint">По воскресеньям вечером</span></label></div>
 
-<div class="settings-row-with-sub">
-    <div class="checkbox-row" style="margin-bottom: 0; border-radius: 0;">
-        <input type="checkbox" id="set-quiet-hours">
-        <label for="set-quiet-hours">🌙 Тихие часы<span class="hint">Не беспокоить в заданное время</span></label>
-    </div>
-    <div id="quiet-hours-row" class="sub-row" style="display:none; padding-bottom: 10px;">
-        <label>С:</label>
-        <select id="set-quiet-start" class="select">
-            <option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option><option value="23">23:00</option><option value="0">00:00</option>
-        </select>
-        <label>До:</label>
-        <select id="set-quiet-end" class="select">
-            <option value="6">06:00</option><option value="7">07:00</option><option value="8">08:00</option><option value="9">09:00</option><option value="10">10:00</option>
-        </select>
-    </div>
+
+
+
+
+
+
+
+
+
+<details class="settings-group" data-group="appearance" open="">
+<summary>🎨 Внешний вид</summary>
+<div class="group-body">
+<div class="sound-section"><div class="sound-section-title">Тема</div><div class="sound-options" id="theme-mode-options"></div></div>
+<div class="sound-section"><div class="sound-section-title">Размер шрифта</div><div class="sound-options" id="font-size-options"></div></div>
+
 </div>
-            <div class="sound-section"><div class="sound-section-title">Время отсрочки («Позже»)</div><div class="sound-options" id="snooze-duration-options"></div></div>
-            <button class="btn ghost" style="margin-top:10px;" onclick="showNotifHistory()">📋 История уведомлений</button>
-            <div style="color:var(--muted); font-size:0.78rem; margin-top:6px; text-align:center;">Хранятся последние 7 дней, затем удаляются автоматически</div>
-        </div>
-    </details>
-    <details class="settings-group" open data-group="timers">
-        <summary>⏱ Таймеры и автозапуск</summary>
-        <div class="group-body">
-            <div class="checkbox-row"><input type="checkbox" id="set-countdown"><label for="set-countdown">⏱ Обратный отсчёт</label></div>
-            <div id="countdown-interval-options" style="display:none;"><div class="sound-section"><div class="sound-section-title">Интервал отсчёта</div><div class="sound-options" id="countdown-interval-list"></div></div></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-default-auto"><label for="set-default-auto">🔄 Автозапуск упражнений</label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-show-start-time"><label for="set-show-start-time">🕐 Показывать время старта</label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-overtime-stopwatch"><label for="set-overtime-stopwatch">⏱ Секундомер после «время вышло»<span class="hint">Если выкл — на экране остаётся 0:00; если вкл — идёт счёт вверх</span></label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-final-warn"><label for="set-final-warn">⚠️ Предупреждение до конца<span class="hint">Подсветка таймера и сигнал за несколько секунд до окончания</span></label></div>
-            <div id="final-warn-options" style="display:none;">
-                <div class="sound-section">
-                    <div class="sound-section-title">За сколько секунд</div>
-                    <div class="sound-options" id="final-warn-seconds-list"></div>
-                </div>
-            </div>
-        </div>
-    </details>
-    <details class="settings-group" open data-group="workout-preferences">
-    <summary>🏋️ Настройки тренировок</summary>
-    <div class="group-body">
-        <div style="padding:10px 12px;background:var(--card-2);border:1px solid var(--border-soft);border-radius:12px;font-size:.82rem;line-height:1.45;color:var(--muted);">
-            По умолчанию все тренировки используют <b style="color:var(--text);">общие параметры</b> (звук, таймеры, повторы/вес).<br><br>
-            Если для одной тренировки нужны другие правила — откройте её в редакторе и нажмите <b style="color:var(--text);">«Настроить только эту тренировку»</b>. Остальные не изменятся.<br><br>
+</details><details class="settings-group" data-group="home" open="">
+<summary>🏠 Главный экран</summary>
+<div class="group-body">
+<div class="checkbox-row"><input id="set-show-activity" type="checkbox"/><label for="set-show-activity">🔥 Календарь активностей</label></div>
+<div style="color:var(--muted); font-size:0.8rem; padding:0 4px 10px;">Скройте ненужные пункты с главного экрана. «Мои тренировки» и «Настройки» скрыть нельзя.</div>
+<div class="checkbox-row"><input id="set-hide-templates" type="checkbox"/><label for="set-hide-templates">📋 Скрыть «Шаблоны»</label></div>
+<div class="checkbox-row"><input id="set-hide-programs" type="checkbox"/><label for="set-hide-programs">📅 Скрыть «Программы»</label></div>
+<div class="checkbox-row"><input id="set-hide-activity" type="checkbox"/><label for="set-hide-activity">🔥 Скрыть «Активность»</label></div>
+<div class="checkbox-row"><input id="set-hide-history" type="checkbox"/><label for="set-hide-history">📜 Скрыть «История»</label></div>
+<div class="checkbox-row"><input id="set-hide-measurements" type="checkbox"/><label for="set-hide-measurements">📏 Скрыть «Замеры»</label></div>
+<div class="checkbox-row"><input id="set-compact-workouts" type="checkbox"/><label for="set-compact-workouts">📋 Компактный список тренировок</label></div></div>
+</details><details class="settings-group" data-group="bottomnav" open="">
+<summary>📱 Навигация и нижнее меню</summary>
+<div class="group-body">
+<div class="checkbox-row"><input id="set-swipe-navigation" type="checkbox"/><label for="set-swipe-navigation">Свайпы назад и вперёд<span class="hint">От левого края вправо — назад, от правого края влево — вперёд</span></label></div>
+<div class="checkbox-row"><input id="set-show-bottom-nav" type="checkbox"/><label for="set-show-bottom-nav">📱 Показывать нижнее меню<span class="hint">Панель навигации внизу экрана</span></label></div>
+<div style="color:var(--muted); font-size:0.8rem; padding:0 4px 10px;">Выберите, какие пункты показывать в нижнем меню. «Тренировки» и «Настройки» скрыть нельзя.</div>
+<div class="checkbox-row"><input id="set-hide-nav-templates" type="checkbox"/><label for="set-hide-nav-templates">📋 Скрыть «Шаблоны»</label></div>
+<div class="checkbox-row"><input id="set-hide-nav-programs" type="checkbox"/><label for="set-hide-nav-programs">📅 Скрыть «Программы»</label></div>
+<div class="checkbox-row"><input id="set-hide-nav-history" type="checkbox"/><label for="set-hide-nav-history">📜 Скрыть «История»</label></div>
+<div class="checkbox-row"><input id="set-hide-nav-activity" type="checkbox"/><label for="set-hide-nav-activity">🔥 Скрыть «Активность»</label></div>
+<div class="checkbox-row"><input id="set-hide-nav-measurements" type="checkbox"/><label for="set-hide-nav-measurements">📏 Скрыть «Замеры»</label></div>
+</div>
+</details><details class="settings-group" data-group="workout-preferences" open="">
+<summary>⚙️ Общие и личные параметры</summary>
+<div class="group-body">
+<div style="padding:10px 12px;background:var(--card-2);border:1px solid var(--border-soft);border-radius:12px;font-size:.82rem;line-height:1.45;color:var(--muted);">
+            По умолчанию все тренировки используют <b style="color:var(--text);">общие параметры</b> (звук, таймеры, повторы/вес).<br/><br/>
+            Если для одной тренировки нужны другие правила — откройте её в редакторе и нажмите <b style="color:var(--text);">«Настроить только эту тренировку»</b>. Остальные не изменятся.<br/><br/>
             Быстрый старт всегда использует свои параметры отдельно.
         </div>
-    </div>
-</details>
-    <details class="settings-group" open data-group="behavior">
-        <summary>📱 Экран и поведение</summary>
-        <div class="group-body">
-            <div class="checkbox-row"><input type="checkbox" id="set-wakelock"><label for="set-wakelock">🔒 Не гасить экран<span class="hint">Экран не тухнет во время тренировки</span></label></div>
-            <div id="vibration-warning" class="checkbox-row disabled" style="display:none;"><label>📳 Вибро не поддерживается</label></div>
-        </div>
-    </details>
-    <details class="settings-group" open data-group="strength">
-        <summary>🏋️ Повторы, вес и прогресс</summary>
-        <div class="group-body">
-            <div class="settings-section-label">Запрос после подхода</div>
-            <div class="checkbox-row"><input type="checkbox" id="set-ask-reps"><label for="set-ask-reps">🔢 Спрашивать количество повторов<span class="hint">После подхода спросить, сколько повторов сделано</span></label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-auto-fill-reps"><label for="set-auto-fill-reps">🔢 Автоподстановка повторов<span class="hint">Подставить число с прошлого раза</span></label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-ask-weight"><label for="set-ask-weight">📏 Спрашивать вес после подхода<span class="hint">После подхода спросить рабочий вес</span></label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-auto-fill-weight"><label for="set-auto-fill-weight">🎯 Автоподстановка веса<span class="hint">Подставить последний вес этого упражнения</span></label></div>
-
-            <div class="settings-section-label">Вес</div>
-            <div class="checkbox-row"><input type="checkbox" id="set-round-weight"><label for="set-round-weight">⚖️ Округлять вес<span class="hint">Вкл — до 0,1 (72.2). Выкл — до 0,001 (71.150)</span></label></div>
-
-            <div class="settings-section-label">История и рекорды</div>
-            <div class="checkbox-row"><input type="checkbox" id="set-show-last-exercise"><label for="set-show-last-exercise">📈 Показывать «Прошлый раз»<span class="hint">Прошлые повторы и вес на экране подхода</span></label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-track-prs"><label for="set-track-prs">🏆 Личные рекорды (PR)<span class="hint">Рекорды по повторам, весу и объёму</span></label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-show-volume-stats"><label for="set-show-volume-stats">📦 Объём нагрузки (тоннаж)<span class="hint">Сумма повторы × вес на итогах</span></label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-share-image-card"><label for="set-share-image-card">🖼️ Карточка при «Поделиться»<span class="hint">Изображение результата, не только текст</span></label></div>
-
-            <div class="settings-section-label">Во время тренировки</div>
-            <div class="checkbox-row"><input type="checkbox" id="set-large-run-controls"><label for="set-large-run-controls">🖐️ Крупные кнопки<span class="hint">Удобнее нажимать в зале</span></label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-confirm-skip"><label for="set-confirm-skip">→ Подтверждать пропуск<span class="hint">Спросить перед пропуском упражнения</span></label></div>
-        </div>
-    </details>
-    <details class="settings-group" open data-group="home">
-        <summary>🏠 Главный экран</summary>
-        <div class="group-body">
-            <div class="checkbox-row"><input type="checkbox" id="set-show-activity"><label for="set-show-activity">🔥 Календарь активностей</label></div>
-            <div style="color:var(--muted); font-size:0.8rem; padding:0 4px 10px;">Скройте ненужные пункты с главного экрана. «Мои тренировки» и «Настройки» скрыть нельзя.</div>
-            <div class="checkbox-row"><input type="checkbox" id="set-hide-templates"><label for="set-hide-templates">📋 Скрыть «Шаблоны»</label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-hide-programs"><label for="set-hide-programs">📅 Скрыть «Программы»</label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-hide-activity"><label for="set-hide-activity">🔥 Скрыть «Активность»</label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-hide-history"><label for="set-hide-history">📜 Скрыть «История»</label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-hide-measurements"><label for="set-hide-measurements">📏 Скрыть «Замеры»</label></div>
-        </div>
-    </details>
-    <details class="settings-group" open data-group="bottomnav">
-        <summary>📱 Навигация и нижнее меню</summary>
-        <div class="group-body">
-            <div class="checkbox-row"><input type="checkbox" id="set-swipe-navigation"><label for="set-swipe-navigation">Свайпы назад и вперёд<span class="hint">От левого края вправо — назад, от правого края влево — вперёд</span></label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-show-bottom-nav"><label for="set-show-bottom-nav">📱 Показывать нижнее меню<span class="hint">Панель навигации внизу экрана</span></label></div>
-            <div style="color:var(--muted); font-size:0.8rem; padding:0 4px 10px;">Выберите, какие пункты показывать в нижнем меню. «Тренировки» и «Настройки» скрыть нельзя.</div>
-            <div class="checkbox-row"><input type="checkbox" id="set-hide-nav-templates"><label for="set-hide-nav-templates">📋 Скрыть «Шаблоны»</label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-hide-nav-programs"><label for="set-hide-nav-programs">📅 Скрыть «Программы»</label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-hide-nav-history"><label for="set-hide-nav-history">📜 Скрыть «История»</label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-hide-nav-activity"><label for="set-hide-nav-activity">🔥 Скрыть «Активность»</label></div>
-            <div class="checkbox-row"><input type="checkbox" id="set-hide-nav-measurements"><label for="set-hide-nav-measurements">📏 Скрыть «Замеры»</label></div>
-        </div>
-    </details>
-    <details class="settings-group" open data-group="data">
-        <summary>💾 Данные</summary>
-        <div class="group-body">
-            <div class="checkbox-row"><input type="checkbox" id="set-auto-backup"><label for="set-auto-backup">💾 Напоминать о бэкапе<span class="hint">Раз в 20 тренировок или 7 дней · <span id="last-backup-info">—</span></span></label></div>
-            <button class="btn accent" onclick="exportData()" style="margin-top:4px;">💾 Сделать бэкап</button>
-            <button class="btn ghost" onclick="exportDataPlain()" style="margin-top:8px;">📄 Бэкап без пароля (JSON)</button>
-            <button class="btn ghost" onclick="exportCSV()">📥 Экспорт истории (CSV)</button>
-            <button class="btn ghost" onclick="openImportPicker('data')">📥 Импорт данных</button>
-            <button class="btn ghost" onclick="runDataIntegrityCheck(true)">🩺 Проверить данные</button>
-            <button class="btn danger" onclick="clearHistory()">🗑 Очистить историю</button>
-            <button class="btn ghost" onclick="restoreBuiltins()">🔄 Восстановить шаблоны</button>
-        </div>
-    </details>
-    <details class="settings-group" data-group="about">
-        <summary>ℹ️ О приложении</summary>
-        <div class="group-body">
-            <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-                <strong style="color:var(--text);">Fit Trainer Pro v1.2.46</strong><br>
-                Данные хранятся локально.<br>
-                <span id="error-log-info" style="display:block; margin-top:8px;"></span>
-            </div>
-        </div>
-    </details>
 </div>
+</details><details class="settings-group" data-group="behavior" open="">
+<summary>🏋️ Управление тренировкой</summary>
+<div class="group-body">
+<div class="checkbox-row"><input id="set-wakelock" type="checkbox"/><label for="set-wakelock">🔒 Не гасить экран<span class="hint">Экран не тухнет во время тренировки</span></label></div>
+
+<div class="checkbox-row"><input id="set-large-run-controls" type="checkbox"/><label for="set-large-run-controls">🖐️ Крупные кнопки<span class="hint">Удобнее нажимать в зале</span></label></div><div class="checkbox-row"><input id="set-confirm-skip" type="checkbox"/><label for="set-confirm-skip">→ Подтверждать пропуск<span class="hint">Спросить перед пропуском упражнения</span></label></div><div class="checkbox-row"><input id="set-show-start-time" type="checkbox"/><label for="set-show-start-time">🕐 Показывать время старта</label></div></div>
+</details><details class="settings-group" data-group="timers" open="">
+<summary>⏱ Таймеры и автозапуск</summary>
+<div class="group-body">
+<div class="checkbox-row"><input id="set-countdown" type="checkbox"/><label for="set-countdown">⏱ Обратный отсчёт</label></div>
+<div id="countdown-interval-options" style="display:none;"><div class="sound-section"><div class="sound-section-title">Интервал отсчёта</div><div class="sound-options" id="countdown-interval-list"></div></div></div>
+<div class="checkbox-row"><input id="set-default-auto" type="checkbox"/><label for="set-default-auto">🔄 Автозапуск упражнений</label></div>
+
+<div class="checkbox-row"><input id="set-overtime-stopwatch" type="checkbox"/><label for="set-overtime-stopwatch">⏱ Секундомер после «время вышло»<span class="hint">Если выкл — на экране остаётся 0:00; если вкл — идёт счёт вверх</span></label></div>
+<div class="checkbox-row"><input id="set-final-warn" type="checkbox"/><label for="set-final-warn">⚠️ Предупреждение до конца<span class="hint">Подсветка таймера и сигнал за несколько секунд до окончания</span></label></div>
+<div id="final-warn-options" style="display:none;">
+<div class="sound-section">
+<div class="sound-section-title">За сколько секунд</div>
+<div class="sound-options" id="final-warn-seconds-list"></div>
+</div>
+</div>
+</div>
+</details><details class="settings-group" data-group="sound" open="">
+<summary>🔊 Звук и голос</summary>
+<div class="group-body">
+<div class="sound-section"><div class="sound-section-title">Режим звука</div><div class="sound-options" id="sound-mode-options"></div></div>
+<div class="sound-section"><div class="sound-section-title">Голос</div><div class="sound-options" id="voice-options"></div></div>
+<div class="sound-section"><div class="sound-section-title">Скорость речи</div><div class="sound-options" id="voice-rate-options"></div></div>
+<div id="settings-announce-voice-hint" style="display:none; margin:0 0 10px; padding:10px 12px; border-radius:12px; background:var(--warn-soft); color:var(--warn); font-size:0.78rem; line-height:1.4;">
+                Галочки озвучки работают только в режиме «🗣 Озвучивать». Сейчас выбран «Пикать» — голосовые объявления отключены.
+            </div>
+<div class="checkbox-row" id="announce-buttons-row"><input id="set-announce-buttons" type="checkbox"/><label for="set-announce-buttons">👆 Озвучивать кнопки</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-numbers" type="checkbox"/><label for="set-announce-numbers">🔢 Озвучивать номер упражнения</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-workout-name" type="checkbox"/><label for="set-announce-workout-name">🔊 Озвучивать название тренировки</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-exercise-name" type="checkbox"/><label for="set-announce-exercise-name">🏋️ Озвучивать название упражнения</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-exercise-goal" type="checkbox"/><label for="set-announce-exercise-goal">🎯 Озвучивать цель и время упражнения</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-rest-name" type="checkbox"/><label for="set-announce-rest-name">🛌 Озвучивать название отдыха</label></div>
+<div class="checkbox-row"><input id="set-minute-beep" type="checkbox"/><label for="set-minute-beep">⏱ Пикать каждую минуту</label></div>
+<div id="minute-beep-options" style="display:none;"><div class="sound-section"><div class="sound-section-title">Интервал пиканья</div><div class="sound-options" id="minute-beep-interval-options"></div></div></div>
+<div class="sound-section"><div class="sound-section-title">Звук окончания отдыха</div><div class="sound-options" id="sound-options"></div></div>
+<div class="checkbox-row"><input id="set-continuous-beep" type="checkbox"/><label for="set-continuous-beep">🔁 Непрерывно повторять</label></div>
+<div class="checkbox-row disabled" id="vibration-warning" style="display:none;"><label>📳 Вибро не поддерживается</label></div></div>
+</details><details class="settings-group" data-group="strength" open="">
+<summary>⚖️ Повторы и вес</summary>
+<div class="group-body">
+<div class="settings-section-label">Запрос после подхода</div>
+<div class="checkbox-row"><input id="set-ask-reps" type="checkbox"/><label for="set-ask-reps">🔢 Спрашивать количество повторов<span class="hint">После подхода спросить, сколько повторов сделано</span></label></div>
+<div class="checkbox-row"><input id="set-auto-fill-reps" type="checkbox"/><label for="set-auto-fill-reps">🔢 Автоподстановка повторов<span class="hint">Подставить число с прошлого раза</span></label></div>
+<div class="checkbox-row"><input id="set-ask-weight" type="checkbox"/><label for="set-ask-weight">📏 Спрашивать вес после подхода<span class="hint">После подхода спросить рабочий вес</span></label></div>
+<div class="checkbox-row"><input id="set-auto-fill-weight" type="checkbox"/><label for="set-auto-fill-weight">🎯 Автоподстановка веса<span class="hint">Подставить последний вес этого упражнения</span></label></div>
+<div class="settings-section-label">Вес</div>
+<div class="checkbox-row"><input id="set-round-weight" type="checkbox"/><label for="set-round-weight">⚖️ Округлять вес<span class="hint">Вкл — до 0,1 (72.2). Выкл — до 0,001 (71.150)</span></label></div>
+
+
+
+
+
+
+
+
+</div>
+</details><details class="settings-group" data-group="statistics" open=""><summary>📊 Статистика и результаты</summary><div class="group-body"><div class="checkbox-row"><input id="set-show-last-exercise" type="checkbox"/><label for="set-show-last-exercise">📈 Показывать «Прошлый раз»<span class="hint">Прошлые повторы и вес на экране подхода</span></label></div><div class="checkbox-row"><input id="set-track-prs" type="checkbox"/><label for="set-track-prs">🏆 Личные рекорды (PR)<span class="hint">Рекорды по повторам, весу и объёму</span></label></div><div class="checkbox-row"><input id="set-show-volume-stats" type="checkbox"/><label for="set-show-volume-stats">📦 Объём нагрузки (тоннаж)<span class="hint">Сумма повторы × вес на итогах</span></label></div></div></details><details class="settings-group" data-group="sharing" open=""><summary>📤 Поделиться результатами</summary><div class="group-body"><div class="checkbox-row"><input id="set-share-image-card" type="checkbox"/><label for="set-share-image-card">🖼️ Карточка при «Поделиться»<span class="hint">Изображение результата, не только текст</span></label></div></div></details><details class="settings-group" data-group="notify" open="">
+<summary>🔔 Уведомления</summary>
+<div class="group-body">
+<div class="checkbox-row"><input id="set-notify-scheduled" type="checkbox"/><label for="set-notify-scheduled">📅 Напоминать о тренировках<span class="hint">Уведомления в боковой шторке справа</span></label></div>
+<div class="settings-row-with-sub"><div class="checkbox-row"><input id="set-measure-reminder" type="checkbox"/><label for="set-measure-reminder">📏 Напомнить сделать замер<span class="hint">Если сегодня ещё не записан вес</span></label></div><div class="sub-row"><label for="set-measure-time">Время</label><input class="select" id="set-measure-time" type="time" value="12:00"/></div></div><div class="checkbox-row"><input id="set-notify-show-completed" type="checkbox"/><label for="set-notify-show-completed">✅ Показывать выполненные</label></div>
+<div class="settings-row-with-sub">
+<div class="checkbox-row" style="margin-bottom: 0; border-radius: 0;">
+<input id="set-streak-guard" type="checkbox"/>
+<label for="set-streak-guard">🔥 Стрик-гард<span class="hint">Напомним вечером, если серия под угрозой</span></label>
+</div>
+<div class="sub-row" id="streak-guard-hour-row" style="display:none; padding-bottom: 10px;">
+<label>Время:</label>
+<select class="select" id="set-streak-guard-hour">
+<option value="16">16:00</option><option value="17">17:00</option><option value="18">18:00</option><option value="19">19:00</option><option value="20">20:00</option>
+</select>
+</div>
+</div>
+<div class="checkbox-row"><input id="set-weekly-digest" type="checkbox"/><label for="set-weekly-digest">📈 Итоги недели<span class="hint">По воскресеньям вечером</span></label></div>
+<div class="settings-row-with-sub">
+<div class="checkbox-row" style="margin-bottom: 0; border-radius: 0;">
+<input id="set-quiet-hours" type="checkbox"/>
+<label for="set-quiet-hours">🌙 Тихие часы<span class="hint">Не беспокоить в заданное время</span></label>
+</div>
+<div class="sub-row" id="quiet-hours-row" style="display:none; padding-bottom: 10px;">
+<label>С:</label>
+<select class="select" id="set-quiet-start">
+<option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option><option value="23">23:00</option><option value="0">00:00</option>
+</select>
+<label>До:</label>
+<select class="select" id="set-quiet-end">
+<option value="6">06:00</option><option value="7">07:00</option><option value="8">08:00</option><option value="9">09:00</option><option value="10">10:00</option>
+</select>
+</div>
+</div>
+<div class="sound-section"><div class="sound-section-title">Время отсрочки («Позже»)</div><div class="sound-options" id="snooze-duration-options"></div></div>
+<button class="btn ghost" onclick="showNotifHistory()" style="margin-top:10px;">📋 История уведомлений</button>
+<div style="color:var(--muted); font-size:0.78rem; margin-top:6px; text-align:center;">Хранятся последние 7 дней, затем удаляются автоматически</div>
+</div>
+</details><details class="settings-group" data-group="data" open="">
+<summary>💾 Данные</summary>
+<div class="group-body">
+<div class="checkbox-row"><input id="set-auto-backup" type="checkbox"/><label for="set-auto-backup">💾 Напоминать о бэкапе<span class="hint">Раз в 20 тренировок или 7 дней · <span id="last-backup-info">—</span></span></label></div>
+<button class="btn accent" onclick="exportData()" style="margin-top:4px;">💾 Сделать бэкап</button>
+<button class="btn ghost" onclick="exportDataPlain()" style="margin-top:8px;">📄 Бэкап без пароля (JSON)</button>
+<button class="btn ghost" onclick="exportCSV()">📥 Экспорт истории (CSV)</button>
+<button class="btn ghost" onclick="openImportPicker('data')">📥 Импорт данных</button>
+<button class="btn ghost" onclick="runDataIntegrityCheck(true)">🩺 Проверить данные</button>
+<button class="btn danger" onclick="clearHistory()">🗑 Очистить историю</button>
+<button class="btn ghost" onclick="restoreBuiltins()">🔄 Восстановить шаблоны</button>
+</div>
+</details><details class="settings-group" data-group="about">
+<summary>ℹ️ О приложении</summary>
+<div class="group-body">
+<div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.48</strong><br/>
+                Данные хранятся локально.<br/>
+<span id="error-log-info" style="display:block; margin-top:8px;"></span>
+</div>
+</div>
+</details></div>
 
 </div>
 
