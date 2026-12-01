@@ -2409,3 +2409,9 @@ body.light .action-menu-overlay .notif-side-sheet { padding:16px 15px 14px !impo
  .notif-center-sheet .notif-name { font-size:1rem; }
  .notif-center-sheet .notif-sub { font-size:.85rem; }
 }
+
+/* 1.2.50: outline only for unfinished workout notifications. */
+.notif-center-sheet .notif-card.notif-unfinished {
+    border-color: var(--warn);
+    box-shadow: inset 0 0 0 .5px var(--warn);
+}
