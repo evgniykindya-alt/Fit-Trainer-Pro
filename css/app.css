@@ -2392,21 +2392,20 @@ body.light .action-menu-overlay .notif-side-sheet { padding:16px 15px 14px !impo
 #screen-run .run-heading #run-title { flex:none; min-width:0; }
 #screen-run .run-heading .start-time-display { margin:0; padding:0; font-size:.8rem; white-space:normal; overflow-wrap:anywhere; }
 
-/* 1.2.48: notification cards and their contents, 130% of previous sizing. */
-.notif-center-sheet .notif-center-list { gap:9.1px !important; }
-.notif-center-sheet .notif-card .notif-item { padding:9.1px; gap:6.5px; }
-.notif-center-sheet .notif-item > .notif-entry { min-height:59.8px; padding:2.6px 0; gap:7.8px; }
-.notif-center-sheet .notif-name { font-size:1.3rem; }
-.notif-center-sheet .notif-sub { font-size:1.066rem; }
-.notif-center-sheet .notif-status { font-size:1.3em; }
-.notif-center-sheet .notif-item .notif-control { width:39px; height:39px; min-width:39px; min-height:39px; flex:0 0 39px; border-radius:11.7px; }
-.notif-center-sheet .notif-item .notif-control svg { width:23.4px; height:23.4px; }
-.notif-center-sheet .notif-details { padding:10.4px 14.3px 15.6px; gap:9.1px; font-size:1.17rem; overflow-wrap:anywhere; }
-.notif-center-sheet .notif-details .btn, .notif-center-sheet .notif-restore-one { width:auto; max-width:100%; min-height:52px; font-size:1.17rem; white-space:normal; overflow-wrap:anywhere; }
-.notif-center-sheet .notif-training .notif-details .btn { min-height:59.8px; font-size:1.235rem; padding:10.4px 13px; }
-/* On narrow sheets, allow training controls to wrap together below the text. */
-@media (max-width:420px) {
- .notif-center-sheet .notif-training .notif-item { flex-wrap:wrap !important; justify-content:flex-end; }
- .notif-center-sheet .notif-training .notif-item > .notif-entry { flex:1 0 100%; }
- .notif-center-sheet .notif-training.notif-open .notif-item > .notif-entry { flex:1 1 0%; }
+/* 1.2.49: balanced notification sizing, controls remain beside text. */
+.notif-center-sheet .notif-center-list { gap:7.7px !important; }
+.notif-center-sheet .notif-card .notif-item { padding:8px; gap:5px; }
+.notif-center-sheet .notif-item > .notif-entry { min-height:50px; gap:6px; }
+.notif-center-sheet .notif-name { font-size:1.1rem; font-weight:600; overflow-wrap:anywhere; }
+.notif-center-sheet .notif-sub { font-size:.902rem; overflow-wrap:anywhere; }
+.notif-center-sheet .notif-status { font-size:1.1em; flex-shrink:0; }
+.notif-center-sheet .notif-item .notif-control { width:33px; height:33px; min-width:33px; min-height:33px; flex:0 0 33px; border-radius:10px; }
+.notif-center-sheet .notif-item .notif-control svg { width:20px; height:20px; }
+.notif-center-sheet .notif-details { padding:9px 12px 13px; gap:8px; font-size:.99rem; overflow-wrap:anywhere; }
+.notif-center-sheet .notif-training .notif-details .btn { min-height:50px; font-size:1.045rem; white-space:normal; }
+@media (max-width:360px) {
+ .notif-center-sheet .notif-card .notif-item { gap:4px; padding-inline:6px; }
+ .notif-center-sheet .notif-item > .notif-entry { gap:4px; }
+ .notif-center-sheet .notif-name { font-size:1rem; }
+ .notif-center-sheet .notif-sub { font-size:.85rem; }
 }
