@@ -2458,3 +2458,7 @@ body.light .action-menu-overlay .notif-side-sheet { padding:16px 15px 14px !impo
   .settings-group[data-group="notify"] #quiet-hours-row label { flex: 0 0 34px; }
   .settings-group[data-group="notify"] #quiet-hours-row .select { flex: 1 1 calc(100% - 50px); }
 }
+
+/* 1.2.53: semantic icons in action menus, inherited theme colors. */
+.action-menu-overlay .btn.action-menu-has-icon { display:flex; align-items:center; justify-content:center; gap:.45em; }
+.action-menu-icon { flex:0 0 auto; line-height:1; font-size:1em; }
