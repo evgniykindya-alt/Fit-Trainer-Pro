@@ -2712,7 +2712,7 @@ const ALARM_SOUNDS = {
     }, loopPattern: [{ type: 'siren', dur: 600, freqStart: 500, freqEnd: 900 }, { type: 'silence', dur: 600 }] }
 };
 const MINUTE_BEEP_INTERVALS = [{ v: 60, t: 'Каждую минуту' }, { v: 120, t: 'Каждые 2 мин' }, { v: 300, t: 'Каждые 5 мин' }, { v: 600, t: 'Каждые 10 мин' }];
-const COUNTDOWN_INTERVALS = [{ v: 3, t: '3 сек' }, { v: 5, t: '5 сек' }, { v: 15, t: '15 сек' }, { v: 20, t: '20 сек' }];
+const COUNTDOWN_INTERVALS = [{ v: 3, t: '3 сек' }, { v: 5, t: '5 сек' }, { v: 10, t: '10 сек' }, { v: 15, t: '15 сек' }, { v: 20, t: '20 сек' }];
 
 async function requestNotificationPermission() {
     if (!('Notification' in window)) return false;
