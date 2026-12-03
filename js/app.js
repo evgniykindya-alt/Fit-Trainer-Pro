@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.52';
+const APP_VERSION = '1.2.54';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -4333,6 +4333,19 @@ function refreshActivity() {
     showToast('Активность обновлена');
 }
 
+// Keep existing pictograms; add a semantic icon to every plain action label.
+function actionMenuMissingIcon(label) {
+    if (!/^[А-Яа-яЁё]/.test(label.trim())) return '';
+    const icons = [
+        [/^Отменить выбор/i, '☒'], [/^Выбрать/i, '☑'],
+        [/^Обновить/i, '🔄'], [/^Удалить/i, '🗑️'],
+        [/^Свернуть/i, '▴'], [/^Развернуть/i, '▾'],
+        [/^Изменить порядок/i, '↕️'], [/^Завершить сейчас/i, '🏁'],
+        [/^Закрыть|^Отмена/i, '✕']
+    ];
+    return icons.find(([pattern]) => pattern.test(label.trim()))?.[1] || '•';
+}
+
 function decorateActionMenu(overlay, sectionName) {
     try {
         const sheet = overlay && overlay.querySelector('.notif-side-sheet');
@@ -4367,9 +4380,19 @@ function decorateActionMenu(overlay, sectionName) {
             [/назад/i, 'Вернуться к предыдущему экрану.'],
         ];
         Array.from(sheet.children).forEach((child) => {
-            if (!child.matches('button.btn') || child.classList.contains('sheet-btn-cancel')) return;
+            if (!child.matches('button.btn')) return;
             if (child.parentElement && child.parentElement.classList.contains('action-menu-item')) return;
             const label = (child.textContent || '').replace(/\s+/g, ' ').trim();
+            const icon = actionMenuMissingIcon(label);
+            if (icon) {
+                const glyph = document.createElement('span');
+                glyph.className = 'action-menu-icon';
+                glyph.setAttribute('aria-hidden', 'true');
+                glyph.textContent = icon;
+                child.prepend(glyph);
+                child.classList.add('action-menu-has-icon');
+            }
+            if (child.classList.contains('sheet-btn-cancel')) return;
             const match = descriptions.find(([pattern]) => pattern.test(label));
             const desc = match ? match[1] : 'Выполнить действие в текущем разделе.';
             const wrapper = document.createElement('div');
@@ -6931,7 +6954,7 @@ function startCountdown() {
     runState.countdownEndsAt = nowMs() + total * 1000;
     runState._countdownLastSpoken = total;
     saveRunState(); renderRun();
-    if (isVoiceMode() && !runState.isMuted) speakCritical(total <= 3 ? String(total) : 'внимание');
+    if (isVoiceMode() && !runState.isMuted) speakCritical(String(total));
     else if (!runState.isMuted && total <= 3) playBeep(600, 0.1);
     clearInterval(runState.countdownInterval);
     const tickCountdown = () => {
@@ -6945,10 +6968,10 @@ function startCountdown() {
         const left = Math.max(0, Math.ceil(leftMs / 1000));
         if (left !== runState.countdownValue) {
             runState.countdownValue = left;
-            if (left > 0 && left <= 3 && runState._countdownLastSpoken !== left) {
+            if (left > 0 && runState._countdownLastSpoken !== left) {
                 runState._countdownLastSpoken = left;
                 if (isVoiceMode() && !runState.isMuted) speakCritical(String(left));
-                else if (!runState.isMuted) playBeep(600, 0.1);
+                else if (!runState.isMuted && left <= 3) playBeep(600, 0.1);
             }
             renderRun();
         }
@@ -7839,7 +7862,7 @@ async function confirmExit() {
                     if (runState._menuOpen) return;
                     runState.countdownValue--;
                     if (runState.countdownValue > 0) {
-                        if (isVoiceMode() && !runState.isMuted) { if (runState.countdownValue <= 3) speakCritical(String(runState.countdownValue)); }
+                        if (isVoiceMode() && !runState.isMuted) { speakCritical(String(runState.countdownValue)); }
                         else if (!runState.isMuted) playBeep(600, 0.1);
                         renderRun();
                     } else {
