@@ -2462,3 +2462,5 @@ body.light .action-menu-overlay .notif-side-sheet { padding:16px 15px 14px !impo
 /* 1.2.53: semantic icons in action menus, inherited theme colors. */
 .action-menu-overlay .btn.action-menu-has-icon { display:flex; align-items:center; justify-content:center; gap:.45em; }
 .action-menu-icon { flex:0 0 auto; line-height:1; font-size:1em; }
+
+.exercise-body .timed-reps-row { margin-top: 12px; margin-bottom: 12px; }
