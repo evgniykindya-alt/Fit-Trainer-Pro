@@ -1,19 +1,13 @@
-const CACHE_VERSION = 'ft-v1.2.54';
+const CACHE_VERSION = 'ft-v1.2.64';
 const CACHE_PREFIX = 'fit-trainer-';
 const CACHE_NAME = 'fit-trainer-' + CACHE_VERSION;
-const PRECACHE_URLS = ['./', './index.html', './css/app.css', './js/app.js', './sw.js', './manifest.json', './manifest.json?v=126', './icons/fit-icon-180-v126.png', './icons/fit-icon-192-v126.png', './icons/fit-icon-512-v126.png'];
+const PRECACHE_URLS = ['./', './index.html', './css/app.css', './js/app.js', './js/import.js', './js/migration.js', './js/core.js', './js/analytics.js', './js/formatters.js', './js/history-store.js', './js/run-journal.js', './sw.js', './manifest.json', './manifest.json?v=126', './icons/fit-icon-180-v126.png', './icons/fit-icon-192-v126.png', './icons/fit-icon-512-v126.png'];
 const NAV_TIMEOUT_MS = 1500;
 
 self.addEventListener('install', (event) => {
   // Новый worker остаётся waiting до явного безопасного обновления из приложения.
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.all(
-        PRECACHE_URLS.map((url) =>
-          cache.add(url).catch((e) => console.warn('[SW] precache skip', url, e))
-        )
-      )
-    ).catch((e) => console.warn('[SW] precache failed', e))
+    caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE_URLS.map(url => new Request(url, {cache:'reload'}))))
   );
 });
 
@@ -81,56 +75,13 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
 
-  if (isNav(req)) {
-    event.respondWith((async () => {
-      const cached = await matchShell(req);
-      const networkPromise = fetchTimeout(req, NAV_TIMEOUT_MS)
-        .then(async (res) => {
-          if (await isGoodHtml(res)) {
-            putCache(req, res);
-            try {
-              putCache(new Request('./index.html'), res.clone());
-              putCache(new Request('./'), res.clone());
-            } catch (e) {}
-          }
-          return res;
-        })
-        .catch(() => null);
-
-      if (cached) {
-        event.waitUntil(networkPromise);
-        return cached;
-      }
-      const net = await networkPromise;
-      if (net && (await isGoodHtml(net))) return net;
-      if (net) return net;
-      return new Response(
-        '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-          '<title>Fit Trainer</title>' +
-          '<body style="margin:0;background:#0a0a10;color:#f0f0f5;font-family:system-ui;padding:24px">' +
-          '<h1>Нет сети</h1><p>Откройте сайт один раз при стабильном интернете.</p>' +
-          '<p style="color:#a1a1b3;font-size:14px">Если экран пустой при наличии сети — очистите данные сайта и откройте снова.</p>' +
-          '</body>',
-        { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-      );
-    })());
-    return;
-  }
-
-  event.respondWith(
-    caches.open(CACHE_NAME).then((cache) => cache.match(req)).then((cached) => {
-      if (cached) {
-        fetch(req).then((res) => {
-          if (res && res.status === 200 && res.type === 'basic') putCache(req, res);
-        }).catch(() => {});
-        return cached;
-      }
-      return fetch(req).then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') putCache(req, res);
-        return res;
-      }).catch(() => new Response('', { status: 504, statusText: 'Offline' }));
-    })
-  );
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE_NAME);
+    const cached=await cache.match(req);
+    if(cached)return cached;
+    if(isNav(req)){const shell=await matchShell(req);if(shell)return shell;}
+    return fetch(req).catch(()=>new Response('Offline',{status:504}));
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {
