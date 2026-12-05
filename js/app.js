@@ -4,7 +4,7 @@ window.addEventListener('error', (e) => {
         const log = readStoredArray('ft_error_log');
         log.push({ ts: Date.now(), msg: String(e.message || e.error || 'Unknown'), src: String(e.filename || ''), line: e.lineno });
         while (log.length > 50) log.shift();
-        localStorage.setItem('ft_error_log', JSON.stringify(log));
+        writeAuxLog('ft_error_log', log);
     } catch(err) {}
 });
 window.addEventListener('unhandledrejection', (e) => { 
@@ -13,11 +13,11 @@ window.addEventListener('unhandledrejection', (e) => {
         const log = readStoredArray('ft_error_log');
         log.push({ ts: Date.now(), msg: 'Promise rejection: ' + String(e.reason || 'Unknown') });
         while (log.length > 50) log.shift();
-        localStorage.setItem('ft_error_log', JSON.stringify(log));
+        writeAuxLog('ft_error_log', log);
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.54';
+const APP_VERSION = '1.2.64';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -33,125 +33,6 @@ let isPrimaryTab = false;
 let tabLockListenersBound = false;
 let swRegistrationGlobal = null;
 let swError = false;
-function openImportPicker(mode) {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.json';
-    input.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;';
-    document.body.appendChild(input);
-
-    const clickResult = input.click();
-
-    const cleanup = () => { try { input.remove(); } catch(e) {} };
-
-    input.addEventListener('change', (event) => {
-        const file = event.target.files[0];
-        if (!file) { cleanup(); return; }
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            try {
-                if (mode === 'workout') {
-                    importWorkoutFromJson(e.target.result);
-                } else {
-                    importDataFromJson(e.target.result);
-                }
-            } catch (err) { showToast('Ошибка: ' + err.message); }
-            cleanup();
-        };
-        reader.onerror = () => { showToast('Не удалось прочитать файл'); cleanup(); };
-        reader.readAsText(file);
-    });
-
-    input.addEventListener('cancel', cleanup);
-    setTimeout(cleanup, 5 * 60 * 1000);
-}
-
-function importWorkoutFromJson(text) {
-    try {
-        const data = JSON.parse(text);
-        if (data.type !== 'fit-trainer-workout' || !data.workout) { showToast('Не файл тренировки'); return; }
-        const w = data.workout;
-        if (!w.name || !w.exercises || !Array.isArray(w.exercises)) { showToast('Неверный формат'); return; }
-        const nw = { id: Date.now(), name: w.name + ' (импорт)', autoStart: w.autoStart || false, exercises: w.exercises, settings: w.settings || null };
-        DB.workouts.push(nw); saveDB('workouts');
-        showToast(`Импортировано: ${nw.name}`);
-        showScreen('screen-workouts');
-    } catch(err) { showToast('Ошибка: ' + err.message); }
-}
-
-async function importDataFromJson(text) {
-    try {
-        let data;
-        try { data = JSON.parse(text); } catch(e) { showToast('Файл повреждён или не является JSON'); return; }
-        if (data && data.type === 'fit-trainer-backup-encrypted') {
-            const password = await askBackupPassword({ title: 'Импорт бэкапа', info: 'Файл зашифрован. Введите пароль, который использовали при экспорте.', confirmText: '🔓 Расшифровать', mode: 'decrypt' });
-            if (!password) return;
-            const decryptedText = await decryptBackupData(data, password);
-            if (!decryptedText) { showToast('Неверный пароль или повреждённый файл', 4000); return; }
-            try { data = JSON.parse(decryptedText); } catch(e) { showToast('Расшифрованные данные повреждены'); return; }
-        }
-        const ok = await customConfirm(`Импортировать данные?\nТренировок: ${data.workouts?.length || 0}\nШаблонов: ${data.templates?.length || 0}\nПрограмм: ${data.programs?.length || 0}\nЗаписей: ${data.history?.length || 0}\nЗамеров: ${data.measurements?.length || 0}\n\nТекущие данные будут ЗАМЕНЕНЫ.`, { title: 'Импорт данных', okText: '📥 Импортировать', danger: true });
-        if (!ok) return;
-        if (data.workouts && Array.isArray(data.workouts)) DB.workouts = data.workouts;
-        if (data.templates && Array.isArray(data.templates)) DB.templates = data.templates;
-        if (data.programs && Array.isArray(data.programs)) DB.programs = data.programs;
-        if (data.history && Array.isArray(data.history)) DB.history = data.history;
-        if (data.measurements && Array.isArray(data.measurements)) DB.measurements = data.measurements;
-        if (data.settings) { DB.settings = Object.assign(DB.settings, data.settings); if ('announceConfirm' in DB.settings) delete DB.settings.announceConfirm; }
-        if (!Array.isArray(DB.settings.hiddenBuiltins)) DB.settings.hiddenBuiltins = [];
-        if (DB.settings.soundMode !== 'voice' && DB.settings.soundMode !== 'beep') DB.settings.soundMode = 'beep';
-        if ('voice' in DB.settings) delete DB.settings.voice;
-        if (!['auto','light','dark'].includes(DB.settings.themeMode)) DB.settings.themeMode = 'auto';
-        if (![0.8,1,1.3].includes(DB.settings.voiceRate)) DB.settings.voiceRate = 1;
-        if (typeof DB.settings.autoBackupReminder !== 'boolean') DB.settings.autoBackupReminder = true;
-        if (typeof DB.settings.lastBackupAt !== 'number') DB.settings.lastBackupAt = 0;
-        if (typeof DB.settings.lastBackupRecordCount !== 'number') DB.settings.lastBackupRecordCount = 0;
-        if (typeof DB.settings.askReps !== 'boolean') DB.settings.askReps = true;
-        if (typeof DB.settings.askWeight !== 'boolean') DB.settings.askWeight = false;
-        if (typeof DB.settings.announceWorkoutName !== 'boolean') DB.settings.announceWorkoutName = true;
-        if (typeof DB.settings.announceExerciseName !== 'boolean') DB.settings.announceExerciseName = true;
-        if (typeof DB.settings.announceExerciseGoal !== 'boolean') DB.settings.announceExerciseGoal = true;
-        if (typeof DB.settings.announceRestName !== 'boolean') DB.settings.announceRestName = true;
-        if (typeof DB.settings.overtimeStopwatch !== 'boolean') DB.settings.overtimeStopwatch = false;
-        if (typeof DB.settings.finalWarnSeconds !== 'number' || ![0,5,10,15,20,30].includes(DB.settings.finalWarnSeconds)) DB.settings.finalWarnSeconds = 5;
-        if (typeof DB.settings.showActivityCalendar !== 'boolean') DB.settings.showActivityCalendar = true;
-        if (typeof DB.settings.notifyScheduledWorkouts !== 'boolean') DB.settings.notifyScheduledWorkouts = true;
-        if (typeof DB.settings.notifyShowCompleted !== 'boolean') DB.settings.notifyShowCompleted = true;
-        if (typeof DB.settings.showBottomNav !== 'boolean') DB.settings.showBottomNav = true;
-        if (!DB.settings.accordions || typeof DB.settings.accordions !== 'object') DB.settings.accordions = {};
-        if (!DB.settings.dismissedUntil || typeof DB.settings.dismissedUntil !== 'object' || Array.isArray(DB.settings.dismissedUntil)) DB.settings.dismissedUntil = {};
-        if (typeof DB.settings.lastNotifAutoShow !== 'string') DB.settings.lastNotifAutoShow = '';
-        if (![1,2,3,4,24].includes(DB.settings.snoozeDuration)) DB.settings.snoozeDuration = 2;
-        if (!Array.isArray(DB.settings.hiddenMenuItems)) DB.settings.hiddenMenuItems = [];
-        if (!Array.isArray(DB.settings.hiddenBottomNavItems)) DB.settings.hiddenBottomNavItems = [];
-        DB.settings.hiddenMenuItems = DB.settings.hiddenMenuItems.filter(k => HIDEABLE_MENU_KEYS.includes(k));
-        DB.settings.hiddenBottomNavItems = DB.settings.hiddenBottomNavItems.filter(k => HIDEABLE_MENU_KEYS.includes(k));
-        if (!['small','normal','large'].includes(DB.settings.fontSizeMode)) DB.settings.fontSizeMode = 'normal';
-        if (typeof DB.settings.highContrast !== 'boolean') DB.settings.highContrast = false;
-        if (typeof DB.settings.compactWorkouts !== 'boolean') DB.settings.compactWorkouts = false;
-        if (typeof DB.settings.streakGuard !== 'boolean') DB.settings.streakGuard = true;
-        if (typeof DB.settings.streakGuardHour !== 'number') DB.settings.streakGuardHour = 18;
-        if (typeof DB.settings.weeklyDigest !== 'boolean') DB.settings.weeklyDigest = true;
-        if (typeof DB.settings.quietHours !== 'boolean') DB.settings.quietHours = false;
-        if (typeof DB.settings.quietHoursStart !== 'number') DB.settings.quietHoursStart = 22;
-        if (typeof DB.settings.quietHoursEnd !== 'number') DB.settings.quietHoursEnd = 8;
-        if (typeof DB.settings.programsCalendarCollapsed !== 'boolean') DB.settings.programsCalendarCollapsed = false;
-        if (!DB.settings.historyProgramDayCollapsed || typeof DB.settings.historyProgramDayCollapsed !== 'object' || Array.isArray(DB.settings.historyProgramDayCollapsed)) DB.settings.historyProgramDayCollapsed = {};
-        if (!DB.settings.historyProgramCollapsed || typeof DB.settings.historyProgramCollapsed !== 'object' || Array.isArray(DB.settings.historyProgramCollapsed)) DB.settings.historyProgramCollapsed = {};
-        if (typeof DB.settings.builtinTemplatesCollapsed !== 'boolean') DB.settings.builtinTemplatesCollapsed = false;
-        if (typeof DB.settings.weekMetric !== 'string') DB.settings.weekMetric = 'work';
-        if (![4,8,12].includes(DB.settings.weekRange)) DB.settings.weekRange = 8;
-        if (typeof DB.settings.homeStreakCollapsed !== 'boolean') DB.settings.homeStreakCollapsed = false;
-        if (typeof DB.settings.homePlanCollapsed !== 'boolean') DB.settings.homePlanCollapsed = false;
-        if (typeof DB.settings.quickStartCollapsed !== 'boolean') DB.settings.quickStartCollapsed = false;
-        saveDB('workouts'); saveDB('templates'); saveDB('programs'); saveDB('history'); saveDB('measurements'); saveDB('settings');
-        validateAndMigrateDB();
-        applyTheme(); applyFontSize(); applyCompactWorkouts(); applyHomeMenuVisibility();
-        invalidateActivityCache();
-        showToast('Импорт успешен');
-        showScreen('screen-home');
-    } catch(err) { showToast('Ошибка: ' + err.message); }
-}
 function updateFooter() {
     const el = document.getElementById('app-footer');
     if (!el) return;
@@ -509,7 +390,26 @@ const Storage = {
 
 // Безопасное чтение списков из localStorage: повреждённая запись не должна
 // ломать интерфейс журналов и диагностики.
+const auxLogs = new Map();
+let auxReady = false;
+function writeAuxLog(key, value) {
+    if (auxReady) {
+        auxLogs.set(key, value);
+        return FTHistoryStore.write(key, value).then(() => true, e => { console.error(e); showToast("Не удалось сохранить журнал", 5000); return false; });
+    }
+    return Promise.resolve(Storage.set(key, value));
+}
+async function initAuxLogs() {
+    for (const key of ["ft_error_log", "ft_notif_history"]) {
+        const disk = await FTHistoryStore.read(key);
+        const value = Array.isArray(disk) ? disk : readStoredArray(key);
+        await FTHistoryStore.write(key, value);
+        auxLogs.set(key, value);
+    }
+    auxReady = true;
+}
 function readStoredArray(key) {
+    if (auxReady && auxLogs.has(key)) return auxLogs.get(key).filter(item => item && typeof item === "object" && !Array.isArray(item));
     try {
         const raw = localStorage.getItem(key);
         if (!raw) return [];
@@ -541,7 +441,7 @@ const DB = {
     settings: Storage.get('ft_settings', {})
 };
 DB.settings = Object.assign({
-    wakeLock: false, voice: false, countdown: false,
+    wakeLock: false, voice: false, countdown: false, resetCountdown: false, smartProgression: true,
     workoutSettingsPriority: 'workout',
     defaultAutoStart: true, continuousBeep: false, overtimeStopwatch: false, finalWarnSeconds: 5,
     alarmSound: 'alarm', hiddenBuiltins: [],
@@ -671,29 +571,10 @@ function getActivityCacheKey() {
 function isVoiceMode() { return getEffectiveSetting('soundMode') === 'voice'; }
 function isBeepMode() { return getEffectiveSetting('soundMode') !== 'voice'; }
 function getAutoAdvanceDelay() { return isVoiceMode() ? 1500 : 900; }
-function workoutUsesPersonalSettings(w) {
-    if (!w) return false;
-    if (typeof w.usePersonalSettings === 'boolean') return !!w.usePersonalSettings;
-    // Совместимость: старый глобальный режим «настройки тренировки»
-    if (w.settings && typeof w.settings === 'object' && DB.settings && DB.settings.workoutSettingsPriority === 'workout') return true;
-    return false;
-}
-function getEffectiveSetting(key) {
-    if (runState && runState.workout) {
-        const w = runState.workout;
-        const personal = !!runState.isTemp || workoutUsesPersonalSettings(w);
-        if (personal && w.settings && typeof w.settings === 'object') {
-            const v = w.settings[key];
-            if (v !== undefined && v !== null) return v;
-        }
-    }
-    return DB.settings[key];
-}
+function workoutUsesPersonalSettings(w) { return FTCore.personal(w, DB.settings); }
+function getEffectiveSetting(key) { return FTCore.effective(runState?.workout, DB.settings, key, !!runState?.isTemp); }
 
 /** Нормализация названия упражнения для сопоставления в истории/PR */
-function normalizeExerciseName(name) {
-    return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-}
 function weightUnitLabel() { return 'кг'; }
 function isWeightRounded() {
     return !!(typeof DB !== 'undefined' && DB.settings && DB.settings.roundWeight);
@@ -742,7 +623,7 @@ function pickKeyedArray(obj, key) {
  */
 function getSuggestedReps(exerciseName, setIndex1Based, targetReps) {
     const idx = Math.max(0, (setIndex1Based || 1) - 1);
-    const prev = getLastExerciseStats(exerciseName);
+    const prev = getLastExerciseStats(exerciseName, runState?.workout?.exercises?.[runState.index]?.previousNames || [], runState?.workout?.exercises?.[runState.index]?.exerciseId, runState?.workout?.id);
     if (prev && Array.isArray(prev.sets) && idx < prev.sets.length) {
         const same = Number(prev.sets[idx]) || 0;
         if (same > 0) return same;
@@ -774,7 +655,7 @@ function getSuggestedWeight(exerciseName, setIndex1Based) {
             if (last > 0) return last;
         }
     }
-    const prev = getLastExerciseStats(exerciseName);
+    const prev = getLastExerciseStats(exerciseName, runState?.workout?.exercises?.[runState.index]?.previousNames || [], runState?.workout?.exercises?.[runState.index]?.exerciseId, runState?.workout?.id);
     if (prev && Array.isArray(prev.weights) && idx < prev.weights.length) {
         const same = Number(prev.weights[idx]) || 0;
         if (same > 0) return same;
@@ -828,120 +709,8 @@ function formatSetsLineForCurrent(sets, weights, currentSet1Based) {
  * Последний результат упражнения из истории (по имени).
  * sets/weights — массивы по подходам: [подход1, подход2, …].
  */
-function getLastExerciseStats(exerciseName) {
-    const key = normalizeExerciseName(exerciseName);
-    if (!key || !Array.isArray(DB.history) || !DB.history.length) return null;
-    const sorted = [...DB.history].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
-    for (const r of sorted) {
-        const names = r.exerciseNames || [];
-        const origIdxs = (typeof getExerciseOriginalIndices === 'function') ? getExerciseOriginalIndices(r) : names.map((_, i) => i);
-        for (let i = 0; i < names.length; i++) {
-            if (normalizeExerciseName(names[i]) !== key) continue;
-            const orig = origIdxs[i] !== undefined ? origIdxs[i] : i;
-            const sets = pickKeyedArray(r.setResults, orig);
-            if (sets === 'skipped') continue;
-            const weights = pickKeyedArray(r.setWeights, orig) || [];
-            const arrSets = Array.isArray(sets) ? sets.map(x => Number(x) || 0) : [];
-            const arrW = Array.isArray(weights) ? weights.map(x => Number(x) || 0) : [];
-            if (!arrSets.length && !arrW.some(x => x > 0)) continue;
-            let maxWeight = 0, volume = 0;
-            for (let k = 0; k < Math.max(arrSets.length, arrW.length); k++) {
-                const rep = arrSets[k] || 0;
-                const ww = arrW[k] || 0;
-                if (ww > maxWeight) maxWeight = ww;
-                volume += rep * ww;
-            }
-            return {
-                sets: arrSets,
-                weights: arrW,
-                date: new Date(r.startTime),
-                workoutName: r.workoutName || '',
-                maxWeight,
-                volume,
-                recordId: r.id
-            };
-        }
-    }
-    return null;
-}
-/** Лучшие показатели упражнения за всю историю */
-function getExercisePR(exerciseName, history = DB.history) {
-    const key = normalizeExerciseName(exerciseName);
-    if (!key || !Array.isArray(history)) {
-        return { maxWeight: 0, maxRepsAtMaxWeight: 0, maxVolume: 0, maxSetVolume: 0, maxReps: 0, maxTotalReps: 0 };
-    }
-    let maxWeight = 0, maxRepsAtMaxWeight = 0, maxVolume = 0, maxSetVolume = 0;
-    let maxReps = 0, maxTotalReps = 0;
-    for (const r of history) {
-        const names = r.exerciseNames || [];
-        const origIdxs = (typeof getExerciseOriginalIndices === 'function') ? getExerciseOriginalIndices(r) : names.map((_, i) => i);
-        for (let i = 0; i < names.length; i++) {
-            if (normalizeExerciseName(names[i]) !== key) continue;
-            const orig = origIdxs[i] !== undefined ? origIdxs[i] : i;
-            const sets = (r.setResults && r.setResults[orig]);
-            if (!Array.isArray(sets)) continue;
-            const weights = (r.setWeights && r.setWeights[orig]) || [];
-            let vol = 0;
-            let totalReps = 0;
-            sets.forEach((rep, k) => {
-                const ww = Number(weights[k]) || 0;
-                const rr = Number(rep) || 0;
-                totalReps += rr;
-                if (rr > maxReps) maxReps = rr;
-                vol += rr * ww;
-                if (ww > maxWeight) { maxWeight = ww; maxRepsAtMaxWeight = rr; }
-                else if (ww === maxWeight && rr > maxRepsAtMaxWeight) maxRepsAtMaxWeight = rr;
-                const sv = rr * ww;
-                if (sv > maxSetVolume) maxSetVolume = sv;
-            });
-            if (vol > maxVolume) maxVolume = vol;
-            if (totalReps > maxTotalReps) maxTotalReps = totalReps;
-        }
-    }
-    return { maxWeight, maxRepsAtMaxWeight, maxVolume, maxSetVolume, maxReps, maxTotalReps };
-}
-/** Сравнить текущие подходы с PR; вернуть список новых рекордов */
-function detectNewPRs(exerciseName, sets, weights, history = DB.history, retrospective = false) {
-    if (!retrospective && !getEffectiveSetting('trackPRs')) return [];
-    const pr = getExercisePR(exerciseName, history);
-    const arrSets = Array.isArray(sets) ? sets.map(x => Number(x) || 0) : [];
-    const arrW = Array.isArray(weights) ? weights.map(x => Number(x) || 0) : [];
-    let maxWeight = 0, maxRepsAtMax = 0, volume = 0, maxSetVolume = 0;
-    let maxReps = 0, totalReps = 0;
-    arrSets.forEach((rep, i) => {
-        const ww = arrW[i] || 0;
-        const rr = Number(rep) || 0;
-        totalReps += rr;
-        if (rr > maxReps) maxReps = rr;
-        volume += rr * ww;
-        const sv = rr * ww;
-        if (sv > maxSetVolume) maxSetVolume = sv;
-        if (ww > maxWeight) { maxWeight = ww; maxRepsAtMax = rr; }
-        else if (ww === maxWeight && rr > maxRepsAtMax) maxRepsAtMax = rr;
-    });
-    const out = [];
-    // Рекорд по повторам в одном подходе (турник, отжимания и т.п.)
-    if (maxReps > 0 && maxReps > (pr.maxReps || 0)) {
-        out.push({ type: 'max_reps', label: 'Рекорд повторов за подход', value: maxReps + ' повт.', detail: (pr.maxReps > 0 ? ('было ' + pr.maxReps) : 'первый результат') });
-    }
-    // Рекорд суммы повторов за упражнение в тренировке
-    if (totalReps > 0 && arrSets.length > 1 && totalReps > (pr.maxTotalReps || 0)) {
-        out.push({ type: 'total_reps', label: 'Рекорд суммы повторов', value: totalReps + ' повт.', detail: arrSets.length + ' подход(а/ов)' + (pr.maxTotalReps > 0 ? (', было ' + pr.maxTotalReps) : '') });
-    }
-    // Вес
-    if (maxWeight > 0 && maxWeight > (pr.maxWeight || 0) + 1e-6) {
-        out.push({ type: 'weight', label: 'Новый макс. вес', value: formatWeightVal(maxWeight), detail: maxRepsAtMax ? (maxRepsAtMax + ' повт.') : '' });
-    } else if (maxWeight > 0 && Math.abs(maxWeight - (pr.maxWeight || 0)) < 1e-6 && maxRepsAtMax > (pr.maxRepsAtMaxWeight || 0)) {
-        out.push({ type: 'reps_at_weight', label: 'Больше повторов на макс. весе', value: maxRepsAtMax + ' × ' + formatWeightVal(maxWeight), detail: '' });
-    }
-    if (volume > 0 && volume > (pr.maxVolume || 0) + 1e-6) {
-        out.push({ type: 'volume', label: 'Рекорд объёма', value: formatWeightVal(volume), detail: 'сумма подходов' });
-    }
-    if (maxSetVolume > 0 && maxSetVolume > (pr.maxSetVolume || 0) + 1e-6) {
-        out.push({ type: 'set', label: 'Лучший подход (повт. × вес)', value: formatWeightVal(maxSetVolume), detail: '' });
-    }
-    return out;
-}
+function timedReps(el) { return !!(el && ['time','timer'].includes(el.type) && el.trackReps === true); }
+
 function updateWorkLastPerfUI() {
     const box = document.getElementById('work-last-perf');
     const main = document.getElementById('work-last-perf-main');
@@ -952,8 +721,8 @@ function updateWorkLastPerfUI() {
     if (!showLast) { box.style.display = 'none'; return; }
     const el = runState.workout && runState.workout.exercises[runState.index];
     if (!el || el.kind !== 'exercise') { box.style.display = 'none'; return; }
-    if (!((el.type === 'sets') || (el.type === 'reps'))) { box.style.display = 'none'; return; }
-    const stats = getLastExerciseStats(el.name);
+    if (!((el.type === 'sets') || (el.type === 'reps') || timedReps(el))) { box.style.display = 'none'; return; }
+    const stats = getLastExerciseStats(el.name, el.previousNames || [], el.exerciseId, runState?.workout?.id);
     if (!stats) { box.style.display = 'none'; return; }
     const curSet = (el.type === 'sets') ? (runState.currentSet || 1) : 1;
     // Вес в «прошлый раз» только если сейчас включён учёт веса
@@ -1280,9 +1049,9 @@ let askRepsBusy = false;
 function askRepsCount(defaultValue) {
     return askSetResult({ askReps: true, askWeight: false, defaultReps: defaultValue, defaultWeight: 0 }).then(r => r === null ? null : (r.reps ?? 0));
 }
-function askSetResult({ askReps = true, askWeight = false, defaultReps = 0, defaultWeight = 0 } = {}) {
+function askSetResult({ askReps = true, askWeight = false, defaultReps = 0, defaultWeight = 0, goalPrompt = null, allowGoal = false } = {}) {
     return new Promise((resolve) => {
-        askRepsQueue.push({ askReps: !!askReps, askWeight: !!askWeight, defaultReps, defaultWeight, resolve });
+        askRepsQueue.push({ askReps: !!askReps, askWeight: !!askWeight, defaultReps, defaultWeight, goalPrompt, allowGoal, resolve });
         if (!askRepsBusy) processNextAskReps();
     });
 }
@@ -1298,7 +1067,8 @@ function processNextAskReps() {
     if (needReps && !needWeight) title = 'Сколько раз сделал?';
     else if (!needReps && needWeight) title = 'Какой вес?';
     else if (needReps && needWeight) title = 'Повторы и вес';
-    const goalLine = '';
+    if (item.goalPrompt) title = 'Повысить цель?';
+    const goalLine = item.goalPrompt ? `<div style="text-align:center;color:var(--muted)">${escapeHtml(item.goalPrompt.name)}<br>Две тренировки подряд выше цели: ${item.goalPrompt.results.join(' / ')}<br>Текущая цель: ${item.goalPrompt.target}</div>` : ''; 
     // Повторы: -3 / +3 и -1 / +1. Вес: шаг зависит от «Округлять вес».
     const fieldBlockReps = (id, value, opts) => `
         ${opts.label ? `<div class="ask-field-label" style="text-align:center; color:var(--muted); font-size:0.78rem; text-transform:uppercase; letter-spacing:1px; font-weight:600; margin-bottom:8px;">${opts.label}</div>` : ''}
@@ -1346,8 +1116,9 @@ function processNextAskReps() {
         <h2 class="sheet-title">${title}</h2>
         ${goalLine}
         ${bodyHtml}
-        <button class="btn accent ask-save-btn" id="ask-reps-save" style="width: 100%;">✅ Сохранить</button>
-        <button class="btn ghost ask-cancel-btn" id="ask-reps-cancel" style="width: 100%; margin: 0;">Отмена</button>
+        ${item.allowGoal ? `<label class="checkbox-row"><input type="checkbox" id="ask-as-goal">Установить результат как цель со следующей тренировки</label>` : ''}
+        <button class="btn accent ask-save-btn" id="ask-reps-save" style="width: 100%;">${item.goalPrompt ? 'Изменить цель' : '✅ Сохранить'}</button>
+        <button class="btn ghost ask-cancel-btn" id="ask-reps-cancel" style="width: 100%; margin: 0;">${item.goalPrompt ? 'Оставить прежнюю' : 'Отмена'}</button>
     </div>`;
     document.body.appendChild(overlay);
     const repsInput = overlay.querySelector('#ask-reps-input');
@@ -1407,6 +1178,8 @@ function processNextAskReps() {
             const w = parseFloat(weightInput && weightInput.value);
             result.weight = isNaN(w) ? 0 : quantizeWeight(w);
         }
+        if (item.goalPrompt && !(result.reps > 0)) return;
+        result.asGoal = !!overlay.querySelector('#ask-as-goal')?.checked;
         finish(result);
     };
     overlay.querySelector('#ask-reps-cancel').onclick = () => finish(null);
@@ -1550,273 +1323,40 @@ function askBackupPassword(opts = {}) {
     });
 }
 
-const HISTORY_PRUNE_LIMIT = 2000;
-const HISTORY_HARD_LIMIT = 2000;
-function pruneHistory(maxRecords = HISTORY_PRUNE_LIMIT) {
-    if (!Array.isArray(DB.history)) return 0;
-    const before = DB.history.length;
-    // Удаляем битые записи
-    const valid = DB.history.filter(r => r && r.startTime && r.id);
-    if (valid.length !== DB.history.length) DB.history = valid;
-    if (DB.history.length <= maxRecords) return before - DB.history.length;
-    // Оставляем самые новые
-    const sorted = [...DB.history].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
-    DB.history = sorted.slice(0, maxRecords);
-    return before - DB.history.length;
-}
-function saveDBWithQuotaRecovery(key) {
-    const map = { workouts: 'ft_workouts', templates: 'ft_templates', programs: 'ft_programs', history: 'ft_history', measurements: 'ft_measurements', settings: 'ft_settings' };
-    const storageKey = map[key];
-    if (!storageKey) return;
-    const ok = Storage.set(storageKey, DB[key]);
-    if (ok) { if (key === 'history') invalidateActivityCache(); return; }
-
-    // Поэтапная аварийная обрезка при нехватке места (мягче → жёстче)
-    const steps = [1000, 500, 200, 50];
-    let totalRemoved = 0;
-    for (const limit of steps) {
-        const removed = pruneHistory(limit);
-        if (removed > 0) {
-            totalRemoved += removed;
-            Storage.set('ft_history', DB.history);
-            const ok2 = Storage.set(storageKey, DB[key]);
-            if (ok2) {
-                if (key === 'history') invalidateActivityCache();
-                showToast(`💾 Мало места. Удалено ${totalRemoved} старых записей истории.`, 4500);
-                return;
-            }
-        }
+// History is never pruned for quota recovery.
+let historyStoreReady = false;
+let historyStoreFailed = false;
+async function initHistoryStorage() {
+    try {
+        const loaded = await FTHistoryStore.init(DB);
+        try { await initRunJournal(); } catch(e) { showToast("⚠️ Резервное хранилище активной тренировки недоступно", 6000); }
+        loaded.settings = Object.assign({}, DB.settings, loaded.settings);
+        Object.assign(DB, loaded);
+        importStaging = true;
+        try { validateAndMigrateDB(); await FTHistoryStore.writeAll(DB); } finally { importStaging = false; }
+        historyStoreReady = true;
+        try { await initAuxLogs(); } catch(e) { console.error("Auxiliary storage", e); }
+        invalidateActivityCache();
+    } catch(e) {
+        historyStoreReady = false;
+        historyStoreFailed = true;
+        showToast('⚠️ Ошибка хранилища. Сделайте резервную копию.', 8000);
     }
-    showToast('⚠️ Не удалось сохранить. Освободите место в браузере.', 5000);
+    applyTheme(); applyFontSize(); applyCompactWorkouts(); applyHomeMenuVisibility();
 }
-function saveDB(key) { saveDBWithQuotaRecovery(key); }
+function saveDB(key) {
+    if (importStaging) return;
+    if (key === 'history') invalidateActivityCache();
+    if (historyStoreReady) {
+        return FTHistoryStore.write(key, DB[key]).catch(e => { showToast('⚠️ Данные не сохранены. Экспортируйте резервную копию.', 8000); });
+    }
+    if (historyStoreFailed) { showToast('⚠️ Хранилище недоступно. Экспортируйте данные.', 6000); return; }
+    if (!Storage.set('ft_' + key, DB[key])) showToast('⚠️ Не удалось сохранить. Сделайте резервную копию.', 6000);
+}
 
 const DAY_KEYS = ['mon','tue','wed','thu','fri','sat','sun'];
 const DAY_NAMES_SHORT = { mon:'Пн', tue:'Вт', wed:'Ср', thu:'Чт', fri:'Пт', sat:'Сб', sun:'Вс' };
 const DAY_NAMES_FULL = { mon:'Понедельник', tue:'Вторник', wed:'Среда', thu:'Четверг', fri:'Пятница', sat:'Суббота', sun:'Воскресенье' };
-
-function validateAndMigrateDB() {
-    if (!Array.isArray(DB.workouts)) DB.workouts = [];
-    if (!Array.isArray(DB.templates)) DB.templates = [];
-    if (!Array.isArray(DB.programs)) DB.programs = [];
-    if (!Array.isArray(DB.history)) DB.history = [];
-    if (!Array.isArray(DB.measurements)) DB.measurements = [];
-    if (!DB.settings || typeof DB.settings !== 'object' || Array.isArray(DB.settings)) DB.settings = {};
-
-    DB.workouts = DB.workouts.filter(w => w && typeof w === 'object' && w.id && Array.isArray(w.exercises));
-    DB.templates = DB.templates.filter(t => t && typeof t === 'object' && t.id && Array.isArray(t.exercises));
-    DB.programs = DB.programs.filter(p => p && typeof p === 'object' && p.id);
-    DB.history = DB.history.filter(h => h && typeof h === 'object' && h.id && h.startTime);
-    DB.measurements = DB.measurements.filter(m => m && typeof m === 'object' && m.id && m.date);
-
-    if (!DB.settings.dismissedUntil || typeof DB.settings.dismissedUntil !== 'object' || Array.isArray(DB.settings.dismissedUntil)) DB.settings.dismissedUntil = {};
-    if (typeof DB.settings.lastNotifAutoShow !== 'string') DB.settings.lastNotifAutoShow = '';
-    if (![1,2,3,4,24].includes(DB.settings.snoozeDuration)) DB.settings.snoozeDuration = 2;
-
-    let migrated = false;
-    if (DB.history.length > HISTORY_HARD_LIMIT) {
-        const removed = pruneHistory(HISTORY_HARD_LIMIT);
-        if (removed > 0) { saveDB('history'); setTimeout(() => showToast(`📜 История обрезана до ${HISTORY_HARD_LIMIT} записей`), 500); }
-    }
-
-    const migrateExercisesList = (list) => {
-        const hasKind = list.some(e => e && (e.kind === 'exercise' || e.kind === 'rest' || e.kind === 'warmup'));
-        if (hasKind) {
-            return list.map(e => {
-                if (!e || typeof e !== 'object') return null;
-                if (e.kind === 'rest') return { kind: 'rest', restType: e.restType === 'water' ? 'water' : 'rest', duration: (typeof e.duration === 'number') ? e.duration : (e.duration === null ? null : 60), notes: e.notes || '' };
-                if (e.kind === 'warmup') {
-                    const mode = e.mode === 'free' ? 'free' : 'timer';
-                    if (mode === 'free') return { kind: 'warmup', name: 'Разминка', duration: null, mode: 'free' };
-                    let dur = (typeof e.duration === 'number') ? e.duration : 180;
-                    if (dur < 5) dur = 5;
-                    return { kind: 'warmup', name: 'Разминка', duration: dur, mode: 'timer' };
-                }
-                const ex = { kind: 'exercise', name: e.name || '', type: e.type === 'reps' || e.type === 'sets' || e.type === 'timer' ? e.type : 'time', notes: e.notes || '' };
-                if (ex.type === 'timer') ex.timerDuration = (typeof e.timerDuration === 'number' && e.timerDuration >= 5) ? e.timerDuration : 60;
-                if (ex.type === 'reps') ex.targetReps = e.targetReps || 10;
-                if (ex.type === 'sets') {
-                    ex.setsCount = e.setsCount || 3;
-                    ex.setMode = e.setMode === 'time' ? 'time' : 'reps';
-                    if (ex.setMode === 'reps') ex.targetReps = e.targetReps || 10;
-                    else ex.setDuration = e.setDuration || 45;
-                    ex.restBetweenSets = e.restBetweenSets || 60;
-                }
-                return ex;
-            }).filter(Boolean);
-        }
-        const result = [];
-        list.forEach((ex, i) => {
-            if (!ex || typeof ex !== 'object') return;
-            const next = list[i + 1];
-            const isLast = i === list.length - 1;
-            if (ex.waterBreak) { result.push({ kind: 'rest', restType: 'water', duration: isLast ? null : (ex.restSeconds || 60), notes: ex.notes || '' }); return; }
-            const newEx = { kind: 'exercise', name: ex.name || '', type: ex.type === 'reps' || ex.type === 'sets' || ex.type === 'timer' ? ex.type : 'time', notes: ex.notes || '' };
-            if (newEx.type === 'timer') newEx.timerDuration = (typeof ex.timerDuration === 'number' && ex.timerDuration >= 5) ? ex.timerDuration : 60;
-            if (newEx.type === 'reps') newEx.targetReps = ex.targetReps || 10;
-            if (newEx.type === 'sets') {
-                newEx.setsCount = ex.setsCount || 3;
-                newEx.setMode = ex.setMode === 'time' ? 'time' : 'reps';
-                if (newEx.setMode === 'reps') newEx.targetReps = ex.targetReps || 10;
-                else newEx.setDuration = ex.setDuration || 45;
-                newEx.restBetweenSets = ex.restBetweenSets || 60;
-            }
-            result.push(newEx);
-            const nextIsWater = next && next.waterBreak;
-            if (!isLast && ex.restSeconds > 0 && !nextIsWater) result.push({ kind: 'rest', restType: 'rest', duration: ex.restSeconds, notes: '' });
-        });
-        return result;
-    };
-
-    [...DB.workouts, ...DB.templates].forEach(w => {
-        const before = JSON.stringify(w.exercises);
-        w.exercises = migrateExercisesList(w.exercises);
-        if (before !== JSON.stringify(w.exercises)) migrated = true;
-    });
-
-    DB.programs.forEach(p => {
-        if (!p.weeks || !Array.isArray(p.weeks) || p.weeks.length === 0) {
-            const oldDays = p.days || {};
-            const newDays = {};
-            DAY_KEYS.forEach(k => { newDays[k] = Array.isArray(oldDays[k]) ? oldDays[k] : (oldDays[k] ? [oldDays[k]] : []); });
-            const monday = startOfWeekMonday(new Date());
-            p.weeks = [{ startDate: formatDateKey(monday), days: newDays }];
-            delete p.days;
-            migrated = true;
-        } else {
-            p.weeks.forEach(w => {
-                if (!w || typeof w !== 'object') { migrated = true; return; }
-                if (!w.startDate || typeof w.startDate !== 'string' || !w.startDate.match(/^\d{4}-\d{2}-\d{2}$/)) { w.startDate = formatDateKey(startOfWeekMonday(new Date())); migrated = true; }
-                if (!w.days || typeof w.days !== 'object') { w.days = { mon:[], tue:[], wed:[], thu:[], fri:[], sat:[], sun:[] }; migrated = true; }
-                else { DAY_KEYS.forEach(k => { if (!Array.isArray(w.days[k])) { w.days[k] = w.days[k] ? [w.days[k]] : []; migrated = true; } }); }
-                if (!w.deloadDays || typeof w.deloadDays !== 'object') { w.deloadDays = {}; migrated = true; }
-                DAY_KEYS.forEach(k => { if (typeof w.deloadDays[k] !== 'boolean') { w.deloadDays[k] = false; migrated = true; } });
-            });
-        }
-    });
-
-    if (migrated) { saveDB('workouts'); saveDB('templates'); saveDB('programs'); }
-
-    if (!DB.settings.accordions || typeof DB.settings.accordions !== 'object') DB.settings.accordions = {};
-    if (!Array.isArray(DB.settings.accordions.activityOrder)) DB.settings.accordions.activityOrder = [...ACTIVITY_CARDS_DEFAULT];
-    if (!DB.settings.accordions.activityCollapsed || typeof DB.settings.accordions.activityCollapsed !== 'object') DB.settings.accordions.activityCollapsed = {};
-    ensureActivityOrderSanity();
-
-    const MIGRATION_KEY = 'ft_backfill_exnames_v1';
-    try {
-        if (!localStorage.getItem(MIGRATION_KEY)) {
-            let fixed = 0, skipped = 0;
-            (DB.history || []).forEach(r => {
-                if (Array.isArray(r.exerciseNames) && r.exerciseNames.length > 0) return;
-                const w = r.workoutId ? DB.workouts.find(x => x.id === r.workoutId) : null;
-                if (!w || !Array.isArray(w.exercises)) { skipped++; return; }
-                const exerciseEls = w.exercises.filter(e => e && e.kind === 'exercise');
-                if (exerciseEls.length === 0) { skipped++; return; }
-                let names = [];
-                if (Array.isArray(r.exerciseOriginalIndices) && r.exerciseOriginalIndices.length) {
-                    r.exerciseOriginalIndices.forEach(i => {
-                        const el = w.exercises[i];
-                        names.push(el && el.kind === 'exercise' ? (el.name || '') : '');
-                    });
-                    if (names.filter(Boolean).length === 0) names = exerciseEls.map(e => e.name || '');
-                } else {
-                    names = exerciseEls.map(e => e.name || '');
-                }
-                if (Array.isArray(r.exerciseTimes) && r.exerciseTimes.length > 0) {
-                    if (names.length > r.exerciseTimes.length) names = names.slice(0, r.exerciseTimes.length);
-                    while (names.length < r.exerciseTimes.length) names.push('');
-                }
-                r.exerciseNames = names;
-                fixed++;
-            });
-            if (fixed > 0) saveDB('history');
-            localStorage.setItem(MIGRATION_KEY, '1');
-        }
-    } catch(e) { console.warn('[backfill exerciseNames]', e); }
-}
-
-function getTodayKey() { const d = new Date().getDay(); return ['sun','mon','tue','wed','thu','fri','sat'][d]; }
-function formatDateKey(d) { 
-    try {
-        if (!(d instanceof Date) || isNaN(d.getTime())) return '1970-01-01';
-        const y = d.getFullYear(); const m = String(d.getMonth() + 1).padStart(2, '0'); const dd = String(d.getDate()).padStart(2, '0'); return `${y}-${m}-${dd}`;
-    } catch(e) { return '1970-01-01'; }
-}
-function parseDateKey(key) {
-    if (typeof key !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return new Date();
-    const [y, m, d] = key.split('-').map(Number);
-    const date = new Date(y, m - 1, d);
-    return isNaN(date.getTime()) ? new Date() : date;
-}
-function addDays(date, n) { const d = new Date(date); d.setDate(d.getDate() + n); return d; }
-function startOfWeekMonday(date) { const d = new Date(date); d.setHours(0,0,0,0); const day = d.getDay(); const diff = (day === 0 ? -6 : 1 - day); d.setDate(d.getDate() + diff); return d; }
-function formatWeekRange(startKey) {
-    const start = parseDateKey(startKey); const end = addDays(start, 6);
-    const months = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
-    if (start.getMonth() === end.getMonth()) return `${start.getDate()}–${end.getDate()} ${months[end.getMonth()]}`;
-    return `${start.getDate()} ${months[start.getMonth()]} – ${end.getDate()} ${months[end.getMonth()]}`;
-}
-function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function formatTime(s) {
-    s = Math.max(0, Math.floor(s || 0));
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const sec = s % 60;
-    if (h > 0) return `${h}:${m.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}`;
-    return `${m.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}`;
-}
-function formatClock(d) { return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0'); }
-function formatDate(d) { const months = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек']; return `${d.getDate()} ${months[d.getMonth()]}, ${formatClock(d)}`; }
-function formatShortDate(d) { const months = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек']; return `${d.getDate()} ${months[d.getMonth()]}`; }
-function pluralDays(n) { const m10 = n % 10, m100 = n % 100; if (m10 === 1 && m100 !== 11) return 'день'; if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'дня'; return 'дней'; }
-function pluralWeeks(n) { const m10 = n % 10, m100 = n % 100; if (m10 === 1 && m100 !== 11) return 'неделя'; if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'недели'; return 'недель'; }
-function pluralApproaches(n) { const m10 = n % 10, m100 = n % 100; if (m10 === 1 && m100 !== 11) return 'подход'; if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'подхода'; return 'подходов'; }
-function pluralReps(n) { const m10 = n % 10, m100 = n % 100; if (m10 === 1 && m100 !== 11) return 'повторение'; if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'повторения'; return 'повторений'; }
-function pluralMinutes(n) { const m10 = n % 10, m100 = n % 100; if (m10 === 1 && m100 !== 11) return 'минута'; if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'минуты'; return 'минут'; }
-function pluralWorkouts(n) { const m10 = n % 10, m100 = n % 100; if (m10 === 1 && m100 !== 11) return 'тренировка'; if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'тренировки'; return 'тренировок'; }
-function pluralMeasurements(n) { const m10 = n % 10, m100 = n % 100; if (m10 === 1 && m100 !== 11) return 'замер'; if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'замера'; return 'замеров'; }
-function getExerciseNumber(exercises, i) { let n = 0; for (let j = 0; j <= i; j++) if (exercises[j] && exercises[j].kind === 'exercise') n++; return n; }
-function getTotalExerciseCount(exercises) { return exercises.filter(e => e && e.kind === 'exercise').length; }
-function getTotalRestTime(exercises) { return exercises.filter(e => e && e.kind === 'rest' && e.duration).reduce((s, e) => s + (e.duration || 0), 0); }
-function findPrevExerciseIndex(exercises, fromIndex) { for (let i = fromIndex - 1; i >= 0; i--) if (exercises[i] && exercises[i].kind === 'exercise') return i; return -1; }
-function findNextElement(exercises, fromIndex) { for (let i = fromIndex + 1; i < exercises.length; i++) if (exercises[i]) return { el: exercises[i], idx: i }; return null; }
-function getExerciseOriginalIndices(r) {
-    const names = Array.isArray(r && r.exerciseNames) ? r.exerciseNames : [];
-    if (Array.isArray(r && r.exerciseOriginalIndices) && r.exerciseOriginalIndices.length === names.length) return r.exerciseOriginalIndices;
-    const sr = (r && r.setResults && typeof r.setResults === 'object') ? r.setResults : {};
-    const keys = Object.keys(sr).filter(k => /^\d+$/.test(k)).map(k => parseInt(k, 10)).sort((a, b) => a - b);
-    if (keys.length === names.length) return keys;
-    return names.map((_, i) => i);
-}
-function getExerciseTypes(r) {
-    if (Array.isArray(r && r.exerciseTypes) && r.exerciseTypes.length === (r.exerciseNames || []).length) return r.exerciseTypes;
-    return null;
-}
-function estimateWorkoutDuration(w) {
-    if (!w || !Array.isArray(w.exercises)) return 0;
-    let total = 0;
-    const exCount = w.exercises.filter(e => e && e.kind === 'exercise').length;
-    const useWorkoutSettings = workoutUsesPersonalSettings(w);
-    const cdOn = (useWorkoutSettings && w.settings && w.settings.countdown !== undefined) ? w.settings.countdown : DB.settings.countdown;
-    const cdDur = (useWorkoutSettings && w.settings && w.settings.countdownDuration) || DB.settings.countdownDuration || 3;
-    if (cdOn) total += exCount * cdDur;
-    w.exercises.forEach(el => {
-        if (!el) return;
-        if (el.kind === 'warmup') { if (el.mode === 'free') return; total += (el.duration || 180); return; }
-        if (el.kind === 'rest') { if (el.duration) total += el.duration; }
-        else if (el.kind === 'exercise') {
-            if (el.type === 'time') total += (el.estimatedDuration || 60);
-            else if (el.type === 'timer') total += (el.timerDuration || 60);
-            else if (el.type === 'reps') total += (el.targetReps || 10) * 3;
-            else if (el.type === 'sets') {
-                const sets = el.setsCount || 3;
-                const perSet = el.setMode === 'time' ? (el.setDuration || 45) : (el.targetReps || 10) * 3;
-                total += sets * perSet + (sets - 1) * (el.restBetweenSets || 60);
-            }
-        }
-    });
-    return total;
-}
 
 const BUILTIN_TEMPLATES = [
     { builtin: true, id: 'bt_1', name: 'Пресс 10 минут', autoStart: true, exercises: [
@@ -1860,7 +1400,7 @@ const BUILTIN_TEMPLATES = [
     ]}
 ];
 
-try { validateAndMigrateDB(); } catch (e) { console.error('[validateDB]', e); }
+// Migration runs after persistent storage has loaded.
 
 function applyTheme() {
     try {
@@ -1963,13 +1503,13 @@ function ensureActivityOrderSanity() {
     const missing = ACTIVITY_CARDS_DEFAULT.filter(k => !order.includes(k));
     if (missing.length) {
         DB.settings.accordions.activityOrder = [...order, ...missing];
-        Storage.set('ft_settings', DB.settings);
+        saveDB('settings');
     }
 }
 function toggleActivityCard(key) {
     const c = getActivityCollapsed();
     c[key] = !c[key];
-    Storage.set('ft_settings', DB.settings);
+    saveDB('settings');
     const el = document.querySelector(`.activity-card[data-card-key="${key}"]`);
     if (!el) { renderActivity(); return; }
     const collapsed = !!c[key];
@@ -2041,7 +1581,7 @@ function ensureExerciseTypesForRecord(r) {
         const origIdx = origIdxs[i] !== undefined ? origIdxs[i] : i;
         const el = w.exercises[origIdx];
         if (el && el.kind === 'exercise') {
-            types.push(el.type === 'timer' ? 'time' : (el.type === 'sets' && el.setMode === 'time' ? 'time' : 'reps'));
+            types.push((['time','timer'].includes(el.type) && !timedReps(el)) ? 'time' : (el.type === 'sets' && el.setMode === 'time' ? 'time' : 'reps'));
         } else {
             types.push(null); ok = false;
         }
@@ -2072,84 +1612,8 @@ function getWorkoutUniqueNames() {
     return [...seen].sort((a, b) => a.localeCompare(b, 'ru'));
 }
 
+function newExerciseId() { return globalThis.crypto?.randomUUID?.() || 'ex-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2); }
 function normalizeExerciseName(s) { return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
-
-function getExerciseProgressData(exName, periodDays, metric, workoutFilter) {
-    const now = Date.now();
-    const cutoff = periodDays ? now - periodDays * 24 * 60 * 60 * 1000 : 0;
-    const result = [];
-    const targetNorm = normalizeExerciseName(exName);
-    const targetWorkout = workoutFilter && workoutFilter !== 'all' ? String(workoutFilter) : null;
-    (DB.history || []).forEach(r => {
-        if (targetWorkout && String(r.workoutId) !== targetWorkout && r.workoutName !== targetWorkout) return;
-        let ts;
-        try { ts = new Date(r.startTime).getTime(); } catch(e) { return; }
-        if (!ts || isNaN(ts)) return;
-        if (cutoff && ts < cutoff) return;
-        const names = ensureExerciseNamesForRecord(r);
-        if (!names || names.length === 0) return;
-        const origIdxs = getExerciseOriginalIndices(r);
-        const times = r.exerciseTimes || [];
-        const sr = r.setResults || {};
-        const types = ensureExerciseTypesForRecord(r);
-        let exIdx = -1;
-        for (let i = 0; i < names.length; i++) {
-            if (normalizeExerciseName(names[i]) === targetNorm) { exIdx = i; break; }
-        }
-        if (exIdx === -1) return;
-        const origIdx = origIdxs[exIdx] !== undefined ? origIdxs[exIdx] : exIdx;
-        const sets = sr[origIdx];
-        const weights = ((r.setWeights || {})[origIdx]) || null;
-        const timeVal = times[exIdx];
-        const knownType = types ? types[exIdx] : null;
-        let type = 'reps';
-        let value = 0;
-        let setsArr = null;
-        let weightsArr = null;
-        if (Array.isArray(weights)) weightsArr = weights.map(x => parseFloat(x) || 0);
-        const isWeightMetric = metric && String(metric).startsWith('weight');
-        if (isWeightMetric) {
-            type = 'weight';
-            if (!weightsArr || !weightsArr.length || !weightsArr.some(w => w > 0)) return;
-            if (metric === 'weight-sum') value = weightsArr.reduce((a, b) => a + b, 0);
-            else if (metric === 'weight-first') value = weightsArr[0] || 0;
-            else value = Math.max(...weightsArr);
-        } else if (knownType === 'time') {
-            type = 'time';
-            const t = (typeof timeVal === 'number' && timeVal > 0) ? timeVal : 0;
-            value = t;
-        } else if (Array.isArray(sets)) {
-            type = 'reps';
-            setsArr = sets.map(x => parseInt(x, 10) || 0);
-            if (metric === 'sum') value = setsArr.reduce((a, b) => a + b, 0);
-            else if (metric === 'first') value = setsArr[0] || 0;
-            else value = setsArr.length ? Math.max(...setsArr) : 0;
-        } else if (sets === 'skipped' || sets === undefined || sets === null) {
-            type = 'time';
-            const t = (typeof timeVal === 'number' && timeVal > 0) ? timeVal : 0;
-            value = t;
-        } else {
-            type = 'reps';
-            const n = parseInt(sets, 10) || 0;
-            setsArr = [n];
-            value = n;
-        }
-        if ((type === 'time' || type === 'weight') && value <= 0) return;
-        const d = new Date(ts);
-        result.push({
-            date: d,
-            dateKey: formatDateKey(d),
-            time: formatClock(d),
-            value,
-            type,
-            sets: setsArr,
-            weights: weightsArr,
-            timeVal: timeVal
-        });
-    });
-    result.sort((a, b) => a.date - b.date);
-    return result;
-}
 
 function renderExerciseChart(records) {
     if (!records || records.length < 2) {
@@ -2217,7 +1681,8 @@ function renderExerciseTable(records, sortBy) {
         let unit = 'сек';
         let mainVal = formatTime(r.value);
         if (r.type === 'reps') { unit = 'повт.'; mainVal = r.value; }
-        else if (r.type === 'weight') { unit = 'кг'; mainVal = fmtKg(r.value); }
+        else if (r.type === 'weight' || r.type === 'volume') { unit = 'кг'; mainVal = fmtKg(r.value); }
+        else if (r.type === 'pace') { unit = 'повт./мин'; mainVal = fmtKg(r.value); }
         const isRecord = r.value === maxVal;
         let setsHtml = '';
         if (Array.isArray(r.sets) && r.sets.length > 1) {
@@ -2255,7 +1720,7 @@ function renderActivityExerciseChart() {
     ];
     const metricOpts = [
         { v: 'max', t: 'Макс. повторы' }, { v: 'sum', t: 'Сумма повторов' }, { v: 'first', t: 'Первый подход' },
-        { v: 'weight-max', t: 'Макс. вес' }, { v: 'weight-sum', t: 'Сумма весов' }, { v: 'weight-first', t: 'Первый вес' }
+        { v: 'weight-max', t: 'Макс. вес' }, { v: 'weight-sum', t: 'Сумма весов' }, { v: 'weight-first', t: 'Первый вес' }, { v: 'pace', t: 'Повторы / мин' }, { v: 'volume', t: 'Тоннаж' }, { v: 'duration', t: 'Время' }
     ];
     const sortOpts = [
         { v: 'date-desc', t: 'Новые' }, { v: 'date-asc', t: 'Старые' },
@@ -2267,7 +1732,7 @@ function renderActivityExerciseChart() {
     if (recordsProbe.length > 0) {
         isTimeType = recordsProbe.every(r => r.type === 'time');
     }
-    const metricDisabled = isTimeType && !(activityExerciseMetric && String(activityExerciseMetric).startsWith('weight'));
+    const metricDisabled = false;
 
     const workoutSelectHtml = `<select class="select" style="margin:0;" onchange="activityExerciseWorkoutFilter=this.value; activityExerciseSelected=null; renderActivity();">
         <option value="all" ${activityExerciseWorkoutFilter === 'all' ? 'selected' : ''}>🏋️ Все тренировки</option>
@@ -2292,7 +1757,7 @@ function renderActivityExerciseChart() {
     try {
         if (recordsProbe.length > 0) {
             const prev = getExerciseProgressData(activityExerciseSelected, activityExercisePeriod * 2, activityExerciseMetric, activityExerciseWorkoutFilter)
-                .filter(r => r.date.getTime() < (Date.now() - activityExercisePeriod * 24 * 60 * 60 * 1000));
+                .filter(r => r.type === recordsProbe[0].type && r.date.getTime() < (Date.now() - activityExercisePeriod * 24 * 60 * 60 * 1000));
             if (prev.length > 0) {
                 const avgCur = recordsProbe.reduce((s, r) => s + r.value, 0) / recordsProbe.length;
                 const avgPrev = prev.reduce((s, r) => s + r.value, 0) / prev.length;
@@ -2590,7 +2055,14 @@ async function resetRunTimer() {
                 s[`${type}Duration`] = duration || 0;
                 s[`${type}BeepPlayed`] = false;
                 s.lastBeepTargetTime = undefined;
-                if (type === 'work') s.timerBeepPlayed = false;
+                if (type === 'work') { s.timerBeepPlayed = false; s.timerFinished = false; }
+                if (type === 'rest') s.restFinished = false;
+            }
+            if (ok && getEffectiveSetting('resetCountdown')) {
+                s.resetCountdownPhase = type;
+                startCountdown();
+                syncTimerResetButton();
+                return;
             }
             if (!paused) resumeTimer(type);
             updateTimersUI(); saveRunState(); renderRun();
@@ -2736,6 +2208,10 @@ function saveRunState() {
         workoutId: runState.workout.id, workoutName: runState.workout.name,
         returnOrigin: runState.returnOrigin,
         index: runState.index, phase: runState.phase,
+        progressionSeen: runState.progressionSeen || [],
+        resetCountdownPhase: runState.resetCountdownPhase || null,
+        countdownValue: runState.phase === 'countdown' ? Math.max(1, runState.countdownInterval ? Math.ceil((runState.countdownEndsAt-nowMs())/1000) : runState.countdownValue || 1) : null,
+        workDuration: runState.workDuration,
         currentSet: runState.currentSet || 1,
         restPhase: runState.restPhase || null,
         setResults: JSON.parse(JSON.stringify(runState.setResults || {})),
@@ -2768,25 +2244,29 @@ function saveRunState() {
         workoutSnapshot: JSON.parse(JSON.stringify(runState.workout)),
         savedAt: savedAtTs
     };
-    const serialized = JSON.stringify(snapshot);
-    try { localStorage.setItem(RUN_STATE_KEY, serialized); runStateSaveQuotaRetryDone = false; return; } catch(e) {}
-    if (!runStateSaveQuotaRetryDone) {
-        runStateSaveQuotaRetryDone = true;
-        try {
-            // Аварийная обрезка истории, чтобы сохранить состояние текущей тренировки
-            const steps = [1000, 500, 200, 50];
-            for (const limit of steps) {
-                const removed = pruneHistory(limit);
-                if (removed > 0) {
-                    Storage.set('ft_history', DB.history);
-                    try { localStorage.setItem(RUN_STATE_KEY, serialized); return; } catch(e2) {}
-                }
-            }
-        } catch(recoveryErr) {}
-    }
+    persistRunJournal(snapshot);
 }
-function clearSavedRunState() { try { localStorage.removeItem(RUN_STATE_KEY); runStateSaveQuotaRetryDone = false; } catch(e) {} }
-function loadSavedRunState() { try { const r = localStorage.getItem(RUN_STATE_KEY); return r ? JSON.parse(r) : null; } catch(e) { return null; } }
+function readLocalRunJournal() {
+    try { const raw = localStorage.getItem(RUN_STATE_KEY); return raw ? FTRunJournal.normalize(JSON.parse(raw)) : null; } catch(e) { return null; }
+}
+let activeRunJournal = null, runJournalReady = false;
+async function initRunJournal() {
+    const disk = await FTHistoryStore.read('activeRun');
+    activeRunJournal = FTRunJournal.latest(readLocalRunJournal(), disk);
+    runJournalReady = true;
+    if (activeRunJournal) await FTHistoryStore.write('activeRun', activeRunJournal);
+}
+function persistRunJournal(snapshot) {
+    activeRunJournal = FTRunJournal.next(activeRunJournal || readLocalRunJournal(), snapshot);
+    let localOK = false;
+    try { localStorage.setItem(RUN_STATE_KEY, JSON.stringify(activeRunJournal)); localOK = true; } catch(e) {}
+    const warn = () => { if (!runStateSaveQuotaRetryDone) { runStateSaveQuotaRetryDone = true; showToast('⚠️ Не удалось сохранить текущую тренировку. История не удалена.', 6000); } };
+    if (localOK) runStateSaveQuotaRetryDone = false;
+    if (runJournalReady) FTHistoryStore.write('activeRun', activeRunJournal).then(() => { runStateSaveQuotaRetryDone = false; }, () => { if (!localOK) warn(); });
+    else if (!localOK) warn();
+}
+function clearSavedRunState() { if (loadSavedRunState()) persistRunJournal(null); }
+function loadSavedRunState() { return (activeRunJournal || readLocalRunJournal())?.snapshot || null; }
 
 let notifGrabberBound = false;
 function cleanupDismissedNotifications() {
@@ -2922,7 +2402,7 @@ function notifArchive() {
     return [...map.values()].sort((a,b) => b.ts-a.ts);
 }
 function notifSave(entries) {
-    try { localStorage.setItem('ft_notif_history', JSON.stringify(entries.slice(0,500))); } catch(e) { console.error('[notif history]',e); }
+    return writeAuxLog('ft_notif_history', entries.slice(0,500));
 }
 function notifRemember(list) {
     const hist = notifArchive();
@@ -3170,7 +2650,7 @@ async function clearNotifHistory(btn) {
     const keys=DB.settings.notifClearedKeys ||= {};
     [...notifArchive(),...getActiveNotifications()].forEach(n=>keys[n.key]=Date.now());
     saveDB('settings');
-    try {localStorage.removeItem('ft_notif_history');} catch(e){btn.disabled=false;showToast('Не удалось очистить историю');return;}
+    if (!await writeAuxLog('ft_notif_history', [])) {btn.disabled=false;showToast('Не удалось очистить историю');return;}
     document.getElementById('notif-history-overlay')?.remove();
     showNotifHistory(); showToast('История уведомлений очищена');
 }
@@ -3208,7 +2688,7 @@ function restoreRunState(saved) {
     if (saved.phase === 'warmup') {
         if (saved.warmupFinished) { restoredPhase = 'warmup'; restoredWarmupFinished = true; }
         else { restoredPhase = 'warmup'; restoredWarmupFinished = false; restoredWarmupPaused = true; }
-    } else if (saved.phase === 'countdown') { restoredPhase = 'ready'; }
+    } else if (saved.phase === 'countdown') { restoredPhase = 'countdown'; }
     runState = {
         workout, index: saved.index || 0, phase: restoredPhase,
         currentSet: saved.currentSet || 1, restPhase: saved.restPhase || null,
@@ -3222,7 +2702,7 @@ function restoreRunState(saved) {
         warmupElapsedBeforePause: saved.warmupElapsedBeforePause || 0,
         warmupPaused: restoredWarmupPaused, warmupStartTime: null,
         countdownInterval: null, restOvertimeInterval: null, tickInterval: null,
-        workStartTime: null, workDuration: workout.exercises[saved.index || 0]?.type === "timer" ? (workout.exercises[saved.index || 0].timerDuration || 60) : 0, workElapsedBeforePause: saved.workElapsedBeforePause || 0, workPaused: true,
+        workStartTime: null, workDuration: FTCore.workDuration(workout.exercises[saved.index || 0]), workElapsedBeforePause: saved.workElapsedBeforePause || 0, workPaused: true,
         restStartTime: null, restElapsedBeforePause: saved.restElapsedBeforePause || 0, restPaused: true,
         restDuration: saved.restDuration || 0, restBeepPlayed: true,
         restFinished: !!saved.restFinished, restOvertime: 0,
@@ -3232,7 +2712,9 @@ function restoreRunState(saved) {
         totalWorkTime: saved.totalWorkTime || 0,
         lastFinishedWorkElapsed: saved.lastFinishedWorkElapsed || 0,
         exerciseTimes: saved.exerciseTimes ? [...saved.exerciseTimes] : [],
-        lastBeepTargetTime: undefined, setFinishing: false, countdownValue: 3,
+        lastBeepTargetTime: undefined, setFinishing: false, countdownValue: saved.countdownValue || 3,
+        progressionSeen: saved.progressionSeen || [],
+        resetCountdownPhase: saved.resetCountdownPhase || null, countdownRestored: saved.phase === 'countdown',
         workoutNameAnnounced: true, _flowStarting: false,
         isMuted: saved.isMuted || false,
         isDeload: saved.isDeload || false,
@@ -3249,7 +2731,7 @@ function restoreRunState(saved) {
         if (timerEl) { if (runState.restFinished) timerEl.innerText = formatTimeUpDisplay('rest'); else timerEl.innerText = formatTime(getRemainingTime('rest')); }
     } else if (runState.phase === 'work') {
         const timerEl = document.getElementById('work-timer');
-        if (timerEl) timerEl.innerText = formatTime(getCurrentElapsed('work'));
+        if (timerEl) timerEl.innerText = formatTime(runState.workDuration>0 ? getRemainingTime('work') : getCurrentElapsed('work'));
     } else if (runState.phase === 'warmup' && !runState.warmupFinished) {
         const timerEl = document.getElementById('warmup-timer');
         if (timerEl) { if (runState.warmupMode === 'free') timerEl.innerText = formatTime(getCurrentElapsed('warmup')); else timerEl.innerText = formatTime(getRemainingTime('warmup')); }
@@ -3428,7 +2910,7 @@ function pauseRunForSettings() {
     if (runState.phase === 'work' && !runState.workPaused) { pauseTimer('work'); p.pausedWork = true; }
     if (runState.phase === 'rest' && !runState.restPaused) { pauseTimer('rest'); p.pausedRest = true; if (runState.restFinished) stopRestAlarm(); }
     if (runState.phase === 'warmup' && !runState.warmupPaused && !runState.warmupFinished) { pauseTimer('warmup'); p.pausedWarmup = true; }
-    if (runState.phase === 'countdown') {
+    if (runState.phase === 'countdown' && !runState.countdownRestored) {
         // Зафиксировать оставшееся по wall-clock перед паузой
         if (runState.countdownEndsAt) {
             runState.countdownValue = Math.max(0, Math.ceil((runState.countdownEndsAt - nowMs()) / 1000));
@@ -3473,8 +2955,8 @@ function resumeRunAfterSettings() {
             if (leftMs <= 0) {
                 clearInterval(runState.countdownInterval);
                 runState.countdownInterval = null;
-                if (isVoiceMode() && !runState.isMuted) setTimeout(() => startExerciseNow(), 500);
-                else { if (!runState.isMuted) playBeep(900, 0.3); setTimeout(() => startExerciseNow(), 300); }
+                if (isVoiceMode() && !runState.isMuted) scheduleCountdownStart(500);
+                else { if (!runState.isMuted) playBeep(900, 0.3); scheduleCountdownStart(300); }
             }
         };
         runState.countdownInterval = setInterval(tickCountdown, 100);
@@ -3938,7 +3420,7 @@ function saveNewOrder() {
         if (keys.length === 0) return;
         DB.settings.accordions = DB.settings.accordions || {};
         DB.settings.accordions.activityOrder = keys;
-        Storage.set('ft_settings', DB.settings);
+        saveDB('settings');
         try { renderActivity(); } catch(e) { console.warn('[saveNewOrder activity]', e); }
         return;
     }
@@ -3948,7 +3430,7 @@ function saveNewOrder() {
         if (keys.length === 0) return;
         DB.settings.accordions = DB.settings.accordions || {};
         DB.settings.accordions.measurementsOrder = keys;
-        try { saveDB('settings'); } catch(e) { Storage.set('ft_settings', DB.settings); }
+        try { saveDB('settings'); } catch(e) { saveDB('settings'); }
         try { renderMeasurements(); } catch(e) { console.warn('[saveNewOrder measurements]', e); }
         return;
     }
@@ -4264,7 +3746,7 @@ function renderActivity() {
                 const type = dot.dataset.exType || 'reps';
                 let unit = 'повт.';
                 let mainVal = rawVal;
-                if (type === 'weight') {
+                if (type === 'pace') { unit = 'повт./мин'; } else if (type === 'weight' || type === 'volume') {
                     unit = 'кг';
                     mainVal = (Math.round(rawVal * 10) / 10).toString().replace(/\.0$/, '');
                 } else if (type === 'time') {
@@ -4312,7 +3794,7 @@ function toggleAllActivityCards() {
         if (!key) return;
         state[key] = collapse;
     });
-    Storage.set('ft_settings', DB.settings);
+    saveDB('settings');
     renderActivity();
     showToast(collapse ? 'Все карточки свёрнуты' : 'Все карточки развёрнуты');
 }
@@ -4323,7 +3805,7 @@ async function resetActivityOrder() {
     if (!ok) return;
     DB.settings.accordions = DB.settings.accordions || {};
     DB.settings.accordions.activityOrder = [...ACTIVITY_CARDS_DEFAULT];
-    Storage.set('ft_settings', DB.settings);
+    saveDB('settings');
     renderActivity();
     showToast('↩ Исходный порядок восстановлен');
 }
@@ -6008,7 +5490,7 @@ function renderPreviewElements(exercises) {
 function updateEditorSettingVisibility() {
     const cdEl = document.getElementById('workout-countdown');
     const cdRow = document.getElementById('workout-countdown-interval-row');
-    if (cdEl && cdRow) cdRow.style.display = cdEl.checked ? 'flex' : 'none';
+    if (cdEl && cdRow) cdRow.style.display = (cdEl.checked || document.getElementById('workout-reset-countdown').checked) ? 'flex' : 'none';
     const mbEl = document.getElementById('workout-minute-beep');
     const mbRow = document.getElementById('workout-minute-beep-interval-row');
     if (mbEl && mbRow) mbRow.style.display = mbEl.checked ? 'flex' : 'none';
@@ -6017,6 +5499,7 @@ function updateEditorSettingVisibility() {
     if (fwEl && fwRow) fwRow.style.display = fwEl.checked ? 'flex' : 'none';
 }
 function bindEditorSettingToggles() {
+    document.getElementById('workout-reset-countdown').onchange = updateEditorSettingVisibility;
     const cdEl = document.getElementById('workout-countdown');
     if (cdEl && !cdEl._bound) { cdEl._bound = true; cdEl.addEventListener('change', updateEditorSettingVisibility); }
     const mbEl = document.getElementById('workout-minute-beep');
@@ -6033,7 +5516,7 @@ function updateEditorWorkoutSettingsMode() {
         autoStartEl.disabled = locked;
         if (locked) autoStartEl.checked = !!DB.settings.defaultAutoStart;
     }
-    const ids = ['workout-countdown','workout-countdown-duration','workout-minute-beep','workout-minute-beep-interval',
+    const ids = ['workout-countdown','workout-reset-countdown','workout-smart-progression','workout-countdown-duration','workout-minute-beep','workout-minute-beep-interval',
         'workout-sound-mode',
         'workout-announce-numbers','workout-announce-workout-name','workout-announce-exercise-name','workout-announce-exercise-goal','workout-announce-rest-name','workout-continuous-beep',
         'workout-overtime-stopwatch','workout-final-warn','workout-final-warn-seconds',
@@ -6054,6 +5537,8 @@ function updateEditorWorkoutSettingsMode() {
 }
 function initWorkoutSettingsFields(w) {
     const ws = (w && workoutUsesPersonalSettings(w) && w.settings) ? w.settings : {};
+    document.getElementById('workout-smart-progression').checked = ws.smartProgression ?? DB.settings.smartProgression ?? true;
+    document.getElementById('workout-reset-countdown').checked = !!(ws.resetCountdown ?? DB.settings.resetCountdown);
     const countdown = ws.countdown !== undefined ? ws.countdown : DB.settings.countdown;
     const countdownDur = ws.countdownDuration !== undefined ? ws.countdownDuration : DB.settings.countdownDuration;
     const minuteBeep = ws.minuteBeep !== undefined ? ws.minuteBeep : DB.settings.minuteBeep;
@@ -6127,7 +5612,7 @@ function initEditorSettingsAccordion() {
     const group = document.getElementById('editor-settings-group');
     if (!group) return;
     if (DB.settings.accordions && DB.settings.accordions.editorSettings !== undefined) group.open = DB.settings.accordions.editorSettings;
-    if (group.dataset.accBound !== '1') { group.dataset.accBound = '1'; group.addEventListener('toggle', () => { DB.settings.accordions = DB.settings.accordions || {}; DB.settings.accordions.editorSettings = group.open; Storage.set('ft_settings', DB.settings); }); }
+    if (group.dataset.accBound !== '1') { group.dataset.accBound = '1'; group.addEventListener('toggle', () => { DB.settings.accordions = DB.settings.accordions || {}; DB.settings.accordions.editorSettings = group.open; saveDB('settings'); }); }
 }
 async function resetWorkoutSettingsToGlobal() {
     const ok = await customConfirm('Убрать персональные параметры этой тренировки и снова использовать общие настройки приложения?', {
@@ -6329,9 +5814,11 @@ function renderEditorExercises() {
             header = `<div class="exercise-header"><div class="exercise-number">${num}</div><input type="text" class="exercise-name-input" value="${escapeHtml(el.name)}" onchange="updateElement(${i}, 'name', this.value)" placeholder="Название"><div class="exercise-controls"><button class="icon-btn" onclick="moveElement(${i},-1)" ${i===0?'disabled':''} aria-label="Вверх"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg></button><button class="icon-btn" onclick="moveElement(${i},1)" ${i===editorExercises.length-1?'disabled':''} aria-label="Вниз"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>${dupBtn}<button class="icon-btn delete-btn" onclick="removeElement(${i})" aria-label="Удалить"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div></div>`;
             body = `<div class="type-row"><label>Тип:</label><select class="select" onchange="updateElement(${i}, 'type', this.value); renderEditorExercises();"><option value="time" ${exType === 'time' ? 'selected' : ''}>⏱ Секундомер</option><option value="timer" ${exType === 'timer' ? 'selected' : ''}>⏳ Таймер</option><option value="reps" ${exType === 'reps' ? 'selected' : ''}>🔢 Повторы</option><option value="sets" ${exType === 'sets' ? 'selected' : ''}>🔁 Подходы</option></select>${exType === 'reps' ? `<input type="number" value="${el.targetReps || 10}" min="1" step="1" onchange="updateElement(${i}, 'targetReps', parseInt(this.value)||10);"><span style="color:var(--muted); font-size:0.85rem;">повт.</span>` : ''}${exType === 'sets' ? `<label style="margin-left:6px;">Подходов:</label><input type="number" value="${el.setsCount || 3}" min="1" step="1" onchange="updateElement(${i}, 'setsCount', Math.max(1, parseInt(this.value)||3)); renderEditorExercises();">` : ''}</div>`;
             if (exType === 'timer') { body += renderTimerDurationRow(i, el); }
+            if (['time','timer'].includes(exType)) body += `<div class="checkbox-row timed-reps-row"><input type="checkbox" id="timed-reps-${i}" ${el.trackReps ? 'checked' : ''} onchange="updateElement(${i}, 'trackReps', this.checked); renderEditorExercises();"><label for="timed-reps-${i}">🔢 Повторы</label></div>${el.trackReps ? `<div class="type-row"><label>Цель:</label><input class="input" type="number" min="1" max="999" step="1" value="${el.targetReps || 10}" onchange="updateElement(${i}, 'targetReps', Math.max(1, Math.min(999, parseInt(this.value)||10))); this.value=editorExercises[${i}].targetReps;"><span>повт.</span></div>` : ''}`;
             if (exType === 'sets') {
                 body += `<div class="type-row"><label>В подходе:</label><select class="select" onchange="updateElement(${i}, 'setMode', this.value); renderEditorExercises();" style="flex:1;"><option value="reps" ${(el.setMode||'reps') === 'reps' ? 'selected' : ''}>🔢 Повторы</option><option value="time" ${el.setMode === 'time' ? 'selected' : ''}>⏱ Время</option></select>${(el.setMode||'reps') === 'reps' ? `<input type="number" value="${el.targetReps || 10}" min="1" step="1" onchange="updateElement(${i}, 'targetReps', parseInt(this.value)||10);"><span style="color:var(--muted); font-size:0.85rem;">повт.</span>` : `<input type="number" value="${el.setDuration || 45}" min="5" step="5" onchange="updateElement(${i}, 'setDuration', Math.max(5, parseInt(this.value)||45));"><span style="color:var(--muted); font-size:0.85rem;">сек</span>`}</div><div class="rest-row"><label>Отдых между:</label><input type="number" value="${el.restBetweenSets || 60}" min="0" step="5" onchange="updateElement(${i}, 'restBetweenSets', parseInt(this.value)||0);" style="width:70px; margin:0; padding:8px;"><span style="color:var(--muted); font-size:0.85rem;">сек</span></div>`;
             }
+            if (document.getElementById('workout-smart-progression')?.checked && (exType==='reps'||timedReps(el)||(exType==='sets'&&el.setMode!=='time'))) { const n=suggestExerciseReps(el); if(n!=null) body+=`<button type="button" class="btn ghost" onclick="event.stopPropagation();applySuggestedReps(${i})">📈 Предложение: ${n} повт.</button>`; }
             body += `<div class="notes-row"><label>📝</label><textarea class="input" placeholder="Постоянная заметка" onchange="updateElement(${i}, 'notes', this.value)" style="margin:0;">${escapeHtml(el.notes || '')}</textarea></div>`;
         }
         return `<div class="exercise-block ${extraClass} ${isCollapsed ? 'collapsed' : ''}" onclick="onExerciseBlockClick(event, ${i})" data-editor-index="${i}">${header}<div class="exercise-body">${body}</div></div>`;
@@ -6357,6 +5844,10 @@ function addWarmup() { editorExercises.push({ kind: 'warmup', name: 'Разми�
 function addRest() { editorExercises.push({ kind: 'rest', restType: 'rest', duration: 60, notes: '' }); renderEditorExercises(); }
 function updateElement(i, f, v) {
     if (!editorExercises[i]) return;
+    if (f === 'name' && editorExercises[i].kind === 'exercise') {
+        const e = editorExercises[i];
+        if (e.name && normalizeExerciseName(e.name) !== normalizeExerciseName(v)) e.previousNames = [...new Set([...(e.previousNames || []), e.name])];
+    }
     editorExercises[i][f] = v;
     if (f === 'type') {
         const ex = editorExercises[i];
@@ -6426,6 +5917,7 @@ async function saveWorkout() {
             autoStart = !!document.getElementById('auto-start').checked;
             settings = {
                 countdown: document.getElementById('workout-countdown').checked,
+                resetCountdown: document.getElementById('workout-reset-countdown').checked, smartProgression: document.getElementById('workout-smart-progression').checked,
                 countdownDuration: parseInt(document.getElementById('workout-countdown-duration').value) || 3,
                 minuteBeep: document.getElementById('workout-minute-beep').checked,
                 minuteBeepInterval: parseInt(document.getElementById('workout-minute-beep-interval').value) || 60,
@@ -6457,6 +5949,7 @@ async function saveWorkout() {
                 showStartTime: document.getElementById('workout-show-start-time') ? document.getElementById('workout-show-start-time').checked : !!DB.settings.showStartTime
             };
         }
+        FTCore.ensureExerciseIds(editorExercises, newExerciseId);
         const data = { name, autoStart, exercises: editorExercises, usePersonalSettings: !!editorUsesPersonalSettings, settings };
         if (liveEditor) { applyLiveEditor(data); return; }
         const wasNew = editingId === null;
@@ -6510,8 +6003,8 @@ function importWorkout(event) {
             const data = JSON.parse(e.target.result);
             if (data.type !== 'fit-trainer-workout' || !data.workout) { showToast('Не файл тренировки'); return; }
             const w = data.workout;
-            if (!w.name || !w.exercises || !Array.isArray(w.exercises)) { showToast('Неверный формат'); return; }
-            const nw = { id: Date.now(), name: w.name + ' (импорт)', autoStart: w.autoStart || false, exercises: w.exercises, settings: w.settings || null };
+            if (!FTCore.workoutValid(w)) { showToast('Неверный формат'); return; }
+            const nw = { id: Date.now(), name: w.name + ' (импорт)', autoStart: w.autoStart || false, exercises: w.exercises, settings: w.settings || null, ...(typeof w.usePersonalSettings === "boolean" ? {usePersonalSettings:w.usePersonalSettings} : {}) };
             DB.workouts.push(nw); saveDB('workouts');
             showToast(`Импортировано: ${nw.name}`);
             showScreen('screen-workouts');
@@ -6697,6 +6190,7 @@ function calcProgress() {
 }
 let startWorkoutInProgress = false;
 async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
+    if (importStaging) { showToast("Дождитесь окончания импорта"); return; }
     if (startWorkoutInProgress) return;
     // Clear stuck finish / orphan state (same reliability as 1.2.1)
     if (typeof ensureNoStuckRunState === 'function') ensureNoStuckRunState();
@@ -6754,6 +6248,7 @@ async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
                         if (copy.setMode === 'time') copy.setDuration = Math.max(5, Math.round((copy.setDuration || 45) * 0.65));
                     }
                     if (copy.type === 'timer') copy.timerDuration = Math.max(5, Math.round((copy.timerDuration || 60) * 0.65));
+                    if (Number.isInteger(copy.deloadTargetReps) && copy.deloadTargetReps > 0) copy.targetReps = copy.deloadTargetReps;
                     return copy;
                 });
             } else {
@@ -6866,7 +6361,7 @@ function beginCurrentElementFlow(fromAuto = false) {
     }
     proceedWithElement(fromAuto);
 }
-function proceedWithElement(fromAuto) {
+async function proceedWithElement(fromAuto) {
     if (!runState || runState._menuOpen || runState._queueEditing) return;
     if (runState.phase !== 'ready') return;
     const el = runState.workout.exercises[runState.index];
@@ -6875,7 +6370,25 @@ function proceedWithElement(fromAuto) {
         if (fromAuto && getEffectiveSetting('skipWarmup')) { runState.index++; runState.phase = 'ready'; if (runState.index >= runState.workout.exercises.length) { showFinishScreen(); return; } renderRun(); if (runState.workout.autoStart) setTimeout(() => beginCurrentElementFlow(true), 300); return; }
         beginWarmupPhase(el);
     } else if (el.kind === 'rest') { beginRestPhase(el); }
-    else { if (getEffectiveSetting('countdown')) startCountdown(); else startExerciseNow(); }
+    else {
+        const session = runState, index = session.index;
+        if (session._flowStarting) return;
+        session.progressionSeen ||= [];
+        const key = el.exerciseId || String(index);
+        if (!session.progressionSeen.includes(key) && getEffectiveSetting('smartProgression') !== false) {
+            session.progressionSeen.push(key);
+            const hint = progressionHint(el, session.workout.id, session.isDeload);
+            if (hint) {
+                session._flowStarting = true; saveRunState();
+                try { const answer = await askSetResult({defaultReps: hint.next, goalPrompt: {...hint, name: el.name || ''}});
+                    if (runState !== session || session.index !== index || session.phase !== 'ready') return;
+                    if (answer && answer.reps > 0) { el.targetReps = answer.reps; persistExerciseGoal(session, el, answer.reps); }
+                } finally { session._flowStarting = false; }
+            }
+        }
+        if (runState !== session || session.index !== index || session.phase !== 'ready') return;
+        saveRunState(); if (getEffectiveSetting('countdown')) startCountdown(); else startExerciseNow();
+    }
 }
 function beginWarmupPhase(warmupEl) {
     runState.phase = 'warmup';
@@ -6946,9 +6459,14 @@ function confirmWarmupFinished() {
     renderRun();
     if (runState.workout.autoStart) setTimeout(() => beginCurrentElementFlow(true), getAutoAdvanceDelay());
 }
-function startCountdown() {
+function resumeSavedCountdown() {
+    if (!runState || !runState.countdownRestored) return;
+    unlockAudio(); const left = runState.countdownValue; runState.countdownRestored = false; startCountdown(left);
+}
+function scheduleCountdownStart(delay) { const session=runState, deadline=session?.countdownEndsAt; setTimeout(()=>{if(runState===session && session.phase==='countdown' && session.countdownEndsAt===deadline && !session.countdownRestored) startExerciseNow();},delay); }
+function startCountdown(remaining) {
     runState.phase = 'countdown';
-    const total = getEffectiveSetting('countdownDuration') || 3;
+    const total = remaining || getEffectiveSetting('countdownDuration') || 3;
     runState.countdownValue = total;
     // Дедлайн по wall-clock — не плывёт из‑за setInterval / фона
     runState.countdownEndsAt = nowMs() + total * 1000;
@@ -6978,8 +6496,8 @@ function startCountdown() {
         if (leftMs <= 0) {
             clearInterval(runState.countdownInterval);
             runState.countdownInterval = null;
-            if (isVoiceMode() && !runState.isMuted) setTimeout(() => startExerciseNow(), 500);
-            else { if (!runState.isMuted) playBeep(900, 0.3); setTimeout(() => startExerciseNow(), 300); }
+            if (isVoiceMode() && !runState.isMuted) scheduleCountdownStart(500);
+            else { if (!runState.isMuted) playBeep(900, 0.3); scheduleCountdownStart(300); }
         }
     };
     runState.countdownInterval = setInterval(tickCountdown, 100);
@@ -6999,6 +6517,14 @@ function speakTimerDuration(sec) {
 }
 function startExerciseNow() {
     if (!runState || runState._menuOpen || runState._queueEditing || !["ready", "countdown"].includes(runState.phase)) return;
+    if (runState.resetCountdownPhase) {
+        const type = runState.resetCountdownPhase;
+        delete runState.resetCountdownPhase;
+        runState.phase = type;
+        resumeTimer(type);
+        saveRunState(); renderRun(); updateTimersUI();
+        return;
+    }
     runState.phase = 'work';
     runState.workPaused = false;
     runState.currentExerciseWorkTime = 0;
@@ -7015,7 +6541,7 @@ function startExerciseNow() {
     else if (doName) namePart = (el.name || 'Упражнение');
     let goalPart = '';
     if (doGoal) {
-        if (el.type === 'reps') {
+        if (el.type === 'reps' || timedReps(el)) {
             const reps = el.targetReps || 10;
             goalPart = `цель ${reps} ${pluralReps(reps)}`;
         } else if (el.type === 'timer') {
@@ -7042,7 +6568,7 @@ function startExerciseNow() {
     } else {
         const speech = [namePart, goalPart].filter(Boolean).join(', ');
         if (speech) speakAtElementStart(speech);
-        startTimer('work', 0);
+        startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
     }
     saveRunState(); renderRun();
 }
@@ -7098,10 +6624,11 @@ async function finishExercise() {
     finishExerciseInProgress = true;
     try {
         stopExerciseAlarm();
-        const canAskReps = ((el.type === 'sets' && el.setMode === 'reps') || el.type === 'reps') && getEffectiveSetting('askReps');
-        const canAskWeight = ((el.type === 'sets') || el.type === 'reps') && getEffectiveSetting('askWeight');
+        const canAskReps = timedReps(el) || ((el.type === 'sets' && el.setMode === 'reps') || el.type === 'reps') && getEffectiveSetting('askReps');
+        const canAskWeight = ((el.type === 'sets') || el.type === 'reps' || timedReps(el)) && getEffectiveSetting('askWeight');
         const needAsk = canAskReps || canAskWeight;
         let asked = null;
+        const resultSession = runState;
         const wasPausedBefore = runState.workPaused;
         if (needAsk) {
             if (!wasPausedBefore) pauseTimer('work');
@@ -7121,14 +6648,16 @@ async function finishExercise() {
                 askReps: canAskReps,
                 askWeight: canAskWeight,
                 defaultReps: defaultRepsVal,
-                defaultWeight: lastW || 0
+                defaultWeight: lastW || 0, allowGoal: canAskReps && !runState.isTemp && (el.type !== 'sets' || setNo >= (el.setsCount || 3))
             });
+            if (runState !== resultSession) return;
             if (asked === null) {
                 if (!wasPausedBefore && !runState.timerFinished) resumeTimer('work');
                 renderRun();
                 return;
             }
         }
+        if (asked?.asGoal && asked.reps > 0) persistExerciseGoal(runState, el, asked.reps);
         const elapsed = getCurrentElapsed('work');
         stopTimer('work'); runState.workPaused = false;
         runState.timerFinished = false;
@@ -7157,7 +6686,7 @@ async function finishExercise() {
             runState.lastFinishedWorkElapsed = runState.currentExerciseWorkTime;
             runState.currentExerciseWorkTime = 0; runState.currentSet = 1; runState.restPhase = null;
             advanceAfterExercise();
-        } else if (el.type === 'reps') {
+        } else if (el.type === 'reps' || timedReps(el)) {
             const val = (asked && asked.reps != null) ? asked.reps : (el.targetReps || 0);
             runState.setResults[runState.index] = [val];
             if (canAskWeight) runState.setWeights[runState.index] = [asked && asked.weight != null ? asked.weight : 0];
@@ -7265,7 +6794,7 @@ function beginBetweenSets() {
     runState.phase = 'work'; runState.workPaused = false;
     runState.restPhase = null; runState.restFinished = false; runState.restOvertime = 0;
     speak(`Подход ${runState.currentSet}`);
-    startTimer('work', 0); saveRunState(); renderRun();
+    startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index])); saveRunState(); renderRun();
 }
 function confirmRestFinished() {
     stopRestAlarm(); stopTimer('rest');
@@ -7329,7 +6858,7 @@ function undoLastElement() {
         runState.lastSetElapsed = 0;
         runState.phase = 'work'; runState.workPaused = false;
         runState.restPhase = null; runState.restFinished = false; runState.restOvertime = 0;
-        startTimer('work', 0);
+        startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
         if (isVoiceMode()) speak(`Подход ${runState.currentSet}`);
         saveRunState(); renderRun();
         return;
@@ -7609,6 +7138,7 @@ function renderRun() {
             const isWater = el.restType === 'water';
             phaseLabel.innerText = isWater ? 'НЕОБХОДИМО ПОПИТЬ ВОДЫ' : 'ОТДЫХ';
             let info = el.duration === null || el.duration === 0 ? `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">Без таймера</p>` : `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">${formatTime(el.duration)}</p>`;
+            if (timedReps(el)) info += `<p style="text-align:center;color:var(--blue)">Цель: ${el.targetReps || 10} повт.</p>`;
             const canUndo = runState.exerciseTimes.length > 0;
             const undoBtn = canUndo ? `<button class="btn blue" onclick="undoLastElement()" style="margin-top:8px;">↩ Восстановить</button>` : '';
             document.getElementById('phase-ready').innerHTML = `${info}<p style="text-align:center; color:var(--muted);">Готов? Нажми чтобы начать.</p><button class="btn accent" onclick="beginCurrentElementFlow()">▶ Начать</button>${undoBtn}`;
@@ -7622,6 +7152,7 @@ function renderRun() {
             if (el.type === 'reps') info = `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">🔢 ${el.targetReps || 10} ${pluralReps(el.targetReps || 10)}</p>`;
             else if (el.type === 'timer') info = `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">⏳ ${formatTime(el.timerDuration || 60)}</p>`;
             else if (el.type === 'sets') info = `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">🔁 ${el.setsCount || 3}× ${el.setMode === 'reps' ? (el.targetReps || 10) + ' повт.' : (el.setDuration || 45) + ' сек'}</p>`;
+            if (timedReps(el)) info += `<p style="text-align:center;color:var(--blue)">Цель: ${el.targetReps || 10} повт.</p>`;
             const canUndo = runState.exerciseTimes.length > 0;
             const undoBtn = canUndo ? `<button class="btn blue" onclick="undoLastElement()" style="margin-top:8px;">↩ Восстановить</button>` : '';
             document.getElementById('phase-ready').innerHTML = `${el.notes ? `<p style="text-align:center; color:var(--muted); font-size:0.9rem; margin-bottom:10px;">📝 ${escapeHtml(el.notes)}</p>` : ''}${info}<p style="text-align:center; color:var(--muted);">Готов? Нажми чтобы начать.</p><button class="btn accent" onclick="beginCurrentElementFlow()">▶ Начать</button><button class="btn ghost" onclick="skipExercise()" style="color:var(--muted); margin-top:8px;">→ Пропустить</button>${undoBtn}`;
@@ -7631,9 +7162,10 @@ function renderRun() {
         currentExEl.innerText = el.name || 'Упражнение';
         const exNum = getExerciseNumber(elements, index);
         const totalEx = getTotalExerciseCount(elements);
-        phaseLabel.innerText = `УПРАЖНЕНИЕ ${exNum} / ${totalEx}`;
+        phaseLabel.innerText = runState.resetCountdownPhase ? 'ПОВТОРНЫЙ СТАРТ' : `УПРАЖНЕНИЕ ${exNum} / ${totalEx}`;
         document.getElementById('countdown-timer').innerText = runState.countdownValue;
         document.getElementById('phase-countdown').style.display = 'block';
+        document.getElementById('resume-countdown-btn').style.display = runState.countdownRestored ? 'block' : 'none';
     } else if (phase === 'warmup') {
         currentExEl.innerText = 'Разминка';
         const timer = document.getElementById('warmup-timer');
@@ -7697,6 +7229,7 @@ function renderRun() {
         }
         if (skipBtn) skipBtn.style.display = 'block';
         repsInfo.style.display = showReps ? 'block' : 'none';
+        if (timedReps(el)) { showReps = true; targetText = el.targetReps || 10; repsInfo.style.display = 'block'; }
         if (showReps) { const nReps = parseInt(targetText, 10) || 0; repsTarget.innerText = targetText + ' ' + pluralReps(nReps); }
         finishBtn.innerText = finishText;
         if (timelineEl) {
@@ -7835,6 +7368,7 @@ async function confirmExit() {
     if (runState.phase === 'rest' && !runState.restPaused && !runState.restBannerMode) { pauseTimer('rest'); pausedRest = true; }
     if (runState.phase === 'warmup' && !runState.warmupPaused && !runState.warmupFinished) { pauseTimer('warmup'); pausedWarmup = true; }
     if (runState.phase === 'countdown' && runState.countdownInterval) {
+        runState.countdownValue = Math.max(1, Math.ceil((runState.countdownEndsAt-nowMs())/1000));
         try { clearInterval(runState.countdownInterval); } catch(e) {}
         runState.countdownInterval = null;
         pausedCountdown = true;
@@ -7855,23 +7389,7 @@ async function confirmExit() {
             if (p.pausedRest && runState.phase === 'rest') resumeTimer('rest');
             if (p.pausedWarmup && runState.phase === 'warmup') resumeTimer('warmup');
             if (p.pausedCountdown && runState.phase === 'countdown') {
-                // возобновляем countdown с текущего значения
-                clearInterval(runState.countdownInterval);
-                runState.countdownInterval = setInterval(() => {
-                    if (!runState || runState.phase !== 'countdown') { clearInterval(runState.countdownInterval); return; }
-                    if (runState._menuOpen) return;
-                    runState.countdownValue--;
-                    if (runState.countdownValue > 0) {
-                        if (isVoiceMode() && !runState.isMuted) { speakCritical(String(runState.countdownValue)); }
-                        else if (!runState.isMuted) playBeep(600, 0.1);
-                        renderRun();
-                    } else {
-                        clearInterval(runState.countdownInterval);
-                        runState.countdownInterval = null;
-                        if (isVoiceMode() && !runState.isMuted) setTimeout(() => startExerciseNow(), 500);
-                        else { if (!runState.isMuted) playBeep(900, 0.3); setTimeout(() => startExerciseNow(), 300); }
-                    }
-                }, 1000);
+                startCountdown(Math.max(1,runState.countdownValue));
             }
             saveRunState();
             renderRun();
@@ -8307,14 +7825,14 @@ function startCustomQuickTimer() {
     startTempWorkout(workout);
 }
 
-function showFinishScreen() {
-    if (!runState) return;
+async function showFinishScreen() {
+    if (!runState || runState.phase === 'finish') return;
     if (runState) runState.phase = 'finish';
     stopTickInterval();
     if (runState && runState.countdownInterval) clearInterval(runState.countdownInterval);
     stopRestAlarm(); stopExerciseAlarm();
     if (runState) stopTimer('warmup');
-    clearSavedRunState(); disableExitProtection();
+    disableExitProtection();
 
     const muteBtnEl = document.getElementById('timer-mute-btn');
     if (muteBtnEl) muteBtnEl.style.display = 'none';
@@ -8360,7 +7878,7 @@ function showFinishScreen() {
     runState.workout.exercises.forEach((el, i) => {
         if (el.kind === 'exercise') {
             exerciseOriginalIndices.push(i);
-            exerciseTypes.push(el.type === 'timer' ? 'time' : (el.type === 'sets' && el.setMode === 'time' ? 'time' : 'reps'));
+            exerciseTypes.push((['time','timer'].includes(el.type) && !timedReps(el)) ? 'time' : (el.type === 'sets' && el.setMode === 'time' ? 'time' : 'reps'));
         }
     });
 
@@ -8374,7 +7892,9 @@ function showFinishScreen() {
         exerciseTimes: [...runState.exerciseTimes],
         exerciseNames: runState.workout.exercises.filter(e => e.kind === 'exercise').map(e => e.name || ''),
         exerciseOriginalIndices,
+        exerciseIds: runState.workout.exercises.filter(e => e.kind === "exercise").map(e => e.exerciseId || null),
         exerciseTypes,
+        exerciseTargets: runState.workout.exercises.filter(e => e.kind === 'exercise').map(e => e.targetReps || null),
         exerciseNotes: JSON.parse(JSON.stringify(runState.exerciseNotes || {})),
         workoutNote: runState.workoutNoteDraft || '',
         setResults: JSON.parse(JSON.stringify(runState.setResults || {})),
@@ -8388,9 +7908,11 @@ function showFinishScreen() {
         _lastFinishedWorkoutSnapshot = JSON.parse(JSON.stringify(runState.workout));
     } catch(e) { _lastFinishedWorkoutSnapshot = null; }
     invalidateActivityCache();
-    const removed = pruneHistory(HISTORY_PRUNE_LIMIT);
-    if (removed > 0) setTimeout(() => showToast(`📜 История обрезана до ${HISTORY_PRUNE_LIMIT} записей`), 800);
-    saveDB('history');
+    try {
+        if (historyStoreReady) await FTHistoryStore.write('history', DB.history);
+        else if (historyStoreFailed || !Storage.set('ft_history', DB.history)) throw Error('Storage unavailable');
+        clearSavedRunState();
+    } catch(e) { showToast('⚠️ Результат не записан на диск. Экспортируйте резервную копию.', 10000); }
 
     const noteItems = [];
     runState.workout.exercises.forEach((el, i) => {
@@ -8436,9 +7958,9 @@ function showFinishScreen() {
             runState.workout.exercises.forEach((el, i) => {
                 if (!el || el.kind !== 'exercise') return;
                 const sets = runState.setResults[i];
-                if (!Array.isArray(sets) || !sets.length) return;
+                if ((!Array.isArray(sets) && !Number.isFinite(sets)) || (el.type === "time" && !timedReps(el)) || (el.type === "sets" && el.setMode === "time")) return;
                 const weights = (runState.setWeights && runState.setWeights[i]) || [];
-                const news = detectNewPRs(el.name, sets, weights);
+                const news = detectNewPRs(el.name, sets, weights, DB.history, false, {exerciseId:el.exerciseId, workoutId:runState.workout.id, aliases:el.previousNames});
                 news.forEach(n => prItems.push({ name: el.name || 'Упражнение', label: n.label, value: n.value, detail: n.detail || '' }));
             });
         } finally {
@@ -8718,12 +8240,6 @@ function renderHistoryList() {
     const totalWarmup = items.reduce((s, r) => s + (r.warmupSeconds || 0), 0);
     const totalVolume = items.reduce((s, r) => s + getRecordVolume(r), 0);
     let limitWarn = '';
-    const histLen = DB.history.length;
-    if (histLen >= HISTORY_HARD_LIMIT) {
-        limitWarn = `<div style="margin-top:10px;padding:10px 12px;background:var(--warn-soft);border-radius:10px;font-size:0.82rem;color:var(--warn);">⚠️ История заполнена (${histLen}/${HISTORY_HARD_LIMIT}). Старые записи будут удаляться.</div>`;
-    } else if (histLen >= Math.floor(HISTORY_HARD_LIMIT * 0.85)) {
-        limitWarn = `<div style="margin-top:10px;padding:10px 12px;background:var(--warn-soft);border-radius:10px;font-size:0.82rem;color:var(--warn);">⏳ История почти заполнена: ${histLen} из ${HISTORY_HARD_LIMIT}. Рекомендуется сделать бэкап.</div>`;
-    }
     const summaryHtml = `<div class="history-summary-card"><div class="history-summary-title">Найдено</div><div class="history-summary-big">${items.length}</div><div class="history-summary-big-sub">${pluralWorkouts(items.length)}</div><div class="history-summary-row"><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalDuration))}</div><div class="lbl">⏱ общее</div></div><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWork))}</div><div class="lbl">💪 работа</div></div>${totalVolume > 0 ? `<div class="history-summary-item"><div class="val">${formatWeightVal(totalVolume)}</div><div class="lbl">📦 тоннаж</div></div>` : ''}${totalWarmup > 0 ? `<div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWarmup))}</div><div class="lbl">🔥 разминка</div></div>` : ''}</div>${limitWarn}</div>`;
     if (items.length === 0) { c.innerHTML = summaryHtml + '<div class="empty-state"><span class="icon">🔍</span><div class="title">Ничего не найдено</div></div>'; return; }
     const sorted = [...items].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
@@ -8845,6 +8361,7 @@ function openHistoryItemDetail(id) {
             </div>
             <div style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px;">Упражнения</div>
             ${exListHtml}
+            <button class="btn ghost" onclick="editHistorySets(${r.id})">✏️ Изменить результаты подходов</button>
             ${notesHtml}
             ${r.workoutNote ? `<div style="background:var(--primary-soft); border-left:3px solid var(--primary); border-radius:10px; padding:10px 12px; font-size:0.85rem;">📝 ${escapeHtml(r.workoutNote)}</div>` : ''}
         </div>
@@ -8882,9 +8399,7 @@ function renderHistoryStats() {
     const totalWarmup = items.reduce((s, r) => s + (r.warmupSeconds || 0), 0);
     const avgDuration = items.length > 0 ? Math.floor(totalTime / items.length) : 0;
     const avgWork = items.length > 0 ? Math.floor(totalWork / items.length) : 0;
-    const exMap = {};
-    items.forEach(r => { (r.exerciseNames || []).forEach((name, i) => { const t = (r.exerciseTimes || [])[i] || 0; if (t > 0) { const key = name || 'Упражнение'; exMap[key] = (exMap[key] || 0) + t; } }); });
-    const top3 = Object.entries(exMap).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const top3 = getExerciseTimeTotals(items).slice(0, 3);
     let top3Html = '';
     if (top3.length > 0) {
         top3Html = `<div class="card" style="margin-top:12px;"><div style="font-weight:700; margin-bottom:8px;">🏆 Топ-3 упражнения по времени</div>`;
@@ -8892,6 +8407,9 @@ function renderHistoryStats() {
         top3Html += `</div>`;
     }
     c.innerHTML = `<div class="card"><div class="stat-row"><div class="stat-label">📅 Эта неделя</div><div class="stat-value">${week.length} трен.</div></div><div class="stat-row"><div class="stat-label">📅 Этот месяц</div><div class="stat-value">${month.length} трен.</div></div><div class="stat-row"><div class="stat-label">🏆 Найдено</div><div class="stat-value highlight">${items.length}</div></div><div class="stat-row"><div class="stat-label">⏱ Общее время</div><div class="stat-value">${formatTime(Math.floor(totalTime))}</div></div><div class="stat-row"><div class="stat-label">💪 Чистое время</div><div class="stat-value">${formatTime(Math.floor(totalWork))}</div></div>${totalWarmup > 0 ? `<div class="stat-row"><div class="stat-label">🔥 Разминка</div><div class="stat-value">${formatTime(Math.floor(totalWarmup))}</div></div>` : ''}</div><div class="card" style="margin-top:12px;"><div style="font-weight:700; margin-bottom:8px;">📈 В среднем</div><div class="stat-row"><div class="stat-label">⏱ Длительность</div><div class="stat-value">${formatTime(avgDuration)}</div></div><div class="stat-row"><div class="stat-label">💪 Работа</div><div class="stat-value">${formatTime(avgWork)}</div></div></div>${top3Html}`;
+    let reps=0, seconds=0, volume=0;
+    items.forEach(r=>{volume+=Number(r.totalVolume)||0;const types=ensureExerciseTypesForRecord(r)||[];const indices=getExerciseOriginalIndices(r);(r.exerciseNames||[]).forEach((_,i)=>{if(types[i]!=='reps')return;const sets=r.setResults?.[indices[i]??i];if(!Array.isArray(sets))return;const t=Number(r.exerciseTimes?.[i]);if(t>0){reps+=sets.reduce((a,b)=>a+(Number(b)||0),0);seconds+=t;}});});
+    c.innerHTML+=`<div class="card" style="margin-top:12px"><div style="font-weight:700;margin-bottom:8px">📊 Дополнительная статистика</div><div class="stat-row"><div class="stat-label">Повторы (с учётом времени)</div><div class="stat-value">${Math.round(reps)}</div></div><div class="stat-row"><div class="stat-label">Повторов / мин</div><div class="stat-value">${seconds>0?(reps*60/seconds).toFixed(1):'—'}</div></div><div class="stat-row"><div class="stat-label">Тоннаж, кг</div><div class="stat-value">${Math.round(volume)}</div></div></div>`;
 }
 function getHistoryPersonalRecordAchievements() {
     const sorted = [...(Array.isArray(DB.history) ? DB.history : [])]
@@ -8905,9 +8423,9 @@ function getHistoryPersonalRecordAchievements() {
         names.forEach((name, i) => {
             const originalIndex = originalIndices[i] !== undefined ? originalIndices[i] : i;
             const sets = record.setResults && record.setResults[originalIndex];
-            if (!name || !Array.isArray(sets) || !sets.length) return;
+            if (!name || (!Array.isArray(sets) && !Number.isFinite(sets)) || ensureExerciseTypesForRecord(record)?.[i] === "time") return;
             const weights = (record.setWeights && record.setWeights[originalIndex]) || [];
-            const prs = detectNewPRs(name, sets, weights, prior, true);
+            const prs = detectNewPRs(name, sets, weights, prior, true, {exerciseId:record.exerciseIds?.[i], workoutId:record.workoutId});
             prs.forEach(pr => achievements.push({
                 id: `${record.id || record.startTime}:${i}:${pr.type}`,
                 recordId: record.id,
@@ -9379,7 +8897,7 @@ function exportCSV() {
 async function resetAllSettings() {
     if (!await customConfirm('Сбросить все настройки к значениям по умолчанию?\nТренировки, программы и история останутся.', { danger: true, okText: '↺ Сбросить' })) return;
     DB.settings = {
-        wakeLock: false, countdown: false, defaultAutoStart: true, continuousBeep: false, overtimeStopwatch: false, finalWarnSeconds: 5,
+        wakeLock: false, countdown: false, resetCountdown: false, smartProgression: true, defaultAutoStart: true, continuousBeep: false, overtimeStopwatch: false, finalWarnSeconds: 5,
         workoutSettingsPriority: 'workout',
         alarmSound: 'alarm', hiddenBuiltins: [], minuteBeep: false, minuteBeepInterval: 60,
         announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
@@ -9411,7 +8929,7 @@ function showErrorLog() {
     setupSideSwipe(ov.querySelector('.notif-side-sheet'), ov);
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
 }
-function clearErrorLog() { try { localStorage.removeItem('ft_error_log'); } catch(e) {} closeTopSheet(); updateErrorLogInfo(); showToast('Лог очищен'); }
+async function clearErrorLog() { if (!await writeAuxLog('ft_error_log', [])) return; closeTopSheet(); updateErrorLogInfo(); showToast('Лог очищен'); }
 function updateErrorLogInfo() {
     const el = document.getElementById('error-log-info');
     if (!el) return;
@@ -9541,6 +9059,8 @@ function renderSettings() {
     renderWorkoutSettingsPriority();
     document.getElementById('set-wakelock').checked = DB.settings.wakeLock;
     document.getElementById('set-countdown').checked = DB.settings.countdown;
+    document.getElementById('set-smart-progression').checked = DB.settings.smartProgression !== false;
+    document.getElementById('set-reset-countdown').checked = !!DB.settings.resetCountdown;
     document.getElementById('set-default-auto').checked = DB.settings.defaultAutoStart;
     document.getElementById('set-continuous-beep').checked = DB.settings.continuousBeep;
     const otsSetEl = document.getElementById('set-overtime-stopwatch');
@@ -9643,10 +9163,10 @@ function renderSettings() {
         if (DB.settings.accordions && DB.settings.accordions[key] !== undefined) group.open = DB.settings.accordions[key];
         if (group.dataset.accBound === '1') return;
         group.dataset.accBound = '1';
-        group.addEventListener('toggle', () => { DB.settings.accordions = DB.settings.accordions || {}; DB.settings.accordions[key] = group.open; Storage.set('ft_settings', DB.settings); });
+        group.addEventListener('toggle', () => { DB.settings.accordions = DB.settings.accordions || {}; DB.settings.accordions[key] = group.open; saveDB('settings'); });
     });
     const map = {
-        'set-wakelock': 'wakeLock', 'set-countdown': 'countdown', 'set-default-auto': 'defaultAutoStart',
+        'set-wakelock': 'wakeLock', 'set-countdown': 'countdown', 'set-reset-countdown': 'resetCountdown', 'set-smart-progression': 'smartProgression', 'set-default-auto': 'defaultAutoStart',
         'set-continuous-beep': 'continuousBeep', 'set-overtime-stopwatch': 'overtimeStopwatch', 'set-final-warn': '_finalWarnToggle', 'set-minute-beep': 'minuteBeep',
         'set-announce-numbers': 'announceNumbers', 'set-announce-workout-name': 'announceWorkoutName',
         'set-announce-exercise-name': 'announceExerciseName', 'set-announce-exercise-goal': 'announceExerciseGoal', 'set-announce-rest-name': 'announceRestName',
@@ -9677,7 +9197,7 @@ function renderSettings() {
             if (id === 'set-notify-scheduled' && el.checked) { try { localStorage.removeItem(NOTIF_DISMISSED_KEY); } catch(e) {} }
             if (id === 'set-continuous-beep') renderSoundOptions();
             if (id === 'set-minute-beep') renderMinuteBeepOptions();
-            if (id === 'set-countdown') renderCountdownIntervals();
+            if (id === 'set-countdown' || id === 'set-reset-countdown') renderCountdownIntervals();
             if (id === 'set-show-activity') renderStreakBanner();
             if (id === 'set-show-bottom-nav') { applyNavVisibility(); updateNotifGrabber(); }
             if (id === 'set-notify-scheduled') { updateNotifGrabber(); }
@@ -9765,7 +9285,7 @@ function renderMinuteBeepOptions() {
 function selectMinuteBeepInterval(v) { DB.settings.minuteBeepInterval = v; saveDB('settings'); renderMinuteBeepOptions(); }
 function renderCountdownIntervals() {
     const c = document.getElementById('countdown-interval-options');
-    c.style.display = DB.settings.countdown ? 'block' : 'none';
+    c.style.display = (DB.settings.countdown || DB.settings.resetCountdown) ? 'block' : 'none';
     document.getElementById('countdown-interval-list').innerHTML = COUNTDOWN_INTERVALS.map(o => { const sel = DB.settings.countdownDuration === o.v; return `<div class="sound-option ${sel ? 'selected' : ''}" onclick="selectCountdownInterval(${o.v})"><div class="radio"></div><div class="sound-info"><div class="sound-name">${o.t}</div></div></div>`; }).join('');
 }
 function selectCountdownInterval(v) { DB.settings.countdownDuration = v; saveDB('settings'); renderCountdownIntervals(); }
@@ -9845,73 +9365,8 @@ async function exportDataPlain() {
 function importData(event) {
     const file = event.target.files[0]; if (!file) return;
     const reader = new FileReader();
-    reader.onload = async e => {
-        try {
-            const data = JSON.parse(e.target.result);
-            const ok = await customConfirm(`Импортировать данные?\nТренировок: ${data.workouts?.length || 0}\nШаблонов: ${data.templates?.length || 0}\nПрограмм: ${data.programs?.length || 0}\nЗаписей: ${data.history?.length || 0}\nЗамеров: ${data.measurements?.length || 0}\n\nТекущие данные будут ЗАМЕНЕНЫ.`, { title: 'Импорт данных', okText: '📥 Импортировать', danger: true });
-            if (!ok) return;
-            if (data.workouts && Array.isArray(data.workouts)) DB.workouts = data.workouts;
-            if (data.templates && Array.isArray(data.templates)) DB.templates = data.templates;
-            if (data.programs && Array.isArray(data.programs)) DB.programs = data.programs;
-            if (data.history && Array.isArray(data.history)) DB.history = data.history;
-            if (data.measurements && Array.isArray(data.measurements)) DB.measurements = data.measurements;
-            if (data.settings) { DB.settings = Object.assign(DB.settings, data.settings); if ('announceConfirm' in DB.settings) delete DB.settings.announceConfirm; }
-            if (!Array.isArray(DB.settings.hiddenBuiltins)) DB.settings.hiddenBuiltins = [];
-            if (DB.settings.soundMode !== 'voice' && DB.settings.soundMode !== 'beep') DB.settings.soundMode = 'beep';
-            if ('voice' in DB.settings) delete DB.settings.voice;
-            if (!['auto','light','dark'].includes(DB.settings.themeMode)) DB.settings.themeMode = 'auto';
-            if (![0.8,1,1.3].includes(DB.settings.voiceRate)) DB.settings.voiceRate = 1;
-            if (typeof DB.settings.autoBackupReminder !== 'boolean') DB.settings.autoBackupReminder = true;
-            if (typeof DB.settings.lastBackupAt !== 'number') DB.settings.lastBackupAt = 0;
-            if (typeof DB.settings.lastBackupRecordCount !== 'number') DB.settings.lastBackupRecordCount = 0;
-            if (typeof DB.settings.askReps !== 'boolean') DB.settings.askReps = true;
-            if (typeof DB.settings.askWeight !== 'boolean') DB.settings.askWeight = false;
-            if (typeof DB.settings.showLastExercise !== 'boolean') DB.settings.showLastExercise = true;
-            if (typeof DB.settings.autoFillWeight !== 'boolean') DB.settings.autoFillWeight = true;
-            if (typeof DB.settings.autoFillReps !== 'boolean') DB.settings.autoFillReps = true;
-            if (typeof DB.settings.trackPRs !== 'boolean') DB.settings.trackPRs = true;
-            if (typeof DB.settings.shareImageCard !== 'boolean') DB.settings.shareImageCard = true;
-            if ('weightUnit' in DB.settings) delete DB.settings.weightUnit;
-            if (typeof DB.settings.announceWorkoutName !== 'boolean') DB.settings.announceWorkoutName = true;
-            if (typeof DB.settings.announceExerciseName !== 'boolean') DB.settings.announceExerciseName = true;
-            if (typeof DB.settings.announceExerciseGoal !== 'boolean') DB.settings.announceExerciseGoal = true;
-            if (typeof DB.settings.announceRestName !== 'boolean') DB.settings.announceRestName = true;
-            if (typeof DB.settings.showActivityCalendar !== 'boolean') DB.settings.showActivityCalendar = true;
-            if (typeof DB.settings.notifyScheduledWorkouts !== 'boolean') DB.settings.notifyScheduledWorkouts = true;
-            if (typeof DB.settings.notifyShowCompleted !== 'boolean') DB.settings.notifyShowCompleted = true;
-            if (typeof DB.settings.showBottomNav !== 'boolean') DB.settings.showBottomNav = true;
-            if (!DB.settings.accordions || typeof DB.settings.accordions !== 'object') DB.settings.accordions = {};
-            if (!DB.settings.dismissedUntil || typeof DB.settings.dismissedUntil !== 'object' || Array.isArray(DB.settings.dismissedUntil)) DB.settings.dismissedUntil = {};
-            if (typeof DB.settings.lastNotifAutoShow !== 'string') DB.settings.lastNotifAutoShow = '';
-            if (![1,2,3,4,24].includes(DB.settings.snoozeDuration)) DB.settings.snoozeDuration = 2;
-            if (!Array.isArray(DB.settings.hiddenMenuItems)) DB.settings.hiddenMenuItems = [];
-            DB.settings.hiddenMenuItems = DB.settings.hiddenMenuItems.filter(k => HIDEABLE_MENU_KEYS.includes(k));
-            if (!Array.isArray(DB.settings.hiddenBottomNavItems)) DB.settings.hiddenBottomNavItems = [];
-            DB.settings.hiddenBottomNavItems = DB.settings.hiddenBottomNavItems.filter(k => HIDEABLE_MENU_KEYS.includes(k));
-            if (!['small','normal','large'].includes(DB.settings.fontSizeMode)) DB.settings.fontSizeMode = 'normal';
-            if (typeof DB.settings.highContrast !== 'boolean') DB.settings.highContrast = false;
-            if (typeof DB.settings.compactWorkouts !== 'boolean') DB.settings.compactWorkouts = false;
-            if (typeof DB.settings.streakGuard !== 'boolean') DB.settings.streakGuard = true;
-            if (typeof DB.settings.streakGuardHour !== 'number') DB.settings.streakGuardHour = 18;
-            if (typeof DB.settings.weeklyDigest !== 'boolean') DB.settings.weeklyDigest = true;
-            if (typeof DB.settings.quietHours !== 'boolean') DB.settings.quietHours = false;
-            if (typeof DB.settings.quietHoursStart !== 'number') DB.settings.quietHoursStart = 22;
-            if (typeof DB.settings.quietHoursEnd !== 'number') DB.settings.quietHoursEnd = 8;
-            if (typeof DB.settings.programsCalendarCollapsed !== 'boolean') DB.settings.programsCalendarCollapsed = false;
-            if (typeof DB.settings.builtinTemplatesCollapsed !== 'boolean') DB.settings.builtinTemplatesCollapsed = false;
-            if (typeof DB.settings.weekMetric !== 'string') DB.settings.weekMetric = 'work';
-            if (![4,8,12].includes(DB.settings.weekRange)) DB.settings.weekRange = 8;
-            if (typeof DB.settings.homeStreakCollapsed !== 'boolean') DB.settings.homeStreakCollapsed = false;
-            if (typeof DB.settings.homePlanCollapsed !== 'boolean') DB.settings.homePlanCollapsed = false;
-            if (typeof DB.settings.quickStartCollapsed !== 'boolean') DB.settings.quickStartCollapsed = false;
-            saveDB('workouts'); saveDB('templates'); saveDB('programs'); saveDB('history'); saveDB('measurements'); saveDB('settings');
-            validateAndMigrateDB();
-            applyTheme(); applyFontSize(); applyCompactWorkouts(); applyHomeMenuVisibility();
-            invalidateActivityCache();
-            showToast('Импорт успешен');
-            showScreen('screen-home');
-        } catch(err) { showToast('Ошибка: ' + err.message); }
-    };
+    reader.onload = e => importDataFromJson(e.target.result);
+    reader.onerror = () => showToast('Не удалось прочитать файл');
     reader.readAsText(file);
     event.target.value = '';
 }
@@ -10526,7 +9981,9 @@ async function cancelWorkout() {
     showToast('❌ Тренировка отменена');
 }
 
-window.addEventListener('load', () => {
+window.addEventListener('load', async () => {
+    const blocker = document.createElement('div'); blocker.style.cssText='position:fixed;inset:0;z-index:99999;background:var(--bg);display:grid;place-items:center'; blocker.textContent='Загрузка данных…'; document.body.appendChild(blocker);
+    try { await initHistoryStorage(); initFitHomeOrder(); } finally { blocker.remove(); }
     setInterval(() => { if (!document.hidden) checkScheduledNotifications(); }, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkScheduledNotifications(); });
     setTimeout(async () => {
@@ -10594,5 +10051,52 @@ function initFitHomeOrder(){
     merged.forEach(el=>grid.append(el));applyHomeMenuVisibility();
     bindFitReorder(grid,'.ft-home-item',(from,to)=>{const rows=[...grid.children];rows.splice(to,0,rows.splice(from,1)[0]);rows.forEach(el=>grid.append(el));DB.settings.homeMenuOrder=rows.map(el=>el.dataset.homeId);saveDB('settings');},true);
 }
-window.addEventListener('load',initFitHomeOrder);
+// Home order is initialized after storage hydration.
 
+
+async function editHistorySets(id) {
+    const r=DB.history.find(x=>x.id===id); if(!r)return;
+    const indices=getExerciseOriginalIndices(r), types=ensureExerciseTypesForRecord(r)||[];
+    const ov=document.createElement('div'); ov.className='notif-side-overlay';
+    const rows=[];
+    (r.exerciseNames||[]).forEach((name,i)=>{const k=indices[i]??i;const sets=r.setResults?.[k];if(!Array.isArray(sets))return;sets.forEach((v,j)=>rows.push({name,k,j,v,time:types[i]==='time',weight:r.setWeights?.[k]?.[j]}));});
+    if(!rows.length){showToast('Нет подходов для редактирования');return;}
+    ov.innerHTML=`<div class="notif-side-sheet" style="max-height:85vh"><h2 class="sheet-title">Результаты подходов</h2><div class="sheet-scroll-area" style="overflow:auto;flex:1">${rows.map((x,i)=>`<div class="card"><div>${escapeHtml(x.name)} · ${x.j+1}</div><label>${x.time?'Секунды':'Повторы'}<input class="input" type="number" min="0" step="${x.time?'0.1':'1'}" data-result="${i}" value="${Number(x.v)||0}"></label>${x.weight!=null?`<label>Вес, кг<input class="input" type="number" min="0" step="0.1" data-weight="${i}" value="${Number(x.weight)||0}"></label>`:''}</div>`).join('')}</div><button class="btn accent" data-save>Сохранить</button><button class="btn ghost" data-cancel>Отмена</button></div>`;
+    document.body.appendChild(ov); ov.querySelector('[data-cancel]').onclick=()=>ov.remove();
+    ov.querySelector('[data-save]').onclick=()=>{const vals=rows.map((x,i)=>({v:ov.querySelector(`[data-result="${i}"]`).valueAsNumber,w:ov.querySelector(`[data-weight="${i}"]`)?.valueAsNumber}));if(vals.some((x,i)=>!Number.isFinite(x.v)||x.v<0||(!rows[i].time&&!Number.isInteger(x.v))||(x.w!==undefined&&(!Number.isFinite(x.w)||x.w<0)))){showToast('Проверьте значения');return;} rows.forEach((x,i)=>{r.setResults[x.k][x.j]=vals[i].v;if(vals[i].w!==undefined)r.setWeights[x.k][x.j]=vals[i].w;});r.totalVolume=calcSessionVolume(r.setResults,r.setWeights);saveDB('history');ov.remove();closeTopSheet();renderHistory();openHistoryItemDetail(id);showToast('Результаты обновлены');};
+}
+function applySuggestedReps(i){const e=editorExercises[i];if(!e)return;const n=suggestExerciseReps(e);if(n!=null){e.targetReps=n;renderEditorExercises();}}
+
+function progressionHint(e, workoutId, isDeload = false) {
+    if (!e || !(e.type==='reps'||timedReps(e)||(e.type==='sets'&&e.setMode!=='time'))) return null;
+    const target=e.targetReps||10, count=e.type==='sets'?(e.setsCount||3):1;
+    const records=DB.history.filter(r=>String(r.workoutId)===String(workoutId) && !!r.isDeload === !!isDeload).sort((a,b)=>new Date(b.startTime)-new Date(a.startTime)).slice(0,2);
+    const results=[];
+    let previousWeights = null;
+    for(const r of records){
+        const names=r.exerciseNames||[], matches=names.map((n,i)=>({n,i})).filter(({n,i})=>e.exerciseId&&r.exerciseIds?.[i]?e.exerciseId===r.exerciseIds[i]:[e.name,...(e.previousNames||[])].some(x=>normalizeExerciseName(x)===normalizeExerciseName(n)));
+        if(matches.length!==1) return null;
+        const i=matches[0].i, orig=getExerciseOriginalIndices(r)[i]??i;
+        if(ensureExerciseTypesForRecord(r)?.[i]!=='reps'||(r.exerciseTargets?.[i]!=null&&r.exerciseTargets[i]!==target)) return null;
+        const raw=pickKeyedArray(r.setResults,orig), reps=Array.isArray(raw)?raw:[raw], weights=pickKeyedArray(r.setWeights,orig)||[];
+        if(reps.length!==count||reps.some(n=>!Number.isFinite(n)||n<=target) ) return null;
+        const load = Array.from({length:count}, (_,i)=>Number(weights[i] || 0));
+        if (previousWeights && load.some((w,i)=>w!==previousWeights[i])) return null;
+        previousWeights = load;
+        results.push(Math.min(...reps));
+    }
+    return results.length===2&&target<999?{target,results:results.reverse(),next:Math.min(999,...results)}:null;
+}
+function suggestExerciseReps(e){return progressionHint(e,editingId)?.next??null;}
+function persistExerciseGoal(session,el,value){
+    if(session.isTemp||!el.exerciseId)return;
+    if(session.isDeload){
+        const w=DB.workouts.find(w=>String(w.id)===String(session.workout.id));
+        const saved=w?.exercises.find(e=>e.exerciseId===el.exerciseId);
+        if(saved){saved.deloadTargetReps=value;saveDB('workouts');}
+        return;
+    }
+    const w=DB.workouts.find(w=>String(w.id)===String(session.workout.id));
+    const saved=w?.exercises.find(e=>e.exerciseId===el.exerciseId);
+    if(saved){saved.targetReps=value;saveDB('workouts');}
+}
