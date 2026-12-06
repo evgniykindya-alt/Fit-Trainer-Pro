@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.97';
+const APP_VERSION = '1.2.102';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -450,7 +450,7 @@ DB.settings = Object.assign({
     alarmSound: 'alarm', hiddenBuiltins: [],
     minuteBeep: false, minuteBeepInterval: 60,
     announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
-    themeMode: 'auto', appearanceStyle: 'original', voiceRate: 1, voiceURI: null,
+    themeMode: 'auto', appearanceStyle: 'original', stageMotion: true, voiceRate: 1, voiceURI: null,
     announceButtons: false,
     notifyScheduledWorkouts: true, notifyShowCompleted: true,
     showActivityCalendar: true,
@@ -1417,6 +1417,7 @@ function applyTheme() {
         document.body.classList.toggle('light', effective === 'light');
         const style = normalizeAppearanceStyle(DB.settings.appearanceStyle);
         document.body.dataset.appearance = style;
+        document.body.classList.toggle('stage-motion-off', DB.settings.stageMotion === false);
         document.documentElement.dataset.appearance = style;
         document.documentElement.classList.toggle('appearance-light', effective === 'light');
         const meta = document.querySelector('meta[name="theme-color"]');
@@ -1426,7 +1427,12 @@ function applyTheme() {
 function normalizeAppearanceStyle(style) {
     return ['original','glass','native','fitness'].includes(style) ? style : 'original';
 }
+function selectStageMotion(enabled) {
+    DB.settings.stageMotion = !!enabled; saveDB('settings'); applyTheme();
+}
 function renderAppearanceStyleOptions() {
+    const motion = document.getElementById('stage-motion-option');
+    if (motion) motion.checked = DB.settings.stageMotion !== false;
     const select = document.getElementById('appearance-style-options');
     if (select) select.value = normalizeAppearanceStyle(DB.settings.appearanceStyle);
 }
@@ -6115,6 +6121,15 @@ function setRingProgress(ringId, pct, cls) {
     ring.style.strokeDasharray = RING_CIRCUMFERENCE;
     ring.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - pct);
     if (cls !== undefined) { try { ring.setAttribute('class', 'timer-ring-fg ' + cls); } catch(e) {} }
+    if (ringId === 'ring-rest') {
+        const wrap = document.getElementById('rest-ring-wrap');
+        const level = document.getElementById('water-timer-level');
+        if (wrap && level && wrap.classList.contains('water-integrated')) {
+            const fraction = runState.restFinished ? 0 : Math.max(0, Math.min(1, getRemainingTime('rest') / (runState.restDuration || 1)));
+            level.setAttribute('transform', `translate(0 ${108 - 96 * fraction})`);
+            wrap.classList.toggle('water-still', !!(runState.restPaused || runState._menuOpen || runState.restFinished));
+        }
+    }
 }
 /* === СЕКУНДОМЕР-ТОЧКА === */
 const RING_RADIUS = 54;
@@ -7008,7 +7023,18 @@ function _updateRestRing() {
     if (rem === 0 && !runState.restFinished && !runState.restPaused && !runState._menuOpen) onRestFinished();
 }
 
+function syncStageArt() {
+    if (!runState) return;
+    const phase = runState.phase;
+    const screen = document.getElementById('screen-run');
+    if (!screen) return;
+    const expired = (phase === 'work' && !!runState.timerFinished) || (phase === 'rest' && !!runState.restFinished && !runState.restBannerMode);
+    screen.classList.toggle('stage-expired', expired);
+    screen.classList.toggle('expired-still', !!(runState[phase + 'Paused'] || runState._menuOpen || document.hidden));
+    screen.classList.toggle('stage-paused', !!(runState[phase + 'Paused'] || runState._menuOpen || runState[phase + 'Finished'] || (phase === 'countdown' && runState.countdownRestored) || (phase === 'work' && runState.timerFinished) || document.hidden));
+}
 function updateTimersUI() {
+    syncStageArt();
     syncTimerResetButton();
     if (!runState) return;
     const session = runState;
@@ -7139,6 +7165,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 window.addEventListener('pageshow', refreshRunStartElapsed);
 
 function renderRun() {
+    syncStageArt();
     syncTimerResetButton();
     if (!runState) return;
     try { applyLargeRunControls(); } catch(e) {}
@@ -7214,6 +7241,8 @@ function renderRun() {
         const totalEx = getTotalExerciseCount(elements);
         phaseLabel.innerText = runState.resetCountdownPhase ? 'ПОВТОРНЫЙ СТАРТ' : `УПРАЖНЕНИЕ ${exNum} / ${totalEx}`;
         document.getElementById('countdown-timer').innerText = runState.countdownValue;
+        const countRing = document.querySelector('#phase-countdown .stage-count-ring');
+        if (countRing) { const total = Math.max(1, (runState.countdownTotalMs || 0) / 1000, runState.countdownValue || 0); countRing.style.strokeDasharray = `${339.29 * Math.max(0, Math.min(1, runState.countdownValue / total))} 339.29`; }
         document.getElementById('phase-countdown').style.display = 'block';
         document.getElementById('resume-countdown-btn').style.display = runState.countdownRestored ? 'block' : 'none';
     } else if (phase === 'warmup') {
@@ -7269,7 +7298,7 @@ function renderRun() {
             if (runState.currentSet === (el.setsCount || 3) && el.setMode === 'reps') finishText = '✓ Последний подход';
         } else if (el.type === 'timer') {
             finishText = '✓ Завершить упражнение';
-            if (runState.timerFinished) { phaseLabel.innerText = '⏰ ВРЕМЯ ВЫШЛО'; phaseLabel.className = 'phase-label finished'; }
+            if (runState.timerFinished) { phaseLabel.innerText = expiredPhaseLabel(); phaseLabel.className = 'phase-label finished'; }
         }
         // **Убираем кнопку паузы, если тип таймер и время вышло**
         if (el.type === 'timer' && runState.timerFinished) {
@@ -7313,6 +7342,11 @@ function renderRun() {
     }
 }
 
+function expiredPhaseLabel(hasTimerArtwork = true) {
+    return hasTimerArtwork && normalizeAppearanceStyle(DB.settings.appearanceStyle) !== 'original'
+        ? 'ВРЕМЯ ВЫШЛО' : '⏰ ВРЕМЯ ВЫШЛО';
+}
+
 function renderRestElement(el) {
     const phaseLabel = document.getElementById('phase-label');
     const isBetween = runState.restPhase === 'between-sets';
@@ -7321,12 +7355,13 @@ function renderRestElement(el) {
     const currentExerciseEl = document.getElementById('current-exercise');
     currentExerciseEl.style.display = 'none';
     currentExerciseEl.innerText = '';
-    if (runState.restFinished) { phaseLabel.innerText = '⏰ ВРЕМЯ ВЫШЛО'; phaseLabel.className = 'phase-label finished'; }
+    if (runState.restFinished) { phaseLabel.innerText = expiredPhaseLabel(!isBanner); phaseLabel.className = 'phase-label finished'; }
     else if (isBetween) { phaseLabel.innerText = 'ОТДЫХ МЕЖДУ ПОДХОДАМИ'; phaseLabel.className = 'phase-label'; }
     else if (isWater) { phaseLabel.innerText = 'НЕОБХОДИМО ПОПИТЬ ВОДЫ'; phaseLabel.className = 'phase-label'; }
     else { phaseLabel.innerText = 'ОТДЫХ'; phaseLabel.className = 'phase-label'; }
     const middleIcon = document.getElementById('rest-middle-icon');
     const ringWrap = document.getElementById('rest-ring-wrap');
+    if (ringWrap) ringWrap.classList.toggle('water-integrated', isWater && !isBetween && !isBanner);
     if (isBanner && isWater) {
         if (ringWrap) ringWrap.style.display = 'none';
         middleIcon.style.display = 'flex';
@@ -8071,7 +8106,7 @@ async function showFinishScreen() {
     }
     document.getElementById('phase-finish').innerHTML = `
         <div class="finish-card" style="margin-top:0;">
-            <div class="finish-title">🎉 Готово!</div>
+            <div class="stage-finish-art" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" stroke-width="3"/><path d="M29 51 L44 66 L73 35" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="finish-title">🎉 Готово!</div>
             <div class="stats-grid">
                 <div class="stat-row"><div class="stat-label">🕐 Начало</div><div class="stat-value">${formatClock(runState.startTime)}</div></div>
                 <div class="stat-row"><div class="stat-label">🏁 Конец</div><div class="stat-value">${formatClock(endTime)}</div></div>
@@ -8985,7 +9020,7 @@ async function resetAllSettings() {
         workoutSettingsPriority: 'workout',
         alarmSound: 'alarm', hiddenBuiltins: [], minuteBeep: false, minuteBeepInterval: 60,
         announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
-        themeMode: 'auto', appearanceStyle: 'original', voiceRate: 1, voiceURI: null, announceButtons: false,
+        themeMode: 'auto', appearanceStyle: 'original', stageMotion: true, voiceRate: 1, voiceURI: null, announceButtons: false,
         notifyScheduledWorkouts: true, notifyShowCompleted: true, showActivityCalendar: true,
         autoBackupReminder: true, lastBackupAt: 0, lastBackupRecordCount: 0, askReps: true, askWeight: false,
         showLastExercise: true, autoFillWeight: true, autoFillReps: true, trackPRs: true, shareImageCard: true,
