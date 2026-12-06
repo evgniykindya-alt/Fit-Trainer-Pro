@@ -2911,3 +2911,22 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .water-integrated .timer-ring-fg{stroke:var(--stage-clock-color)}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-warmup .stage-art .warmup-flame .flame-outer{opacity:1;fill:currentColor}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-warmup .stage-art .warmup-flame .flame-inner{opacity:.48;fill:var(--text)}
+
+/* v1.2.107: expired state outranks pause; viewport-aligned controls. */
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run.stage-expired :is(#phase-work,#phase-rest) .timer-ring-wrap {--stage-clock-color:var(--danger)!important}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run.stage-expired :is(#work-timer,#rest-timer){color:var(--danger)!important}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run.stage-expired :is(#ring-work,#ring-rest){stroke:var(--danger)!important}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run.active{padding-bottom:calc(92px + var(--sab));animation:none}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .run-timer-controls{position:fixed;left:20px;right:20px;bottom:calc(12px + var(--sab));margin:0;z-index:101;pointer-events:none}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .run-timer-controls .timer-mute-btn{pointer-events:auto;position:relative;inset:auto}
+
+/* Explicit free-stage presentation, including Safari fallback without :is(). */
+body[data-appearance="glass"] #phase-rest.free-water .free-rest-art,
+body[data-appearance="native"] #phase-rest.free-water .free-rest-art,
+body[data-appearance="fitness"] #phase-rest.free-water .free-rest-art,
+body[data-appearance="glass"] #phase-rest.free-rest .free-rest-art,
+body[data-appearance="native"] #phase-rest.free-rest .free-rest-art,
+body[data-appearance="fitness"] #phase-rest.free-rest .free-rest-art {width: min(190px,65vw);margin:16px auto 24px;color:var(--water)}
+body[data-appearance="glass"] #phase-rest.free-rest .free-rest-art,
+body[data-appearance="native"] #phase-rest.free-rest .free-rest-art,
+body[data-appearance="fitness"] #phase-rest.free-rest .free-rest-art {color:var(--blue)}
