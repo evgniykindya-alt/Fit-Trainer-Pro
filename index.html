@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.102">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.106">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.102</title>
+<title>Fit Trainer Pro v1.2.106</title>
 <link rel="icon" href="icons/fit-icon-192-v126.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=126">
@@ -19,7 +19,7 @@
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.102</h1>
+    <h1>💪 Fit Trainer Pro v1.2.106</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -328,7 +328,7 @@
         <button id="resume-countdown-btn" class="btn accent" style="display:none" onclick="resumeSavedCountdown()">▶ Продолжить отсчёт</button>
     </div>
     <div id="phase-warmup" style="display:none;">
-        <div class="timer-ring-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><circle class="stage-halo" cx="60" cy="60" r="46"/><path class="stage-symbol flame" d="M61 13 C76 29 73 43 60 43 C45 43 43 30 51 24 C32 44 47 54 60 54 C82 54 85 32 61 13Z"/><path fill="#ffe1a0" d="M60 35 Q73 49 60 51 Q49 48 60 35Z"/></svg>
+        <div class="timer-ring-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><circle class="stage-halo" cx="60" cy="60" r="46"/><g class="warmup-flame"><path class="flame-outer" fill="currentColor" d="M60 18 C75 32 76 43 68 48 C55 56 42 46 47 35 L53 27 Q50 40 58 39 Q67 33 60 18Z"/><path class="flame-inner" fill="currentColor" d="M60 37 Q72 48 60 50 Q50 47 60 37Z"/></g></svg>
             <svg class="timer-ring" viewBox="0 0 120 120">
                 <circle class="timer-ring-bg" cx="60" cy="60" r="54"></circle>
                 <circle class="timer-ring-fg warmup" id="ring-warmup" cx="60" cy="60" r="54"></circle>
@@ -362,7 +362,7 @@
         <button class="btn ghost" id="work-skip-btn" onclick="skipExercise()" style="margin-top:8px; color:var(--muted);">→ Пропустить упражнение</button>
     </div>
     <div id="phase-rest" style="display:none;">
-        <div id="rest-middle-icon" class="rest-icon-display" style="display:none;">💧</div>
+        <div class="free-rest-art" aria-hidden="true"><svg viewBox="0 0 160 160"><defs><clipPath id="free-drop-clip"><path d="M80 22 C68 48 45 72 45 96 A35 35 0 0 0 115 96 C115 72 92 48 80 22Z"/></clipPath></defs><g class="free-ripples" fill="none" stroke="currentColor"><circle cx="80" cy="80" r="54"/><circle cx="80" cy="80" r="68"/></g><g class="free-drop"><path d="M80 22 C68 48 45 72 45 96 A35 35 0 0 0 115 96 C115 72 92 48 80 22Z" fill="currentColor" fill-opacity=".08" stroke="currentColor" stroke-width="2"/><g clip-path="url(#free-drop-clip)"><path class="free-wave" d="M-160 83 Q-120 65 -80 83 T0 83 T80 83 T160 83 T240 83 T320 83 V160 H-160Z" fill="currentColor" opacity=".35"/><path class="free-wave second" d="M-160 94 Q-120 110 -80 94 T0 94 T80 94 T160 94 T240 94 T320 94 V160 H-160Z" fill="currentColor" opacity=".22"/><circle class="free-bubble" cx="72" cy="109" r="3" fill="currentColor"/><circle class="free-bubble second" cx="91" cy="114" r="4" fill="currentColor"/></g><path class="free-shine" d="M68 49 Q52 75 54 91" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/></g><g class="free-rest-waves" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M45 74 Q62 57 80 74 T115 74 M45 87 Q62 70 80 87 T115 87"/></g></svg></div><div id="rest-middle-icon" class="rest-icon-display" style="display:none;">💧</div>
         <div class="timer-ring-wrap" id="rest-ring-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><g class="breath-rings" fill="none" stroke="currentColor"><circle cx="60" cy="60" r="30"/><circle cx="60" cy="60" r="39"/><circle cx="60" cy="60" r="46"/></g><path class="stage-symbol" d="M45 33 Q52 25 60 33 T75 33 M45 39 Q52 31 60 39 T75 39" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             <svg class="water-timer-art" viewBox="0 0 120 120" aria-hidden="true">
                 <defs><clipPath id="water-timer-clip"><circle cx="60" cy="60" r="47"/></clipPath><linearGradient id="water-drop-gradient" x2="0" y2="1"><stop stop-color="#d5f7ff"/><stop offset="1" stop-color="#4099ed"/></linearGradient></defs>
@@ -399,11 +399,13 @@
         </div>
     </div>
     <div id="phase-finish" style="display:none;"></div>
+    <div class="run-timer-controls">
     <button id="timer-reset-btn" class="timer-mute-btn timer-reset-btn" onclick="resetRunTimer()" aria-label="Сбросить время" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 4v8h8"/></svg></button>
     <button id="timer-mute-btn" class="timer-mute-btn" onclick="toggleTimerMute()" aria-label="Выключить звук">
         <span id="timer-mute-icon" aria-hidden="true">🔊</span>
         <svg class="themed-sound-icon" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-on" d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/></svg>
     </button>
+    </div>
 </div>
 
 <div id="screen-activity" class="screen">
@@ -626,7 +628,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.102</strong><br/>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.106</strong><br/>
                 Данные хранятся локально.<br/>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
