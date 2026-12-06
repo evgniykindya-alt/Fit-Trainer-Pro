@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.106';
+const APP_VERSION = '1.2.108';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -2984,7 +2984,7 @@ function pauseRunForSettings() {
         runState.countdownRemainingMs = FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden);
         // Зафиксировать оставшееся по wall-clock перед паузой
         if (Number.isFinite(runState.countdownRemainingMs)) {
-            runState.countdownValue = Math.ceil(runState.countdownRemainingMs/1000);
+            runState.countdownValue = Math.max(1, Math.ceil(runState.countdownRemainingMs/1000));
         }
         clearInterval(runState.countdownInterval);
         runState.countdownInterval = null;
@@ -6542,7 +6542,7 @@ function startCountdown(remaining) {
         if (runState._menuOpen || runState._queueEditing) return;
         const leftMs = FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden);
         runState.countdownLastRemainingMs = leftMs;
-        const left = Math.max(0, Math.ceil(leftMs / 1000));
+        const left = Math.max(1, Math.ceil(leftMs / 1000));
         if (leftMs <= 0) {
             runState.countdownRemainingMs = 0;
             clearInterval(runState.countdownInterval);
@@ -6561,7 +6561,7 @@ function startCountdown(remaining) {
             renderRun();
         }
     };
-    const interval = setInterval(tickCountdown, 100);
+    const interval = setInterval(tickCountdown, 25);
     runState.countdownInterval = interval;
 }
 
@@ -6579,6 +6579,8 @@ function speakTimerDuration(sec) {
 }
 function startExerciseNow() {
     if (!runState || runState._menuOpen || runState._queueEditing || !["ready", "countdown"].includes(runState.phase)) return;
+    const countdownPanel = document.getElementById('phase-countdown');
+    if (countdownPanel) countdownPanel.style.display = 'none';
     if (runState.resetCountdownPhase) {
         const type = runState.resetCountdownPhase;
         delete runState.resetCountdownPhase;
@@ -6953,7 +6955,7 @@ function _updateWorkTimerRing(el, t) {
     } else {
         if (t) t.innerText = formatTime(remaining);
     }
-    if (runState._menuOpen || runState.workPaused) {
+    if (!runState.timerFinished && (runState._menuOpen || runState.workPaused)) {
         if (t) t.style.color = 'var(--warn)';
         const pct = dur > 0 ? remaining / dur : 0;
         setRingProgress('ring-work', pct, 'paused');
@@ -7001,7 +7003,7 @@ function _updateRestRing() {
     const rem = getRemainingTime('rest');
     const el = document.getElementById('rest-timer');
     if (el) { if (runState.restFinished) el.innerText = formatTimeUpDisplay('rest'); else el.innerText = formatTime(rem); }
-    if (runState._menuOpen || runState.restPaused) {
+    if (!runState.restFinished && (runState._menuOpen || runState.restPaused)) {
         if (el) el.style.color = 'var(--warn)';
         const dur = runState.restDuration || 1;
         setRingProgress('ring-rest', rem / dur, 'paused');
@@ -7321,8 +7323,8 @@ function renderRun() {
         }
         workTimer.classList.add('work-active');
         workTimer.classList.toggle('paused', !!runState.workPaused || !!runState._menuOpen);
-        workTimer.classList.toggle('overtime', !!(el.type === 'timer' && runState.timerFinished && !runState._menuOpen));
-        if (runState._menuOpen) {
+        workTimer.classList.toggle('overtime', !!(el.type === 'timer' && runState.timerFinished));
+        if (runState._menuOpen && !runState.timerFinished) {
             workTimer.style.color = 'var(--warn)';
         } else if (el.type === 'timer' && runState.timerFinished) {
             workTimer.style.color = 'var(--danger)';
@@ -7331,7 +7333,7 @@ function renderRun() {
             workTimer.style.color = '';
             currentExEl.style.color = '';
         }
-        if (runState.workPaused) { pauseBtn.innerText = '▶ Продолжить'; if (el.type === 'timer' && runState.timerFinished) phaseLabel.innerText = '⏸ ПАУЗА (ВРЕМЯ ВЫШЛО)'; else phaseLabel.innerText = '⏸ ПАУЗА'; }
+        if (runState.workPaused) { pauseBtn.innerText = '▶ Продолжить'; if (!(el.type === 'timer' && runState.timerFinished)) phaseLabel.innerText = '⏸ ПАУЗА'; }
         else { pauseBtn.innerText = '❚❚ Пауза'; }
         document.getElementById('phase-work').style.display = 'block';
         try { updateWorkLastPerfUI(); } catch(e) {}
@@ -7365,7 +7367,13 @@ function renderRestElement(el) {
     restPhase.classList.toggle('free-water', isBanner && isWater);
     restPhase.classList.toggle('free-rest', isBanner && !isWater);
     if (ringWrap) ringWrap.classList.toggle('water-integrated', isWater && !isBetween && !isBanner);
-    if (isBanner && isWater) {
+    const modernBanner = isBanner && normalizeAppearanceStyle(DB.settings.appearanceStyle) !== 'original';
+    const freeArt = restPhase.querySelector('.free-rest-art');
+    if (freeArt) freeArt.style.display = modernBanner ? 'block' : 'none';
+    if (modernBanner) {
+        if (ringWrap) ringWrap.style.display = 'none';
+        middleIcon.style.display = 'none';
+    } else if (isBanner && isWater) {
         if (ringWrap) ringWrap.style.display = 'none';
         middleIcon.style.display = 'flex';
         middleIcon.style.fontSize = '8rem'; middleIcon.style.height = 'auto'; middleIcon.style.margin = '20px 0 30px';
@@ -7376,7 +7384,7 @@ function renderRestElement(el) {
         else middleIcon.style.display = 'none';
     }
     if (!isBanner) {
-        if (runState._menuOpen) setRingProgress('ring-rest', 1, 'paused');
+        if (runState._menuOpen && !runState.restFinished) setRingProgress('ring-rest', 1, 'paused');
         else if (runState.restFinished) setRingProgress('ring-rest', 1, 'danger');
         else { const rem = getRemainingTime('rest'); const dur = runState.restDuration || 1; setRingProgress('ring-rest', rem / dur, runState.restPaused ? 'paused' : 'rest'); }
     }
@@ -7384,7 +7392,7 @@ function renderRestElement(el) {
     if (isBanner) timerEl.style.display = 'none';
     else {
         timerEl.style.display = 'flex';
-        if (runState._menuOpen) { timerEl.className = 'big-timer paused'; timerEl.style.color = 'var(--warn)'; }
+        if (runState._menuOpen && !runState.restFinished) { timerEl.className = 'big-timer paused'; timerEl.style.color = 'var(--warn)'; }
         else { timerEl.style.color = ''; if (runState.restFinished) { timerEl.className = 'big-timer overtime'; } else { timerEl.className = 'big-timer rest-active' + (runState.restPaused ? ' paused' : ''); } }
     }
     const nextBlock = document.getElementById('next-exercise-block');
@@ -7458,7 +7466,7 @@ async function confirmExit() {
     if (runState.phase === 'warmup' && !runState.warmupPaused && !runState.warmupFinished) { pauseTimer('warmup'); pausedWarmup = true; }
     if (runState.phase === 'countdown' && !runState.countdownRestored) {
         runState.countdownRemainingMs = FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden);
-        runState.countdownValue = Math.ceil(runState.countdownRemainingMs/1000);
+        runState.countdownValue = Math.max(1, Math.ceil(runState.countdownRemainingMs/1000));
         try { clearInterval(runState.countdownInterval); } catch(e) {}
         runState.countdownInterval = null;
         pausedCountdown = true;
