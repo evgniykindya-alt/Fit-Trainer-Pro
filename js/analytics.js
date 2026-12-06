@@ -96,8 +96,10 @@ function getLastExerciseStats(exerciseName, aliases = [], exerciseId = null, wor
     const key = normalizeExerciseName(exerciseName);
     const keys = new Set([key, ...aliases.map(normalizeExerciseName)]);
     if (!key || !Array.isArray(DB.history) || !DB.history.length) return null;
-    const sorted = [...DB.history].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
-    for (const r of sorted) {
+    let best = null, bestTime = -Infinity;
+    for (const r of DB.history) {
+        const time = new Date(r.startTime).getTime();
+        if (!Number.isFinite(time) || time <= bestTime) continue;
         const names = r.exerciseNames || [];
         const origIdxs = (typeof getExerciseOriginalIndices === 'function') ? getExerciseOriginalIndices(r) : names.map((_, i) => i);
         for (let i = 0; i < names.length; i++) {
@@ -119,7 +121,7 @@ function getLastExerciseStats(exerciseName, aliases = [], exerciseId = null, wor
                 if (ww > maxWeight) maxWeight = ww;
                 volume += rep * ww;
             }
-            return {
+            best = {
                 sets: arrSets,
                 weights: arrW,
                 date: new Date(r.startTime),
@@ -128,9 +130,11 @@ function getLastExerciseStats(exerciseName, aliases = [], exerciseId = null, wor
                 volume,
                 recordId: r.id
             };
+            bestTime = time;
+            break;
         }
     }
-    return null;
+    return best;
 }
 /** Лучшие показатели упражнения за всю историю */
 

@@ -86,6 +86,7 @@ async function importDataFromJson(text) {
         if (DB.settings.soundMode !== 'voice' && DB.settings.soundMode !== 'beep') DB.settings.soundMode = 'beep';
         if ('voice' in DB.settings) delete DB.settings.voice;
         if (!['auto','light','dark'].includes(DB.settings.themeMode)) DB.settings.themeMode = 'auto';
+        DB.settings.appearanceStyle = normalizeAppearanceStyle(DB.settings.appearanceStyle);
         if (![0.8,1,1.3].includes(DB.settings.voiceRate)) DB.settings.voiceRate = 1;
         if (typeof DB.settings.autoBackupReminder !== 'boolean') DB.settings.autoBackupReminder = true;
         if (typeof DB.settings.lastBackupAt !== 'number') DB.settings.lastBackupAt = 0;

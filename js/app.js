@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.81';
+const APP_VERSION = '1.2.96';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -450,7 +450,7 @@ DB.settings = Object.assign({
     alarmSound: 'alarm', hiddenBuiltins: [],
     minuteBeep: false, minuteBeepInterval: 60,
     announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
-    themeMode: 'auto', voiceRate: 1, voiceURI: null,
+    themeMode: 'auto', appearanceStyle: 'original', voiceRate: 1, voiceURI: null,
     announceButtons: false,
     notifyScheduledWorkouts: true, notifyShowCompleted: true,
     showActivityCalendar: true,
@@ -487,6 +487,7 @@ DB.settings = Object.assign({
 if ('announceConfirm' in DB.settings) delete DB.settings.announceConfirm;
 if (!Array.isArray(DB.settings.hiddenBuiltins)) DB.settings.hiddenBuiltins = [];
 if (!['auto','light','dark'].includes(DB.settings.themeMode)) DB.settings.themeMode = 'auto';
+DB.settings.appearanceStyle = normalizeAppearanceStyle(DB.settings.appearanceStyle);
 if (![0.8, 1, 1.3].includes(DB.settings.voiceRate)) DB.settings.voiceRate = 1;
 if (DB.settings.soundMode !== 'voice' && DB.settings.soundMode !== 'beep') DB.settings.soundMode = 'beep';
 if ('voice' in DB.settings) delete DB.settings.voice;
@@ -798,7 +799,7 @@ function runDataIntegrityCheck(showResult) {
             if (runState && runState.phase === 'finish') {
                 const onRun = document.getElementById('screen-run') && document.getElementById('screen-run').classList.contains('active');
                 if (!onRun) {
-                    if (typeof forceClearRunState === 'function') forceClearRunState();
+                    if (typeof forceClearRunState === 'function') forceClearRunState(true);
                     report.stuckCleared = true;
                 }
             }
@@ -1414,9 +1415,25 @@ function applyTheme() {
         let effective = mode;
         if (mode === 'auto') effective = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
         document.body.classList.toggle('light', effective === 'light');
+        const style = normalizeAppearanceStyle(DB.settings.appearanceStyle);
+        document.body.dataset.appearance = style;
+        document.documentElement.dataset.appearance = style;
+        document.documentElement.classList.toggle('appearance-light', effective === 'light');
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', effective === 'light' ? '#f5f5f8' : '#0a0a10');
+        if (meta) meta.setAttribute('content', style === 'original' ? (effective === 'light' ? '#f5f5f8' : '#0a0a10') : getComputedStyle(document.body).getPropertyValue('--bg').trim());
     } catch(e) {}
+}
+function normalizeAppearanceStyle(style) {
+    return ['original','glass','native','fitness'].includes(style) ? style : 'original';
+}
+function renderAppearanceStyleOptions() {
+    const select = document.getElementById('appearance-style-options');
+    if (select) select.value = normalizeAppearanceStyle(DB.settings.appearanceStyle);
+}
+function selectAppearanceStyle(style) {
+    if (normalizeAppearanceStyle(style) !== style) return;
+    DB.settings.appearanceStyle = style;
+    saveDB('settings'); applyTheme(); renderAppearanceStyleOptions();
 }
 function renderThemeModeOptions() {
     const c = document.getElementById('theme-mode-options');
@@ -1936,7 +1953,7 @@ function showWeekActivityDetail(startKey, snapshot) {
         } else {
             rowsHtml = records.map(r => {
                 const startT = new Date(r.startTime);
-                const wExists = r.workoutId && DB.workouts.find(w => w.id === r.workoutId);
+                const wExists = r.workoutId && workoutIds.has(r.workoutId);
                 return `<div class="history-card" style="margin:0; cursor:pointer;" onclick="openHistoryItemDetail(${r.id})">
                     <div class="history-top"><div class="history-info"><div class="name">${escapeHtml(r.workoutName || 'Тренировка')}${r.isDeload ? ' 🏷' : ''}</div><div class="stats">📅 ${formatShortDate(startT)} · 🕐 ${formatClock(startT)} · ⏱ ${formatTime(r.totalDuration)} · 💪 ${formatTime(r.workTime)}</div></div><div class="history-actions">${wExists ? `<button class="icon-btn" onclick="event.stopPropagation(); closeTopSheet(); repeatLastWorkout(${r.workoutId})" title="Повторить" aria-label="Повторить">▶</button>` : ''}<button class="icon-btn" onclick="event.stopPropagation(); shareResult(${r.id})" title="Поделиться" aria-label="Поделиться">📤</button></div></div>
                     ${r.workoutNote ? `<div style="background:var(--primary-soft); border-left:3px solid var(--primary); border-radius:10px; padding:8px 10px; font-size:0.82rem;">📝 ${escapeHtml(r.workoutNote)}</div>` : ''}
@@ -2046,9 +2063,10 @@ async function resetRunTimer() {
     const paused = !!s[`${type}Paused`];
     const el = s.workout.exercises[index];
     const countdown = type === 'rest' || (type === 'warmup' && s.warmupMode !== 'free') || (type === 'work' && (el.type === 'timer' || (el.type === 'sets' && el.setMode === 'time')));
-    const duration = type === 'rest' ? (s.restPhase === 'between-sets' ? (el.restBetweenSets || 60) : (el.duration || s.restDuration)) : type === 'warmup' ? s.warmupDuration : el.type === 'timer' ? (el.timerDuration || 60) : el.type === 'sets' && el.setMode === 'time' ? (el.setDuration || 45) : 0;
+    const duration = type === 'rest' ? (s.restPhase === 'between-sets' ? (el.restBetweenSets ?? 60) : (el.duration || s.restDuration)) : type === 'warmup' ? s.warmupDuration : el.type === 'timer' ? (el.timerDuration || 60) : el.type === 'sets' && el.setMode === 'time' ? (el.setDuration || 45) : 0;
     timerResetPending = true;
     if (!paused) pauseTimer(type);
+    saveRunState();
     syncTimerResetButton();
     let ok = false;
     try {
@@ -2202,21 +2220,23 @@ async function requestNotificationPermission() {
 }
 
 const RUN_STATE_KEY = 'ft_run_state';
-let saveCounter = 0;
+let lastRunCheckpoint = 0;
 let hiddenAt = 0;
 let runStateSaveQuotaRetryDone = false;
 
 function saveRunState() {
     if (!runState || runState.phase === 'finish') return;
     const savedAtTs = Date.now();
+    const timerNow = nowMs();
+    const countdownMs = runState.phase === 'countdown' ? FTRunJournal.countdownRemaining(runState, savedAtTs, performance.now(), document.hidden || !!runState.countdownWasHidden) : null;
     const snapshot = {
         workoutId: runState.workout.id, workoutName: runState.workout.name,
         returnOrigin: runState.returnOrigin ? JSON.parse(JSON.stringify(runState.returnOrigin)) : null,
         index: runState.index, phase: runState.phase,
         progressionSeen: [...(runState.progressionSeen || [])],
         resetCountdownPhase: runState.resetCountdownPhase || null,
-        countdownValue: runState.phase === 'countdown' ? Math.max(0, Math.ceil(FTRunJournal.countdownRemaining(runState, savedAtTs)/1000)) : null,
-        countdownRemainingMs: runState.phase === 'countdown' ? FTRunJournal.countdownRemaining(runState, savedAtTs) : null,
+        countdownValue: countdownMs === null ? null : Math.ceil(countdownMs / 1000),
+        countdownRemainingMs: countdownMs,
         workDuration: runState.workDuration,
         currentSet: runState.currentSet || 1,
         restPhase: runState.restPhase || null,
@@ -2231,13 +2251,13 @@ function saveRunState() {
         warmupMode: runState.warmupMode || 'timer',
         warmupSeconds: runState.warmupSeconds || 0,
         warmupDuration: runState.warmupDuration || 0,
-        warmupElapsedBeforePause: FTRunJournal.elapsed(runState, 'warmup', savedAtTs),
+        warmupElapsedBeforePause: FTRunJournal.elapsed(runState, 'warmup', timerNow),
         startTime: runState.startTime instanceof Date ? runState.startTime.getTime() : (runState.startTime || Date.now()),
         totalWorkTime: runState.totalWorkTime,
         exerciseTimes: [...(runState.exerciseTimes || [])],
         lastFinishedWorkElapsed: runState.lastFinishedWorkElapsed,
-        workElapsedBeforePause: FTRunJournal.elapsed(runState, 'work', savedAtTs),
-        restElapsedBeforePause: FTRunJournal.elapsed(runState, 'rest', savedAtTs),
+        workElapsedBeforePause: FTRunJournal.elapsed(runState, 'work', timerNow),
+        restElapsedBeforePause: FTRunJournal.elapsed(runState, 'rest', timerNow),
         restDuration: runState.restDuration, restFinished: runState.restFinished,
         restBeepPlayed: !!runState.restBeepPlayed,
         restBannerMode: !!runState.restBannerMode,
@@ -2245,13 +2265,14 @@ function saveRunState() {
         timerBeepPlayed: !!runState.timerBeepPlayed,
         isMuted: runState.isMuted || false,
         isDeload: runState.isDeload || false,
-        deloadPercent: runState.deloadPercent || 35,
+        deloadPercent: runState.deloadPercent ?? 35,
         removedExercises: JSON.parse(JSON.stringify(runState._removedExercises || [])),
         isTemp: !!runState.isTemp,
         // Для быстрых стартов сохраняем полный объект тренировки (её нет в DB.workouts)
         workoutSnapshot: JSON.parse(JSON.stringify(runState.workout)),
         savedAt: savedAtTs
     };
+    lastRunCheckpoint = timerNow;
     persistRunJournal(snapshot);
 }
 function readLocalRunJournal() {
@@ -2730,13 +2751,20 @@ function restoreRunState(saved) {
         workoutNameAnnounced: true, _flowStarting: false,
         isMuted: saved.isMuted || false,
         isDeload: saved.isDeload || false,
-        deloadPercent: saved.deloadPercent || 35,
+        deloadPercent: saved.deloadPercent ?? 35,
         _removedExercises: saved.removedExercises || [],
         isTemp: !!(saved.isTemp || !DB.workouts.some(w => String(w.id) === String(saved.workoutId)))
     };
     if (runState.countdownInterval) { try { clearInterval(runState.countdownInterval); } catch(e) {} runState.countdownInterval = null; }
     document.getElementById('run-title').innerText = workout.name;
     acquireWakeLock(); enableExitProtection();
+    if (runState.index === workout.exercises.length) {
+        runState.returnOrigin = saved.returnOrigin || captureRunOrigin();
+        runReturnScreen = runState.returnOrigin.screen;
+        showScreen('screen-run');
+        showFinishScreen();
+        return;
+    }
     renderRun();
     if (runState.phase === 'rest' && !runState.restBannerMode) {
         const timerEl = document.getElementById('rest-timer');
@@ -2787,13 +2815,30 @@ let measurementsSelectedIds = new Set();
 let workoutsSelectionMode = false;
 let workoutsSelectedIds = new Set();
 
-let wakeLockSentinel = null;
+let wakeLockSentinel = null, wakeLockPending = null, wakeLockGeneration = 0;
 async function acquireWakeLock() {
-    if (!(runState?.workout?.quickStart ? getEffectiveSetting('wakeLock') : DB.settings.wakeLock)) return;
-    if (!('wakeLock' in navigator)) return;
-    try { wakeLockSentinel = await navigator.wakeLock.request('screen'); wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; }); } catch(e) {}
+    if (!runState || runState.phase === 'finish' || document.hidden || !(runState.workout?.quickStart ? getEffectiveSetting('wakeLock') : DB.settings.wakeLock)) return;
+    if (!('wakeLock' in navigator) || wakeLockSentinel || wakeLockPending) return;
+    const generation = wakeLockGeneration, session = runState;
+    const pending = (async () => {
+        try {
+            const lock = await navigator.wakeLock.request('screen');
+            if (generation !== wakeLockGeneration || runState !== session || session.phase === 'finish' || document.hidden) { await lock.release(); return; }
+            wakeLockSentinel = lock;
+            lock.addEventListener('release', () => { if (wakeLockSentinel === lock) wakeLockSentinel = null; });
+        } catch(e) {}
+    })();
+    wakeLockPending = pending;
+    await pending;
+    if (wakeLockPending === pending) wakeLockPending = null;
 }
-function releaseWakeLock() { if (wakeLockSentinel) { try { wakeLockSentinel.release(); } catch(e) {} wakeLockSentinel = null; } }
+function releaseWakeLock() {
+    wakeLockGeneration++;
+    wakeLockPending = null;
+    const lock = wakeLockSentinel;
+    wakeLockSentinel = null;
+    if (lock) { try { Promise.resolve(lock.release()).catch(() => {}); } catch(e) {} }
+}
 
 function playPatternStep(ctx, step) {
     if (step.type === 'silence') return;
@@ -2923,10 +2968,10 @@ function pauseRunForSettings() {
     if (runState.phase === 'rest' && !runState.restPaused) { pauseTimer('rest'); p.pausedRest = true; if (runState.restFinished) stopRestAlarm(); }
     if (runState.phase === 'warmup' && !runState.warmupPaused && !runState.warmupFinished) { pauseTimer('warmup'); p.pausedWarmup = true; }
     if (runState.phase === 'countdown' && !runState.countdownRestored) {
-        runState.countdownRemainingMs = FTRunJournal.countdownRemaining(runState, nowMs());
+        runState.countdownRemainingMs = FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden);
         // Зафиксировать оставшееся по wall-clock перед паузой
-        if (runState.countdownEndsAt) {
-            runState.countdownValue = Math.max(0, Math.ceil((runState.countdownEndsAt - nowMs()) / 1000));
+        if (Number.isFinite(runState.countdownRemainingMs)) {
+            runState.countdownValue = Math.ceil(runState.countdownRemainingMs/1000);
         }
         clearInterval(runState.countdownInterval);
         runState.countdownInterval = null;
@@ -2946,7 +2991,7 @@ function resumeRunAfterSettings() {
     if (p.pausedRest && runState.phase === 'rest') { resumeTimer('rest'); if (runState.restFinished) startRestAlarm(); }
     if (p.pausedWarmup && runState.phase === 'warmup') resumeTimer('warmup');
     if (p.pausedCountdown && runState.phase === 'countdown') {
-        startCountdown(FTRunJournal.countdownRemaining(runState, nowMs()) / 1000);
+        startCountdown(FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden) / 1000);
     }
     saveRunState();
     renderRun();
@@ -5690,7 +5735,7 @@ function applyLiveEditor(data) {
     if (r.phase === 'work' && next.type === 'timer' && old.timerDuration !== next.timerDuration) { r.workDuration = next.timerDuration; r.timerFinished = false; r.timerBeepPlayed = false; stopExerciseAlarm(); }
     if (r.phase === 'warmup' && !r.warmupFinished && next.mode !== 'free') r.warmupDuration = next.duration;
     if (r.phase === 'rest' && !r.restBannerMode) {
-        const duration = r.restPhase === 'between-sets' ? (next.restBetweenSets || 60) : next.duration;
+        const duration = r.restPhase === 'between-sets' ? (next.restBetweenSets ?? 60) : next.duration;
         if (duration !== r.restDuration) { r.restDuration = duration; r.restFinished = false; r.restBeepPlayed = false; stopRestAlarm(); }
     }
     r.lastBeepTargetTime = undefined;
@@ -5803,7 +5848,7 @@ function renderEditorExercises() {
             if (exType === 'timer') { body += renderTimerDurationRow(i, el); }
             if (['time','timer'].includes(exType)) body += `<div class="checkbox-row timed-reps-row"><input type="checkbox" id="timed-reps-${i}" ${el.trackReps ? 'checked' : ''} onchange="updateElement(${i}, 'trackReps', this.checked); renderEditorExercises();"><label for="timed-reps-${i}">🔢 Повторы</label></div>${el.trackReps ? `<div class="type-row"><label>Цель:</label><input class="input" type="number" min="1" max="999" step="1" value="${el.targetReps || 10}" onchange="updateElement(${i}, 'targetReps', Math.max(1, Math.min(999, parseInt(this.value)||10))); this.value=editorExercises[${i}].targetReps;"><span>повт.</span></div>` : ''}`;
             if (exType === 'sets') {
-                body += `<div class="type-row"><label>В подходе:</label><select class="select" onchange="updateElement(${i}, 'setMode', this.value); renderEditorExercises();" style="flex:1;"><option value="reps" ${(el.setMode||'reps') === 'reps' ? 'selected' : ''}>🔢 Повторы</option><option value="time" ${el.setMode === 'time' ? 'selected' : ''}>⏱ Время</option></select>${(el.setMode||'reps') === 'reps' ? `<input type="number" value="${el.targetReps || 10}" min="1" step="1" onchange="updateElement(${i}, 'targetReps', parseInt(this.value)||10);"><span style="color:var(--muted); font-size:0.85rem;">повт.</span>` : `<input type="number" value="${el.setDuration || 45}" min="5" step="5" onchange="updateElement(${i}, 'setDuration', Math.max(5, parseInt(this.value)||45));"><span style="color:var(--muted); font-size:0.85rem;">сек</span>`}</div><div class="rest-row"><label>Отдых между:</label><input type="number" value="${el.restBetweenSets || 60}" min="0" step="5" onchange="updateElement(${i}, 'restBetweenSets', parseInt(this.value)||0);" style="width:70px; margin:0; padding:8px;"><span style="color:var(--muted); font-size:0.85rem;">сек</span></div>`;
+                body += `<div class="type-row"><label>В подходе:</label><select class="select" onchange="updateElement(${i}, 'setMode', this.value); renderEditorExercises();" style="flex:1;"><option value="reps" ${(el.setMode||'reps') === 'reps' ? 'selected' : ''}>🔢 Повторы</option><option value="time" ${el.setMode === 'time' ? 'selected' : ''}>⏱ Время</option></select>${(el.setMode||'reps') === 'reps' ? `<input type="number" value="${el.targetReps || 10}" min="1" step="1" onchange="updateElement(${i}, 'targetReps', parseInt(this.value)||10);"><span style="color:var(--muted); font-size:0.85rem;">повт.</span>` : `<input type="number" value="${el.setDuration || 45}" min="5" step="5" onchange="updateElement(${i}, 'setDuration', Math.max(5, parseInt(this.value)||45));"><span style="color:var(--muted); font-size:0.85rem;">сек</span>`}</div><div class="rest-row"><label>Отдых между:</label><input type="number" value="${el.restBetweenSets ?? 60}" min="0" step="5" onchange="updateElement(${i}, 'restBetweenSets', parseInt(this.value)||0);" style="width:70px; margin:0; padding:8px;"><span style="color:var(--muted); font-size:0.85rem;">сек</span></div>`;
             }
             if (document.getElementById('workout-smart-progression')?.checked && (exType==='reps'||timedReps(el)||(exType==='sets'&&el.setMode!=='time'))) { const n=suggestExerciseReps(el); if(n!=null) body+=`<button type="button" class="btn ghost" onclick="event.stopPropagation();applySuggestedReps(${i})">📈 Предложение: ${n} повт.</button>`; }
             body += `<div class="notes-row"><label>📝</label><textarea class="input" placeholder="Постоянная заметка" onchange="updateElement(${i}, 'notes', this.value)" style="margin:0;">${escapeHtml(el.notes || '')}</textarea></div>`;
@@ -6028,7 +6073,8 @@ let runState = null;
 let runReturnScreen = 'screen-home';
 const RING_CIRCUMFERENCE = 2 * Math.PI * 54;
 /** Монотонные часы: Date.now() для длительностей (не копятся секунды с setInterval). */
-function nowMs() { return Date.now(); }
+const durationClock = FTRunJournal.createClock(Date.now(), performance.now(), document.hidden);
+function nowMs() { return durationClock.sample(Date.now(), performance.now(), document.hidden); }
 function ensureTicker() {
     if (!runState) return;
     if (runState.tickInterval) return;
@@ -6104,12 +6150,14 @@ function startTimer(type, duration) {
     ensureTicker(); updateTimersUI();
 }
 function pauseTimer(type) {
+    if (!runState || runState[`${type}Paused`]) return;
     const e = FTRunJournal.elapsed(runState, type, nowMs());
     runState[`${type}ElapsedBeforePause`] = e;
     runState[`${type}StartTime`] = null;
     runState[`${type}Paused`] = true;
 }
 function resumeTimer(type) {
+    if (!runState || (!runState[`${type}Paused`] && Number.isFinite(runState[`${type}StartTime`]))) return;
     runState[`${type}StartTime`] = nowMs();
     runState[`${type}Paused`] = false;
     ensureTicker();
@@ -6164,7 +6212,7 @@ async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
     if (startWorkoutInProgress) return;
     // Clear stuck finish / orphan state (same reliability as 1.2.1)
     if (typeof ensureNoStuckRunState === 'function') ensureNoStuckRunState();
-    if (runState && runState.phase === 'finish') { runState = null; clearSavedRunState(); }
+    if (runState && runState.phase === 'finish') { if (runState._finishSaving) return; runState = null; }
     if (runState && runState.phase && !['ready','work','rest','countdown','warmup','finish'].includes(runState.phase)) {
         forceClearRunState();
     }
@@ -6411,11 +6459,12 @@ function finishWarmupEarly() {
 }
 async function skipWarmupElement() {
     if (!runState) return;
-    const el = runState.workout.exercises[runState.index];
+    const session = runState, index = runState.index;
+    const el = runState.workout.exercises[index];
     if (!el || el.kind !== 'warmup') return;
     if (runState.phase === 'warmup' && !runState.warmupFinished) {
         const ok = await customConfirm('Пропустить разминку?', { title: 'Пропустить разминку', okText: '→ Пропустить', cancelText: 'Отмена', danger: true });
-        if (!ok) return;
+        if (!ok || runState !== session || runState.index !== index || runState.phase === 'finish') return;
     }
     if (runState.phase === 'warmup') stopTimer('warmup');
     runState.warmupFinished = false;
@@ -6438,7 +6487,7 @@ function confirmWarmupFinished() {
 }
 function resumeSavedCountdown() {
     if (!runState || !runState.countdownRestored) return;
-    unlockAudio(); const left = FTRunJournal.countdownRemaining(runState, nowMs()) / 1000; runState.countdownRestored = false; startCountdown(left);
+    unlockAudio(); const left = FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden) / 1000; runState.countdownRestored = false; startCountdown(left);
 }
 function scheduleCountdownStart(delay) { const session=runState, token=session?.countdownToken; setTimeout(()=>{if(runState===session && FTRunJournal.countdownTokenMatches(session, token)) startExerciseNow();},delay); }
 function startCountdown(remaining) {
@@ -6450,7 +6499,12 @@ function startCountdown(remaining) {
     runState.countdownRemainingMs = null;
     runState.countdownValue = Math.ceil(total);
     // Дедлайн по wall-clock — не плывёт из‑за setInterval / фона
-    runState.countdownEndsAt = nowMs() + total * 1000;
+    runState.countdownTotalMs = total * 1000;
+    runState.countdownLastRemainingMs = runState.countdownTotalMs;
+    runState.countdownLastWall = Date.now();
+    runState.countdownLastMono = performance.now();
+    runState.countdownWasHidden = document.hidden;
+    runState.countdownEndsAt = runState.countdownLastWall + runState.countdownTotalMs;
     runState._countdownLastSpoken = Math.ceil(total);
     saveRunState(); renderRun();
     if (total > 0 && isVoiceMode() && !runState.isMuted) speakCritical(String(Math.ceil(total)));
@@ -6464,7 +6518,8 @@ function startCountdown(remaining) {
             return;
         }
         if (runState._menuOpen || runState._queueEditing) return;
-        const leftMs = (runState.countdownEndsAt || 0) - nowMs();
+        const leftMs = FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden);
+        runState.countdownLastRemainingMs = leftMs;
         const left = Math.max(0, Math.ceil(leftMs / 1000));
         if (left !== runState.countdownValue) {
             runState.countdownValue = left;
@@ -6476,6 +6531,8 @@ function startCountdown(remaining) {
             renderRun();
         }
         if (leftMs <= 0) {
+            runState.countdownRemainingMs = 0;
+            saveRunState();
             clearInterval(runState.countdownInterval);
             runState.countdownInterval = null;
             if (isVoiceMode() && !runState.isMuted) scheduleCountdownStart(500);
@@ -6660,7 +6717,7 @@ async function finishExercise() {
                 runState.currentSet++;
                 runState.phase = 'rest'; runState.restPhase = 'between-sets';
                 runState.restFinished = false; runState.restBeepPlayed = false; runState.restBannerMode = false;
-                startTimer('rest', el.restBetweenSets || 60);
+                startTimer('rest', el.restBetweenSets ?? 60);
                 saveRunState(); renderRun();
                 if (getEffectiveSetting('announceRestName')) speak('Отдых');
                 return;
@@ -6700,6 +6757,7 @@ async function skipExercise() {
     if (!runState) return;
     const el = runState.workout.exercises[runState.index];
     if (!el || el.kind !== 'exercise') return;
+    const session = runState, index = runState.index;
     skipExerciseInProgress = true;
     try {
         const inWork = runState.phase === 'work' || runState.phase === 'countdown';
@@ -6707,7 +6765,7 @@ async function skipExercise() {
         const alwaysConfirm = getEffectiveSetting('confirmSkipExercise') === true;
         if (alwaysConfirm || inWork || isMid) {
             const ok = await customConfirm('Пропустить упражнение?\nОно не будет засчитано в статистике.', { title: 'Пропустить упражнение', okText: '→ Пропустить', cancelText: 'Отмена', danger: true });
-            if (!ok) return;
+            if (!ok || runState !== session || runState.index !== index || runState.phase === 'finish') return;
         }
         const savedIdx = runState.index;
         const savedExerciseTimes = [...runState.exerciseTimes];
@@ -6729,7 +6787,7 @@ async function skipExercise() {
         renderRun();
         if (runState.workout.autoStart) scheduleReadyFlow(getAutoAdvanceDelay());
         showUndoToast('Упражнение пропущено', () => {
-            if (!runState) { showToast('Тренировка уже завершена'); return; }
+            if (runState !== session || runState.phase !== 'ready') { showToast('Тренировка уже изменилась'); return; }
             if (runState.index !== savedIdx + 1) { showToast('Уже перешли дальше'); return; }
             runState.index = savedIdx; runState.phase = 'ready';
             runState.exerciseTimes = savedExerciseTimes;
@@ -6758,7 +6816,7 @@ function adjustRest(d) {
         stopRestAlarm();
     } else {
         runState.restDuration = Math.max(0, runState.restDuration + d);
-        if (runState.restDuration <= getCurrentElapsed('rest')) { runState.restElapsedBeforePause = 0; runState.restStartTime = Date.now(); runState.restDuration = 0; onRestFinished(); }
+        if (runState.restDuration <= getCurrentElapsed('rest')) { runState.restElapsedBeforePause = 0; runState.restStartTime = nowMs(); runState.restDuration = 0; onRestFinished(); }
     }
     updateTimersUI(); renderRun(); saveRunState();
 }
@@ -6799,6 +6857,7 @@ function onRestFinished() {
         startRestAlarm(); updateTimersUI();
         setRingProgress('ring-rest', 1, 'danger');
         renderRun();
+        saveRunState();
     } else {
         playEndBeep();
         if (isVoiceMode()) { try { speechSynthesis.cancel(); } catch(e) {} speakCritical('отдых закончен'); }
@@ -7018,8 +7077,7 @@ function updateTimersUI() {
         _updateRestRing();
     }
     if (runState !== session || runState.phase !== phase) return;
-    saveCounter++;
-    if (saveCounter % 20 === 0) {
+    if (nowMs() - lastRunCheckpoint >= 2000) {
         const phaseKey = phase === 'warmup' ? 'warmupPaused' : phase === 'work' ? 'workPaused' : phase === 'rest' ? 'restPaused' : null;
         const isPaused = phaseKey ? !!runState[phaseKey] : false;
         if (!isPaused) saveRunState();
@@ -7358,8 +7416,8 @@ async function confirmExit() {
     if (runState.phase === 'rest' && !runState.restPaused && !runState.restBannerMode) { pauseTimer('rest'); pausedRest = true; }
     if (runState.phase === 'warmup' && !runState.warmupPaused && !runState.warmupFinished) { pauseTimer('warmup'); pausedWarmup = true; }
     if (runState.phase === 'countdown' && !runState.countdownRestored) {
-        runState.countdownRemainingMs = FTRunJournal.countdownRemaining(runState, nowMs());
-        runState.countdownValue = Math.max(0, Math.ceil((runState.countdownEndsAt-nowMs())/1000));
+        runState.countdownRemainingMs = FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden);
+        runState.countdownValue = Math.ceil(runState.countdownRemainingMs/1000);
         try { clearInterval(runState.countdownInterval); } catch(e) {}
         runState.countdownInterval = null;
         pausedCountdown = true;
@@ -7382,7 +7440,7 @@ async function confirmExit() {
             if (p.pausedRest && runState.phase === 'rest') resumeTimer('rest');
             if (p.pausedWarmup && runState.phase === 'warmup') resumeTimer('warmup');
             if (p.pausedCountdown && runState.phase === 'countdown') {
-                startCountdown(FTRunJournal.countdownRemaining(runState, nowMs()) / 1000);
+                startCountdown(FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden) / 1000);
             }
             saveRunState();
             renderRun();
@@ -7423,7 +7481,10 @@ function isWorkoutActive() {
     if (!runState || !runState.phase) return false;
     return ['ready','work','rest','countdown','warmup'].includes(runState.phase);
 }
-function forceClearRunState() {
+function forceClearRunState(preserve = false) {
+    if (runState?._finishSaving) return;
+    if (preserve && isWorkoutActive()) saveRunState();
+    if (runState?.countdownInterval) clearInterval(runState.countdownInterval);
     try {
         stopTickInterval();
         stopRestAlarm();
@@ -7445,13 +7506,13 @@ function forceClearRunState() {
         });
     } catch(e) {}
     runState = null;
-    clearSavedRunState();
+    if (!preserve) clearSavedRunState();
 }
 function ensureNoStuckRunState() {
     // 1) If phase is finish and we are not on run screen — clear
     if (runState && runState.phase === 'finish') {
         const onRun = document.getElementById('screen-run') && document.getElementById('screen-run').classList.contains('active');
-        if (!onRun) forceClearRunState();
+        if (!onRun) forceClearRunState(true);
         return;
     }
     // 2) If runState claims to be active but user is on home/workouts and there is no open run UI — clear
@@ -7460,7 +7521,7 @@ function ensureNoStuckRunState() {
         const onRun = document.getElementById('screen-run') && document.getElementById('screen-run').classList.contains('active');
         if (!onRun) {
             // Stale in-memory state (common after incomplete quick-start / navigation)
-            forceClearRunState();
+            forceClearRunState(true);
         }
     }
 }
@@ -7632,7 +7693,9 @@ async function quickStartPreset(type) {
         showToast('⚠️ Тренировка уже запущена');
         return;
     }
-    if (runState) forceClearRunState();
+    if (runState?._finishSaving) return;
+    if (runState) forceClearRunState(true);
+    if (type === 'custom') { openQuickTimerSheet(); return; }
 
     // Если есть сохранённая незавершённая (в т.ч. быстрый старт) — спросить как в обычных
     const saved = loadSavedRunState();
@@ -7680,7 +7743,7 @@ async function quickStartPreset(type) {
 }
 
 function startTempWorkout(workout, origin = captureRunOrigin()) {
-    if (importStaging) { showToast("Дождитесь окончания импорта"); return; }
+    if (importStaging || runState?._finishSaving) { showToast("Дождитесь окончания сохранения"); return; }
     if (loadSavedRunState()) { showToast("Сначала завершите или отмените сохранённую тренировку"); return; }
     ensureNoStuckRunState();
     if (isWorkoutActive()) {
@@ -7798,7 +7861,10 @@ function openQuickTimerSheet() {
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
 }
 
-function startCustomQuickTimer() {
+async function startCustomQuickTimer() {
+    if (importStaging || startWorkoutInProgress || isWorkoutActive() || runState?._finishSaving) return;
+    startWorkoutInProgress = true;
+    try {
     const workValue = parseInt(document.getElementById('qt-work')?.value, 10);
     const restValue = parseInt(document.getElementById('qt-rest')?.value, 10);
     const roundsValue = parseInt(document.getElementById('qt-rounds')?.value, 10);
@@ -7822,12 +7888,23 @@ function startCustomQuickTimer() {
             workout.exercises.push({ kind: 'rest', restType: 'rest', duration: rest });
         }
     }
+    const saved = loadSavedRunState();
+    if (saved) {
+        const choice = await showStartNewConfirm(saved, '');
+        if (choice === 'resume') { restoreRunState(saved); return; }
+        if (choice !== 'new' || importStaging || isWorkoutActive()) return;
+        clearSavedRunState();
+    }
     startTempWorkout(workout);
+    } finally { startWorkoutInProgress = false; }
 }
 
 async function showFinishScreen() {
     if (!runState || runState.phase === 'finish') return;
-    if (runState) runState.phase = 'finish';
+    const finishingSession = runState;
+    saveRunState();
+    runState._finishSaving = true;
+    runState.phase = 'finish';
     stopTickInterval();
     if (runState && runState.countdownInterval) clearInterval(runState.countdownInterval);
     stopRestAlarm(); stopExerciseAlarm();
@@ -7855,7 +7932,7 @@ async function showFinishScreen() {
     }
 
     const endTime = new Date();
-    const totalDuration = Math.floor((endTime - runState.startTime) / 1000);
+    const totalDuration = Math.max(0, Math.floor((endTime - runState.startTime) / 1000));
 
     document.getElementById('phase-label').style.display = 'none';
     const phaseHeaderEl = document.getElementById('phase-header-el');
@@ -7913,8 +7990,10 @@ async function showFinishScreen() {
     try {
         if (historyStoreReady) await FTHistoryStore.write('history', DB.history);
         else if (historyStoreFailed || !Storage.set('ft_history', DB.history)) throw Error('Storage unavailable');
-        clearSavedRunState();
+        if (runState === finishingSession) clearSavedRunState();
     } catch(e) { showToast('⚠️ Результат не записан на диск. Экспортируйте резервную копию.', 10000); }
+    finally { finishingSession._finishSaving = false; }
+    if (runState !== finishingSession) return;
 
     const noteItems = [];
     runState.workout.exercises.forEach((el, i) => {
@@ -8182,7 +8261,7 @@ function exitHistoryBulkMode() { historySelectionMode = false; historySelectedId
 function toggleHistorySelection(id) { if (historySelectedIds.has(id)) historySelectedIds.delete(id); else historySelectedIds.add(id); renderHistoryList(); }
 function toggleSelectAllHistory() {
     const items = getFilteredHistory();
-    if (historySelectedIds.size === items.length) historySelectedIds.clear();
+    if (items.length && items.every(r => historySelectedIds.has(r.id))) historySelectedIds.clear();
     else historySelectedIds = new Set(items.map(r => r.id));
     renderHistoryList();
 }
@@ -8191,7 +8270,8 @@ async function deleteSelectedHistory() {
     if (ids.length === 0) return;
     if (!await customConfirm(`Удалить ${ids.length} записей?`, { danger: true, okText: 'Удалить' })) return;
     const removed = [];
-    DB.history = DB.history.filter(r => { if (historySelectedIds.has(r.id)) { removed.push(r); return false; } return true; });
+    const confirmedIds = new Set(ids);
+    DB.history = DB.history.filter(r => { if (confirmedIds.has(r.id)) { removed.push(r); return false; } return true; });
     saveDB('history');
     historySelectionMode = false; historySelectedIds = new Set();
     renderHistory();
@@ -8240,7 +8320,9 @@ function renderHistoryList() {
     const totalWork = items.reduce((s, r) => s + (r.workTime || 0), 0);
     const totalDuration = items.reduce((s, r) => s + (r.totalDuration || 0), 0);
     const totalWarmup = items.reduce((s, r) => s + (r.warmupSeconds || 0), 0);
-    const totalVolume = items.reduce((s, r) => s + getRecordVolume(r), 0);
+    const volumes = new Map(items.map(r => [r, getRecordVolume(r)]));
+    const totalVolume = [...volumes.values()].reduce((s, v) => s + v, 0);
+    const workoutIds = new Set(DB.workouts.map(w => w.id));
     let limitWarn = '';
     const summaryHtml = `<div class="history-summary-card"><div class="history-summary-title">Найдено</div><div class="history-summary-big">${items.length}</div><div class="history-summary-big-sub">${pluralWorkouts(items.length)}</div><div class="history-summary-row"><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalDuration))}</div><div class="lbl">⏱ общее</div></div><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWork))}</div><div class="lbl">💪 работа</div></div>${totalVolume > 0 ? `<div class="history-summary-item"><div class="val">${formatWeightVal(totalVolume)}</div><div class="lbl">📦 тоннаж</div></div>` : ''}${totalWarmup > 0 ? `<div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWarmup))}</div><div class="lbl">🔥 разминка</div></div>` : ''}</div>${limitWarn}</div>`;
     if (items.length === 0) { c.innerHTML = summaryHtml + '<div class="empty-state"><span class="icon">🔍</span><div class="title">Ничего не найдено</div></div>'; return; }
@@ -8251,17 +8333,14 @@ function renderHistoryList() {
     const groupToolbar = `<div class="history-group-toolbar"><div class="history-group-title-wrap"><div class="history-group-heading">История <span>${items.length}</span></div><div class="history-group-subtitle">Группировка по ${historyGroupModeLabel}</div></div><div class="history-group-controls">${[['day','Дни'],['week','Недели'],['month','Месяцы']].map(([v,l]) => `<button type="button" class="${historyGroupMode===v?'active':''}" aria-pressed="${historyGroupMode===v}" onclick="setHistoryGroupMode('${v}')">${l}</button>`).join('')}</div></div>`;
     c.innerHTML = summaryHtml + groupToolbar + [...grouped.values()].map(group => {
         const isGroupCollapsed = !!historyGroupCollapsed[group.key];
-        const recordsHtml = group.records.map(r => {
+        const recordsHtml = isGroupCollapsed ? "" : group.records.map(r => {
         const wExists = r.workoutId && DB.workouts.find(w => w.id === r.workoutId);
-        const notes = r.exerciseNotes || {};
-        const hasNotes = Object.values(notes).some(n => n) || r.workoutNote;
         const hasWarmup = (r.warmupSeconds || 0) > 0;
-        const origIdxs = getExerciseOriginalIndices(r);
         const isChecked = historySelectedIds.has(r.id);
         if (historySelectionMode) {
             return `<div class="history-card" onclick="toggleHistorySelection(${r.id})" style="cursor:pointer;"><div class="history-top"><div class="bulk-checkbox ${isChecked ? 'checked' : ''}"></div><div class="history-info"><div class="name">${escapeHtml(r.workoutName)}</div><div class="stats">${formatDate(new Date(r.startTime))} · ${formatTime(r.totalDuration)}</div></div></div></div>`;
         }
-        const vol = getRecordVolume(r);
+        const vol = volumes.get(r);
         const volPart = vol > 0 ? ` · 📦 ${formatWeightVal(vol)}` : '';
         return `<div class="swipe-container" data-history-id="${r.id}"><button class="swipe-delete-btn" data-delete-id="${r.id}">🗑 Удалить</button><div class="history-card" onclick="openHistoryItemDetail(${r.id})">
             <div class="history-top"><div class="history-info"><div class="name">${escapeHtml(r.workoutName)}${r.isDeload ? ' 🏷' : ''}</div><div class="stats">${formatDate(new Date(r.startTime))} · ${formatTime(r.totalDuration)} · 💪 ${formatTime(r.workTime)}${volPart}${hasWarmup ? ' · 🔥 ' + formatTime(r.warmupSeconds) : ''}</div></div><div class="history-actions">${wExists ? `<button class="icon-btn" onclick="event.stopPropagation(); repeatLastWorkout(${r.workoutId})" title="Повторить" aria-label="Повторить">▶</button>` : ''}<button class="icon-btn" onclick="event.stopPropagation(); shareResult(${r.id})" title="Поделиться" aria-label="Поделиться">📤</button><button class="icon-btn delete" onclick="event.stopPropagation(); deleteHistoryRecord(${r.id})" title="Удалить" aria-label="Удалить">🗑</button></div></div>
@@ -8903,7 +8982,7 @@ async function resetAllSettings() {
         workoutSettingsPriority: 'workout',
         alarmSound: 'alarm', hiddenBuiltins: [], minuteBeep: false, minuteBeepInterval: 60,
         announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
-        themeMode: 'auto', voiceRate: 1, voiceURI: null, announceButtons: false,
+        themeMode: 'auto', appearanceStyle: 'original', voiceRate: 1, voiceURI: null, announceButtons: false,
         notifyScheduledWorkouts: true, notifyShowCompleted: true, showActivityCalendar: true,
         autoBackupReminder: true, lastBackupAt: 0, lastBackupRecordCount: 0, askReps: true, askWeight: false,
         showLastExercise: true, autoFillWeight: true, autoFillReps: true, trackPRs: true, shareImageCard: true,
@@ -9157,7 +9236,7 @@ function renderSettings() {
             applyHomeMenuVisibility();
         };
     });
-    renderThemeModeOptions(); renderFontSizeOptions(); renderSoundModeOptions(); renderSoundOptions(); renderVoiceOptions(); renderVoiceRateOptions(); renderMinuteBeepOptions(); renderCountdownIntervals(); renderFinalWarnOptions(); renderSnoozeDurationOptions();
+    renderThemeModeOptions(); renderAppearanceStyleOptions(); renderFontSizeOptions(); renderSoundModeOptions(); renderSoundOptions(); renderVoiceOptions(); renderVoiceRateOptions(); renderMinuteBeepOptions(); renderCountdownIntervals(); renderFinalWarnOptions(); renderSnoozeDurationOptions();
     updateAnnounceVisibility(); updateBackupInfo(); updateErrorLogInfo();
     document.querySelectorAll('#screen-settings .settings-group').forEach(group => {
         const key = group.dataset.group;
@@ -9595,8 +9674,13 @@ document.addEventListener('touchstart', (e) => {
 document.addEventListener('click', unlockAudio, { capture: true });
 document.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => {
+    nowMs(); // close the previous visibility interval before updating timers
     if (document.visibilityState === 'visible') {
         hiddenAt = 0;
+        if (runState?.phase === 'countdown') {
+            FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), !!runState.countdownWasHidden);
+            runState.countdownWasHidden = false;
+        }
         if ((DB.settings.themeMode || 'auto') === 'auto') applyTheme();
         if (runState && runState.phase !== 'finish') {
             acquireWakeLock();
@@ -9609,6 +9693,10 @@ document.addEventListener('visibilitychange', () => {
         updateNotifGrabber();
     } else {
         hiddenAt = Date.now();
+        if (runState?.phase === 'countdown') {
+            FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), false);
+            runState.countdownWasHidden = true;
+        }
         if (runState && runState.phase !== 'finish') {
             try { restartTicker(); } catch (e) {}
             saveRunState();
@@ -9930,8 +10018,9 @@ function openRunQueueEditor() {
 
 async function finishWorkoutEarly() {
     if (!runState || runState.phase === 'finish') return;
+    const session = runState;
     const ok = await customConfirm('Завершить тренировку сейчас?\n\nДанные сохранятся в историю.', { title: 'Завершить тренировку', okText: 'Завершить', cancelText: 'Продолжить', danger: false });
-    if (!ok) return;
+    if (!ok || runState !== session || session.phase === 'finish') return;
     showFinishScreen();
 }
 
