@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.102';
+const APP_VERSION = '1.2.106';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -6511,7 +6511,6 @@ function resumeSavedCountdown() {
     if (!runState || !runState.countdownRestored) return;
     unlockAudio(); const left = FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden) / 1000; runState.countdownRestored = false; startCountdown(left);
 }
-function scheduleCountdownStart(delay) { const session=runState, token=session?.countdownToken; setTimeout(()=>{if(runState===session && FTRunJournal.countdownTokenMatches(session, token)) startExerciseNow();},delay); }
 function startCountdown(remaining) {
     clearInterval(runState.countdownInterval);
     runState.countdownToken = (runState.countdownToken || 0) + 1;
@@ -6519,7 +6518,8 @@ function startCountdown(remaining) {
     const total = remaining ?? (getEffectiveSetting('countdownDuration') || 3);
     runState.countdownRestored = false;
     runState.countdownRemainingMs = null;
-    runState.countdownValue = Math.ceil(total);
+    runState.countdownValue = Math.max(1, Math.ceil(total));
+    if (total <= 0) { startExerciseNow(); return; }
     // Дедлайн по wall-clock — не плывёт из‑за setInterval / фона
     runState.countdownTotalMs = total * 1000;
     runState.countdownLastRemainingMs = runState.countdownTotalMs;
@@ -6543,22 +6543,22 @@ function startCountdown(remaining) {
         const leftMs = FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden);
         runState.countdownLastRemainingMs = leftMs;
         const left = Math.max(0, Math.ceil(leftMs / 1000));
+        if (leftMs <= 0) {
+            runState.countdownRemainingMs = 0;
+            clearInterval(runState.countdownInterval);
+            runState.countdownInterval = null;
+            if (!isVoiceMode() && !runState.isMuted) playBeep(900, 0.3);
+            if (FTRunJournal.countdownTokenMatches(session, token)) startExerciseNow();
+            return;
+        }
         if (left !== runState.countdownValue) {
             runState.countdownValue = left;
-            if (left > 0 && runState._countdownLastSpoken !== left) {
+            if (runState._countdownLastSpoken !== left) {
                 runState._countdownLastSpoken = left;
                 if (isVoiceMode() && !runState.isMuted) speakCritical(String(left));
                 else if (!runState.isMuted && left <= 3) playBeep(600, 0.1);
             }
             renderRun();
-        }
-        if (leftMs <= 0) {
-            runState.countdownRemainingMs = 0;
-            saveRunState();
-            clearInterval(runState.countdownInterval);
-            runState.countdownInterval = null;
-            if (isVoiceMode() && !runState.isMuted) scheduleCountdownStart(500);
-            else { if (!runState.isMuted) playBeep(900, 0.3); scheduleCountdownStart(300); }
         }
     };
     const interval = setInterval(tickCountdown, 100);
@@ -7100,7 +7100,7 @@ function updateTimersUI() {
             if (el) el.innerText = formatTime(rem);
             const dur = runState.warmupDuration || 1;
             if (runState._menuOpen) { if (el) el.style.color = 'var(--warn)'; setRingProgress('ring-warmup', rem/dur, 'paused'); }
-            else { if (el) el.style.color = ''; setRingProgress('ring-warmup', rem / dur, runState.warmupPaused ? 'paused' : 'warmup'); }
+            else { if (el) el.style.color = ''; const modernWarning = ['glass','native','fitness'].includes(DB.settings.appearanceStyle) && getFinalWarnSeconds() > 0 && rem > 0 && rem <= getFinalWarnSeconds(); setRingProgress('ring-warmup', rem / dur, runState.warmupPaused ? 'paused' : modernWarning ? 'danger' : 'warmup'); }
             const warnAtWarm = getFinalWarnSeconds();
             if (warnAtWarm > 0 && rem > 0 && rem <= warnAtWarm && !runState.warmupBeepPlayed && !runState.warmupPaused && !runState._menuOpen) { runState.warmupBeepPlayed = true; announceFinalCount(Math.ceil(rem)); }
             if (rem === 0 && !runState.warmupFinished && !runState.warmupPaused && !runState._menuOpen) onWarmupFinished();
@@ -7240,7 +7240,7 @@ function renderRun() {
         const exNum = getExerciseNumber(elements, index);
         const totalEx = getTotalExerciseCount(elements);
         phaseLabel.innerText = runState.resetCountdownPhase ? 'ПОВТОРНЫЙ СТАРТ' : `УПРАЖНЕНИЕ ${exNum} / ${totalEx}`;
-        document.getElementById('countdown-timer').innerText = runState.countdownValue;
+        document.getElementById('countdown-timer').innerText = Math.max(1, runState.countdownValue || 0);
         const countRing = document.querySelector('#phase-countdown .stage-count-ring');
         if (countRing) { const total = Math.max(1, (runState.countdownTotalMs || 0) / 1000, runState.countdownValue || 0); countRing.style.strokeDasharray = `${339.29 * Math.max(0, Math.min(1, runState.countdownValue / total))} 339.29`; }
         document.getElementById('phase-countdown').style.display = 'block';
@@ -7361,6 +7361,9 @@ function renderRestElement(el) {
     else { phaseLabel.innerText = 'ОТДЫХ'; phaseLabel.className = 'phase-label'; }
     const middleIcon = document.getElementById('rest-middle-icon');
     const ringWrap = document.getElementById('rest-ring-wrap');
+    const restPhase = document.getElementById('phase-rest');
+    restPhase.classList.toggle('free-water', isBanner && isWater);
+    restPhase.classList.toggle('free-rest', isBanner && !isWater);
     if (ringWrap) ringWrap.classList.toggle('water-integrated', isWater && !isBetween && !isBanner);
     if (isBanner && isWater) {
         if (ringWrap) ringWrap.style.display = 'none';
@@ -7986,7 +7989,7 @@ async function showFinishScreen() {
     playBeep(1000, 0.8);
     if (navigator.vibrate && !(runState && runState.isMuted)) navigator.vibrate([300, 100, 300, 100, 300]);
     speak('Тренировка завершена. Отличная работа!');
-    fireConfetti();
+    if (!['glass', 'native', 'fitness'].includes(DB.settings.appearanceStyle)) fireConfetti();
 
     const exerciseOriginalIndices = [];
     const exerciseTypes = [];
@@ -8106,7 +8109,7 @@ async function showFinishScreen() {
     }
     document.getElementById('phase-finish').innerHTML = `
         <div class="finish-card" style="margin-top:0;">
-            <div class="stage-finish-art" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" stroke-width="3"/><path d="M29 51 L44 66 L73 35" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="finish-title">🎉 Готово!</div>
+            <div class="stage-finish-art" aria-hidden="true"><svg viewBox="0 0 140 140"><circle class="finish-glow" cx="70" cy="70" r="49" fill="currentColor" opacity=".08"/><circle class="finish-track" cx="70" cy="70" r="46" fill="none" stroke="currentColor" opacity=".15"/><circle class="finish-ring" cx="70" cy="70" r="46" pathLength="100" fill="none" stroke="currentColor" stroke-linecap="round"/><path class="finish-check" pathLength="100" d="M47 71 L63 87 L94 54" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>${Array.from({length:12},(_,i)=>`<g transform="rotate(${i*30} 70 70)"><circle class="finish-particle" cx="70" cy="12" r="${i%3===0?2.5:1.5}" fill="currentColor"/></g>`).join('')}</svg></div><div class="finish-title"><span class="legacy-finish-title">🎉 Готово!</span><span class="modern-finish-title">Тренировка завершена!</span></div>
             <div class="stats-grid">
                 <div class="stat-row"><div class="stat-label">🕐 Начало</div><div class="stat-value">${formatClock(runState.startTime)}</div></div>
                 <div class="stat-row"><div class="stat-label">🏁 Конец</div><div class="stat-value">${formatClock(endTime)}</div></div>
