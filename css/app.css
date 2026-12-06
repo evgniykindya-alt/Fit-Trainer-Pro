@@ -2729,3 +2729,21 @@ body[data-appearance="fitness"] .screen .btn:not(.small):not(:disabled):not(.dis
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .screen .btn.small:not(.rest-note-icon) {border-radius:var(--run-small-radius)!important}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-editor > .btn:not(.small),
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-editor > div > .btn:not(.small) {line-height:1.3;white-space:normal}
+/* 1.2.97: paired floating timer controls, scoped to optional skins. */
+.themed-sound-icon {display:none}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .timer-mute-btn {
+ --ft-ink:var(--primary); width:54px;height:54px;box-sizing:border-box;
+ bottom:max(20px,env(safe-area-inset-bottom,0px));
+ border-radius:var(--ft-control-radius);color:var(--ft-ink);
+ background:var(--card);background:color-mix(in srgb,var(--ft-ink) var(--ft-control-tint),var(--card));
+ border:1px solid var(--ft-ink);border-color:color-mix(in srgb,var(--ft-ink) var(--ft-control-edge),transparent);
+ backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;
+}
+body[data-appearance="glass"] #screen-run .timer-mute-btn {background:color-mix(in srgb,var(--ft-ink) 17%,var(--glass-surface));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 #ffffff25}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .timer-mute-btn.muted {--ft-ink:var(--muted)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .timer-mute-btn:disabled {opacity:.5;cursor:default}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run #timer-mute-icon {display:none}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .themed-sound-icon {display:block}
+.themed-sound-icon .sound-off,.muted .themed-sound-icon .sound-on {display:none}
+.muted .themed-sound-icon .sound-off {display:inline}
+@media(prefers-reduced-motion:reduce){.timer-mute-btn {transition:none}}
