@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.97">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.102">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.97</title>
+<title>Fit Trainer Pro v1.2.102</title>
 <link rel="icon" href="icons/fit-icon-192-v126.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=126">
@@ -19,7 +19,7 @@
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.97</h1>
+    <h1>💪 Fit Trainer Pro v1.2.102</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -323,12 +323,12 @@
     <div id="set-badge" class="set-badge" style="display:none;"></div>
     <div id="phase-ready" style="display:none;"></div>
     <div id="phase-countdown" style="display:none;">
-        <div class="timer-ring-wrap countdown-wrap"><div class="big-timer countdown" id="countdown-timer">3</div></div>
+        <div class="timer-ring-wrap countdown-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><circle class="stage-count-ring" cx="60" cy="60" r="54" fill="none" stroke="currentColor" stroke-width="4"/></svg><div class="big-timer countdown" id="countdown-timer">3</div></div>
         <p style="text-align:center; color:var(--muted); margin-top:8px;">Приготовься...</p>
         <button id="resume-countdown-btn" class="btn accent" style="display:none" onclick="resumeSavedCountdown()">▶ Продолжить отсчёт</button>
     </div>
     <div id="phase-warmup" style="display:none;">
-        <div class="timer-ring-wrap">
+        <div class="timer-ring-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><circle class="stage-halo" cx="60" cy="60" r="46"/><path class="stage-symbol flame" d="M61 13 C76 29 73 43 60 43 C45 43 43 30 51 24 C32 44 47 54 60 54 C82 54 85 32 61 13Z"/><path fill="#ffe1a0" d="M60 35 Q73 49 60 51 Q49 48 60 35Z"/></svg>
             <svg class="timer-ring" viewBox="0 0 120 120">
                 <circle class="timer-ring-bg" cx="60" cy="60" r="54"></circle>
                 <circle class="timer-ring-fg warmup" id="ring-warmup" cx="60" cy="60" r="54"></circle>
@@ -342,13 +342,13 @@
         <button class="btn accent" id="warmup-confirm-btn" onclick="confirmWarmupFinished()" style="display:none;">✓ Завершить разминку</button>
     </div>
     <div id="phase-work" style="display:none;">
-        <div class="timer-ring-wrap">
+        <div class="timer-ring-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><circle class="stage-ticks" cx="60" cy="60" r="46" pathLength="120"/><g class="stage-symbol" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M47 36 H73 M49 31 V41 M53 28 V44 M67 28 V44 M71 31 V41"/></g></svg>
             <svg class="timer-ring" viewBox="0 0 120 120">
                 <circle class="timer-ring-bg" cx="60" cy="60" r="54"></circle>
                 <circle class="timer-ring-fg work" id="ring-work" cx="60" cy="60" r="54"></circle>
                 <circle class="timer-ring-dot work" id="dot-work" cx="60" cy="6" r="5"></circle>
             </svg>
-            <div class="big-timer" id="work-timer">00:00</div>
+            <svg class="expired-art" viewBox="0 0 120 120" aria-hidden="true"><circle class="expired-halo" cx="60" cy="60" r="47"/><circle class="expired-inner" cx="60" cy="60" r="46"/><g class="expired-clock" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="33" r="11"/><path d="M60 26 V33 L65 36 M49 20 L43 26 M71 20 L77 26 M53 42 L50 46 M67 42 L70 46"/></g></svg><div class="big-timer" id="work-timer">00:00</div>
         </div>
         <div id="work-reps-info" style="text-align:center; color:var(--blue); font-size:1.1rem; font-weight:700; margin-bottom:12px; display:none;">Цель: <span id="work-reps-target">10 повторений</span></div>
         <div id="work-last-perf" style="display:none; text-align:center; margin:0 0 12px; padding:10px 12px; background:var(--card-2); border:1px solid var(--border-soft); border-radius:var(--r-sm);">
@@ -363,12 +363,17 @@
     </div>
     <div id="phase-rest" style="display:none;">
         <div id="rest-middle-icon" class="rest-icon-display" style="display:none;">💧</div>
-        <div class="timer-ring-wrap" id="rest-ring-wrap">
+        <div class="timer-ring-wrap" id="rest-ring-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><g class="breath-rings" fill="none" stroke="currentColor"><circle cx="60" cy="60" r="30"/><circle cx="60" cy="60" r="39"/><circle cx="60" cy="60" r="46"/></g><path class="stage-symbol" d="M45 33 Q52 25 60 33 T75 33 M45 39 Q52 31 60 39 T75 39" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <svg class="water-timer-art" viewBox="0 0 120 120" aria-hidden="true">
+                <defs><clipPath id="water-timer-clip"><circle cx="60" cy="60" r="47"/></clipPath><linearGradient id="water-drop-gradient" x2="0" y2="1"><stop stop-color="#d5f7ff"/><stop offset="1" stop-color="#4099ed"/></linearGradient></defs>
+                <g clip-path="url(#water-timer-clip)"><g id="water-timer-level"><path class="water-wave back" d="M-120 0 Q-90 -7 -60 0 T0 0 T60 0 T120 0 T180 0 T240 0 V130 H-120Z"/><path class="water-wave front" d="M-120 4 Q-90 11 -60 4 T0 4 T60 4 T120 4 T180 4 T240 4 V130 H-120Z"/></g></g>
+                <path class="water-timer-drop" d="M60 19 C57 27 51 31 51 37 A9 9 0 0 0 69 37 C69 31 63 27 60 19Z" fill="url(#water-drop-gradient)" stroke="#bceaff" stroke-width=".7"/>
+            </svg>
             <svg class="timer-ring" viewBox="0 0 120 120">
                 <circle class="timer-ring-bg" cx="60" cy="60" r="54"></circle>
                 <circle class="timer-ring-fg rest" id="ring-rest" cx="60" cy="60" r="54"></circle>
             </svg>
-            <div class="big-timer" id="rest-timer">00:00</div>
+            <svg class="expired-art" viewBox="0 0 120 120" aria-hidden="true"><circle class="expired-halo" cx="60" cy="60" r="47"/><circle class="expired-inner" cx="60" cy="60" r="46"/><g class="expired-clock" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="33" r="11"/><path d="M60 26 V33 L65 36 M49 20 L43 26 M71 20 L77 26 M53 42 L50 46 M67 42 L70 46"/></g></svg><div class="big-timer" id="rest-timer">00:00</div>
         </div>
         <div class="rest-adjust" id="rest-adjust">
             <button class="btn small ghost" onclick="adjustRest(-30)">-30с</button>
@@ -469,7 +474,7 @@
 <div class="group-body">
 <div class="sound-section"><div class="sound-section-title">Цветовой режим</div><div class="sound-options" id="theme-mode-options"></div></div>
 <div class="sound-section"><label class="sound-section-title" for="appearance-style-options">Стиль оформления</label><select class="select" id="appearance-style-options" onchange="selectAppearanceStyle(this.value)"><option value="original">Оригинальный</option><option value="glass">iOS Glass</option><option value="native">iOS Native</option><option value="fitness">Apple Fitness</option></select><div style="color:var(--muted);font-size:0.8rem;">Меняет только внешний вид. Цветовой режим выбирается отдельно.</div></div>
-<div class="sound-section"><div class="sound-section-title">Размер шрифта</div><div class="sound-options" id="font-size-options"></div></div>
+<div class="sound-section"><label><input type="checkbox" id="stage-motion-option" onchange="selectStageMotion(this.checked)"> Анимации тренировок</label></div><div class="sound-section"><div class="sound-section-title">Размер шрифта</div><div class="sound-options" id="font-size-options"></div></div>
 
 </div>
 </details><details class="settings-group" data-group="home" open="">
@@ -621,7 +626,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.97</strong><br/>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.102</strong><br/>
                 Данные хранятся локально.<br/>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
