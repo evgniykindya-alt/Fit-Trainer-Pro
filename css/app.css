@@ -2832,3 +2832,82 @@ body[data-appearance="native"] #screen-run.stage-expired .timer-ring-fg.danger {
 #screen-run.expired-still .expired-halo {animation-play-state:paused}
 body.stage-motion-off #screen-run .expired-halo {animation:none}
 @media(prefers-reduced-motion:reduce){#screen-run .expired-halo{animation:none}}
+
+/* Match the existing timer's class and inline semantic color overrides. */
+#screen-run .timer-ring-wrap {--stage-clock-color:var(--warn)}
+#screen-run .timer-ring-wrap:has(.big-timer.work-active) {--stage-clock-color:var(--accent)}
+#screen-run .timer-ring-wrap:has(.big-timer.rest-active) {--stage-clock-color:var(--blue)}
+#screen-run .timer-ring-wrap:has(.big-timer.water) {--stage-clock-color:var(--water)}
+#screen-run .timer-ring-wrap:has(.big-timer.warmup) {--stage-clock-color:var(--primary)}
+#screen-run .timer-ring-wrap:has(.big-timer.warmup.done) {--stage-clock-color:var(--accent)}
+#screen-run .timer-ring-wrap:has(.big-timer.overtime) {--stage-clock-color:var(--danger)}
+#screen-run .timer-ring-wrap:has(.big-timer.paused) {--stage-clock-color:var(--warn)}
+#screen-run .timer-ring-wrap:has(.big-timer[style*="color: var(--danger)"]) {--stage-clock-color:var(--danger)}
+#screen-run .timer-ring-wrap:has(.big-timer[style*="color: var(--warn)"]) {--stage-clock-color:var(--warn)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .timer-ring-wrap :is(.stage-art,.water-timer-art,.expired-art) {color:var(--stage-clock-color)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .timer-ring-wrap .water-wave {fill:currentColor}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .timer-ring-wrap .water-timer-drop {fill:currentColor;stroke:currentColor}
+body[data-appearance="glass"] #screen-run .timer-ring-wrap .water-timer-drop {fill:currentColor;fill-opacity:.8;stroke:currentColor}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #water-drop-gradient stop:first-child {stop-color:currentColor;stop-opacity:.45}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #water-drop-gradient stop:last-child {stop-color:currentColor}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-warmup .stage-art path:not(.stage-symbol) {fill:currentColor;opacity:.45}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run.stage-expired :is(#phase-work,#phase-rest) .expired-art {color:var(--stage-clock-color)}
+
+/* Animated lift, scoped to modern themes. */
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-work .stage-symbol {transform-origin:60px 36px;animation:ftDumbbellLift var(--lift-speed,2.8s) ease-in-out infinite}
+body[data-appearance="glass"] {--lift-speed:2.8s;--lift-height:3px;--lift-angle:4deg}
+body[data-appearance="native"] {--lift-speed:3.6s;--lift-height:2px;--lift-angle:0deg}
+body[data-appearance="fitness"] {--lift-speed:1.8s;--lift-height:4px;--lift-angle:5deg}
+@keyframes ftDumbbellLift {0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(calc(-1 * var(--lift-height))) rotate(var(--lift-angle))}}
+
+/* Semantic ring state wins over stage palette; modern themes only. */
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .timer-ring-wrap:has(:is(.timer-ring-fg,.timer-ring-dot).danger:not([style*="display: none"])) {--stage-clock-color:var(--danger)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .timer-ring-wrap:has(:is(.timer-ring-fg,.timer-ring-dot).paused:not([style*="display: none"])) {--stage-clock-color:var(--warn)}
+
+/* 1.2.106 — coordinated stage artwork and controls; optional skins only. */
+.free-rest-art,.modern-finish-title{display:none}
+body[data-appearance="glass"]{--warmup-ink:#b8a2ff;--art-motion:3s;--finish-ink:#43dfb5}
+body[data-appearance="native"]{--warmup-ink:#b39aff;--art-motion:4s;--finish-ink:#34c759}
+body[data-appearance="fitness"]{--warmup-ink:#bf9aff;--art-motion:2.5s;--finish-ink:#c5fa46}
+body.light[data-appearance="glass"],body.light[data-appearance="native"],body.light[data-appearance="fitness"]{--warmup-ink:#7043c8;--finish-ink:#16824e}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run #phase-warmup .timer-ring-wrap{--stage-clock-color:var(--warmup-ink)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run #phase-warmup .timer-ring-wrap:has(.big-timer.done){--stage-clock-color:var(--accent)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run #phase-warmup .timer-ring-wrap:has(.timer-ring-fg.danger:not([style*="display: none"])):not(:has(.big-timer.done)){--stage-clock-color:var(--danger)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run #phase-warmup .timer-ring-wrap:has(.big-timer.paused),body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run #phase-warmup .timer-ring-wrap:has(.timer-ring-dot.paused:not([style*="display: none"])),body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run #phase-warmup .timer-ring-wrap:has(.big-timer[style*="color: var(--warn)"]){--stage-clock-color:var(--warn)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run #phase-warmup .big-timer{color:var(--stage-clock-color)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run #phase-warmup .timer-ring-fg{stroke:var(--stage-clock-color)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run #phase-warmup .timer-ring-dot{fill:var(--stage-clock-color)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-warmup .warmup-flame{transform-box:fill-box;transform-origin:center;animation:ftFlameTogether var(--art-motion) ease-in-out infinite}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-warmup .warmup-flame .flame-outer{opacity:1}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-warmup .warmup-flame .flame-inner{fill:var(--text);opacity:.48}
+@keyframes ftFlameTogether{0%,100%{transform:scale(.96)}50%{transform:scale(1.035)}}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .run-timer-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .run-timer-controls .timer-mute-btn{float:none;margin:0;flex:0 0 54px}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .run-timer-controls #timer-mute-btn{margin-left:auto}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .run-timer-controls:has(#timer-reset-btn[hidden]):has(#timer-mute-btn[style*="display: none"]){display:none}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-rest:is(.free-water,.free-rest) .free-rest-art{display:block;width:min(190px,65vw);margin:16px auto 24px;color:var(--water)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-rest.free-rest .free-rest-art{color:var(--blue)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-rest:is(.free-water,.free-rest) :is(#rest-middle-icon,#rest-ring-wrap){display:none!important}
+.free-rest-art svg{display:block;width:100%}.free-rest-art .free-rest-waves,.free-rest .free-drop{display:none}.free-rest .free-rest-waves{display:block}
+.free-ripples{opacity:.2;transform-origin:center;animation:ftFreeRipple var(--art-motion) ease-in-out infinite}.free-drop{transform-box:fill-box;transform-origin:center;animation:ftFreeFloat var(--art-motion) ease-in-out infinite}.free-wave{animation:ftFreeWave 6s linear infinite}.free-wave.second{animation-direction:reverse;animation-duration:8s}.free-bubble{animation:ftBubble 3s ease-in-out infinite}.free-bubble.second{animation-delay:1s}.free-shine{opacity:.5}.free-rest-waves{animation:ftWaveNudge var(--art-motion) ease-in-out infinite}
+body[data-appearance="native"] .free-shine{opacity:.15}body[data-appearance="native"] .free-ripples{opacity:.12}body[data-appearance="fitness"] .free-ripples{stroke-width:2;opacity:.3}body[data-appearance="fitness"] .free-drop>path:first-child{stroke-width:3}
+@keyframes ftFreeRipple{0%,100%{transform:scale(.93);opacity:.15}50%{transform:scale(1.03);opacity:.28}}@keyframes ftFreeFloat{0%,100%{transform:translateY(0);opacity:.9}50%{transform:translateY(-3px);opacity:1}}@keyframes ftFreeWave{to{transform:translateX(-160px)}}@keyframes ftBubble{0%{transform:translateY(5px);opacity:0}30%{opacity:.6}100%{transform:translateY(-20px);opacity:0}}@keyframes ftWaveNudge{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .water-timer-drop{animation:ftDropBlink var(--art-motion) ease-in-out infinite}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-rest .stage-symbol{animation:ftWaveNudge var(--art-motion) ease-in-out infinite}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .expired-clock{transform-box:fill-box;transform-origin:center;animation:ftClockRock var(--art-motion) ease-in-out infinite}
+@keyframes ftDropBlink{0%,100%{opacity:.85}50%{opacity:1}}@keyframes ftClockRock{0%,100%{transform:rotate(0)}35%{transform:rotate(-5deg)}65%{transform:rotate(5deg)}}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .legacy-finish-title{display:none}body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .modern-finish-title{display:inline;color:var(--finish-ink)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .stage-finish-art{width:150px;color:var(--finish-ink);animation:none}
+.finish-ring{transform:rotate(-90deg);transform-origin:center;stroke-dasharray:100;animation:ftFinishDraw .65s ease-out both}.finish-check{stroke-dasharray:100;animation:ftFinishDraw .4s .6s ease-out both}.finish-particle{opacity:0;animation:ftFinishParticle .6s .9s ease-out both}
+@keyframes ftFinishDraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}@keyframes ftFinishParticle{0%{opacity:0;transform:translateY(8px)}30%{opacity:.85}100%{opacity:0;transform:translateY(-5px)}}
+#screen-run.stage-paused :is(.free-rest-art *,.water-timer-drop){animation-play-state:paused!important}#screen-run.expired-still .expired-clock{animation-play-state:paused!important}
+body.stage-motion-off #screen-run :is(.free-rest-art *,.water-timer-drop,.expired-clock,.stage-finish-art *){animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){#screen-run :is(.free-rest-art *,.water-timer-drop,.expired-clock,.stage-finish-art *){animation:none!important;transition:none!important}}
+/* Water and rest share the clock palette, including warning and pause states. */
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .water-integrated{--stage-clock-color:var(--water)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .water-integrated:has(.timer-ring-fg.danger){--stage-clock-color:var(--danger)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .water-integrated:has(.timer-ring-fg.paused){--stage-clock-color:var(--warn)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .water-integrated .big-timer{color:var(--stage-clock-color)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .water-integrated .timer-ring-fg{stroke:var(--stage-clock-color)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-warmup .stage-art .warmup-flame .flame-outer{opacity:1;fill:currentColor}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-warmup .stage-art .warmup-flame .flame-inner{opacity:.48;fill:var(--text)}
