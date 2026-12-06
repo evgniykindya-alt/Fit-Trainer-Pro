@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.64';
+const APP_VERSION = '1.2.81';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -58,6 +58,9 @@ async function activateWaitingAppUpdate() {
     const reg = swRegistrationGlobal;
     if (!reg || !reg.waiting || !isSafeToApplyAppUpdate()) return false;
     try {
+        if (historyStoreFailed || importInProgress) return false;
+        if (historyStoreReady) await FTHistoryStore.flush();
+        if (!isSafeToApplyAppUpdate()) return false;
         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
         return true;
     } catch (e) {
@@ -577,7 +580,7 @@ function getEffectiveSetting(key) { return FTCore.effective(runState?.workout, D
 /** Нормализация названия упражнения для сопоставления в истории/PR */
 function weightUnitLabel() { return 'кг'; }
 function isWeightRounded() {
-    return !!(typeof DB !== 'undefined' && DB.settings && DB.settings.roundWeight);
+    return !!(typeof DB !== 'undefined' && DB.settings && (runState?.workout?.quickStart ? getEffectiveSetting('roundWeight') : DB.settings.roundWeight));
 }
 /** Квантование веса при сохранении: округление вкл → 0.1; выкл → 0.001 */
 function quantizeWeight(kg) {
@@ -1335,6 +1338,7 @@ async function initHistoryStorage() {
         importStaging = true;
         try { validateAndMigrateDB(); await FTHistoryStore.writeAll(DB); } finally { importStaging = false; }
         historyStoreReady = true;
+        if (FTHistoryStore.isFallback()) showToast("⚠️ Используется резервное локальное хранилище", 8000);
         try { await initAuxLogs(); } catch(e) { console.error("Auxiliary storage", e); }
         invalidateActivityCache();
     } catch(e) {
@@ -1345,13 +1349,15 @@ async function initHistoryStorage() {
     applyTheme(); applyFontSize(); applyCompactWorkouts(); applyHomeMenuVisibility();
 }
 function saveDB(key) {
-    if (importStaging) return;
+    if (importStaging) return Promise.resolve(false);
     if (key === 'history') invalidateActivityCache();
     if (historyStoreReady) {
-        return FTHistoryStore.write(key, DB[key]).catch(e => { showToast('⚠️ Данные не сохранены. Экспортируйте резервную копию.', 8000); });
+        return FTHistoryStore.write(key, DB[key]).then(() => true, e => { console.error(e); showToast(e.conflict ? '⚠️ Данные изменены в другой вкладке. Экспортируйте копию перед перезагрузкой.' : '⚠️ Данные не сохранены. Экспортируйте резервную копию.', 8000); return false; });
     }
-    if (historyStoreFailed) { showToast('⚠️ Хранилище недоступно. Экспортируйте данные.', 6000); return; }
-    if (!Storage.set('ft_' + key, DB[key])) showToast('⚠️ Не удалось сохранить. Сделайте резервную копию.', 6000);
+    if (historyStoreFailed) { showToast('⚠️ Хранилище недоступно. Экспортируйте данные.', 6000); return Promise.resolve(false); }
+    const ok = Storage.set('ft_' + key, DB[key]);
+    if (!ok) showToast('⚠️ Не удалось сохранить. Сделайте резервную копию.', 6000);
+    return Promise.resolve(ok);
 }
 
 const DAY_KEYS = ['mon','tue','wed','thu','fri','sat','sun'];
@@ -2096,17 +2102,17 @@ function cleanButtonText(text) {
     return String(text).replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2190}-\u{21FF}\u{2900}-\u{297F}]/gu, '').replace(/[^\p{L}\p{N}\s.,!?+\-]/gu, '').replace(/\s+/g, ' ').trim();
 }
 function speakButton(text) {
-    if (!DB.settings.announceButtons || !isVoiceMode() || !('speechSynthesis' in window) || (runState && runState.isMuted)) return;
+    if (!getEffectiveSetting('announceButtons') || !isVoiceMode() || !('speechSynthesis' in window) || (runState && runState.isMuted)) return;
     const clean = cleanButtonText(text); if (!clean) return;
     try {
         speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(clean.substring(0, 50));
-        applyVoiceToUtterance(u); u.rate = Math.min((DB.settings.voiceRate || 1) * 1.25, 2);
+        applyVoiceToUtterance(u); u.rate = Math.min((getEffectiveSetting('voiceRate') || 1) * 1.25, 2);
         speechSynthesis.speak(u);
     } catch(e) {}
 }
 document.addEventListener('click', (e) => {
-    if (!DB.settings.announceButtons || !isVoiceMode()) return;
+    if (!getEffectiveSetting('announceButtons') || !isVoiceMode()) return;
     if (!runState || runState.phase === 'finish') return;
     if (runState.isMuted) return;
     const runScreen = document.getElementById('screen-run');
@@ -2202,15 +2208,15 @@ let runStateSaveQuotaRetryDone = false;
 
 function saveRunState() {
     if (!runState || runState.phase === 'finish') return;
-    let savedAtTs = Date.now();
-    if (document.visibilityState === 'hidden' && hiddenAt > 0) savedAtTs = hiddenAt;
+    const savedAtTs = Date.now();
     const snapshot = {
         workoutId: runState.workout.id, workoutName: runState.workout.name,
-        returnOrigin: runState.returnOrigin,
+        returnOrigin: runState.returnOrigin ? JSON.parse(JSON.stringify(runState.returnOrigin)) : null,
         index: runState.index, phase: runState.phase,
-        progressionSeen: runState.progressionSeen || [],
+        progressionSeen: [...(runState.progressionSeen || [])],
         resetCountdownPhase: runState.resetCountdownPhase || null,
-        countdownValue: runState.phase === 'countdown' ? Math.max(1, runState.countdownInterval ? Math.ceil((runState.countdownEndsAt-nowMs())/1000) : runState.countdownValue || 1) : null,
+        countdownValue: runState.phase === 'countdown' ? Math.max(0, Math.ceil(FTRunJournal.countdownRemaining(runState, savedAtTs)/1000)) : null,
+        countdownRemainingMs: runState.phase === 'countdown' ? FTRunJournal.countdownRemaining(runState, savedAtTs) : null,
         workDuration: runState.workDuration,
         currentSet: runState.currentSet || 1,
         restPhase: runState.restPhase || null,
@@ -2225,20 +2231,22 @@ function saveRunState() {
         warmupMode: runState.warmupMode || 'timer',
         warmupSeconds: runState.warmupSeconds || 0,
         warmupDuration: runState.warmupDuration || 0,
-        warmupElapsedBeforePause: getCurrentElapsed('warmup'),
+        warmupElapsedBeforePause: FTRunJournal.elapsed(runState, 'warmup', savedAtTs),
         startTime: runState.startTime instanceof Date ? runState.startTime.getTime() : (runState.startTime || Date.now()),
         totalWorkTime: runState.totalWorkTime,
         exerciseTimes: [...(runState.exerciseTimes || [])],
         lastFinishedWorkElapsed: runState.lastFinishedWorkElapsed,
-        workElapsedBeforePause: getCurrentElapsed('work'),
-        restElapsedBeforePause: getCurrentElapsed('rest'),
+        workElapsedBeforePause: FTRunJournal.elapsed(runState, 'work', savedAtTs),
+        restElapsedBeforePause: FTRunJournal.elapsed(runState, 'rest', savedAtTs),
         restDuration: runState.restDuration, restFinished: runState.restFinished,
+        restBeepPlayed: !!runState.restBeepPlayed,
         restBannerMode: !!runState.restBannerMode,
         timerFinished: !!runState.timerFinished,
+        timerBeepPlayed: !!runState.timerBeepPlayed,
         isMuted: runState.isMuted || false,
         isDeload: runState.isDeload || false,
         deloadPercent: runState.deloadPercent || 35,
-        removedExercises: runState._removedExercises || [],
+        removedExercises: JSON.parse(JSON.stringify(runState._removedExercises || [])),
         isTemp: !!runState.isTemp,
         // Для быстрых стартов сохраняем полный объект тренировки (её нет в DB.workouts)
         workoutSnapshot: JSON.parse(JSON.stringify(runState.workout)),
@@ -2257,7 +2265,7 @@ async function initRunJournal() {
     if (activeRunJournal) await FTHistoryStore.write('activeRun', activeRunJournal);
 }
 function persistRunJournal(snapshot) {
-    activeRunJournal = FTRunJournal.next(activeRunJournal || readLocalRunJournal(), snapshot);
+    activeRunJournal = FTRunJournal.next(FTRunJournal.latest(activeRunJournal, readLocalRunJournal()), snapshot);
     let localOK = false;
     try { localStorage.setItem(RUN_STATE_KEY, JSON.stringify(activeRunJournal)); localOK = true; } catch(e) {}
     const warn = () => { if (!runStateSaveQuotaRetryDone) { runStateSaveQuotaRetryDone = true; showToast('⚠️ Не удалось сохранить текущую тренировку. История не удалена.', 6000); } };
@@ -2266,7 +2274,7 @@ function persistRunJournal(snapshot) {
     else if (!localOK) warn();
 }
 function clearSavedRunState() { if (loadSavedRunState()) persistRunJournal(null); }
-function loadSavedRunState() { return (activeRunJournal || readLocalRunJournal())?.snapshot || null; }
+function loadSavedRunState() { return FTRunJournal.latest(activeRunJournal, readLocalRunJournal())?.snapshot || null; }
 
 let notifGrabberBound = false;
 function cleanupDismissedNotifications() {
@@ -2681,9 +2689,12 @@ async function offerResumeSavedSession() {
     updateNotifGrabber();
 }
 function restoreRunState(saved) {
-    const source = saved.workoutSnapshot || DB.workouts.find(w => w.id === saved.workoutId);
+    const source = saved.workoutSnapshot || DB.workouts.find(w => String(w.id) === String(saved.workoutId));
     let workout = source ? JSON.parse(JSON.stringify(source)) : null;
-    if (!workout) { clearSavedRunState(); return; }
+    if (!workout || !FTCore.workoutValid(workout) || !FTRunJournal.validSnapshot(saved, workout)) { showToast('⚠️ Не удалось восстановить тренировку: сохранённые данные некорректны', 6000); return; }
+    stopTickInterval();
+    if (runState?.countdownInterval) clearInterval(runState.countdownInterval);
+    stopRestAlarm(); stopExerciseAlarm();
     let restoredPhase = saved.phase, restoredWarmupFinished = false, restoredWarmupPaused = false;
     if (saved.phase === 'warmup') {
         if (saved.warmupFinished) { restoredPhase = 'warmup'; restoredWarmupFinished = true; }
@@ -2702,25 +2713,26 @@ function restoreRunState(saved) {
         warmupElapsedBeforePause: saved.warmupElapsedBeforePause || 0,
         warmupPaused: restoredWarmupPaused, warmupStartTime: null,
         countdownInterval: null, restOvertimeInterval: null, tickInterval: null,
-        workStartTime: null, workDuration: FTCore.workDuration(workout.exercises[saved.index || 0]), workElapsedBeforePause: saved.workElapsedBeforePause || 0, workPaused: true,
+        workStartTime: null, workDuration: FTRunJournal.duration(saved.workDuration, FTCore.workDuration(workout.exercises[saved.index || 0])), workElapsedBeforePause: saved.workElapsedBeforePause || 0, workPaused: true,
         restStartTime: null, restElapsedBeforePause: saved.restElapsedBeforePause || 0, restPaused: true,
-        restDuration: saved.restDuration || 0, restBeepPlayed: true,
+        restDuration: saved.restDuration || 0, restBeepPlayed: saved.restBeepPlayed ?? true,
         restFinished: !!saved.restFinished, restOvertime: 0,
         restBannerMode: !!saved.restBannerMode,
         timerFinished: !!saved.timerFinished,
+        timerBeepPlayed: !!saved.timerBeepPlayed,
         startTime: new Date(saved.startTime || Date.now()),
         totalWorkTime: saved.totalWorkTime || 0,
         lastFinishedWorkElapsed: saved.lastFinishedWorkElapsed || 0,
         exerciseTimes: saved.exerciseTimes ? [...saved.exerciseTimes] : [],
-        lastBeepTargetTime: undefined, setFinishing: false, countdownValue: saved.countdownValue || 3,
+        lastBeepTargetTime: undefined, setFinishing: false, countdownValue: saved.countdownValue ?? 3,
         progressionSeen: saved.progressionSeen || [],
-        resetCountdownPhase: saved.resetCountdownPhase || null, countdownRestored: saved.phase === 'countdown',
+        resetCountdownPhase: saved.resetCountdownPhase || null, countdownRestored: saved.phase === 'countdown', countdownRemainingMs: FTRunJournal.duration(saved.countdownRemainingMs, (saved.countdownValue ?? 3)*1000),
         workoutNameAnnounced: true, _flowStarting: false,
         isMuted: saved.isMuted || false,
         isDeload: saved.isDeload || false,
         deloadPercent: saved.deloadPercent || 35,
         _removedExercises: saved.removedExercises || [],
-        isTemp: !!(saved.isTemp || !DB.workouts.some(w => w.id === saved.workoutId))
+        isTemp: !!(saved.isTemp || !DB.workouts.some(w => String(w.id) === String(saved.workoutId)))
     };
     if (runState.countdownInterval) { try { clearInterval(runState.countdownInterval); } catch(e) {} runState.countdownInterval = null; }
     document.getElementById('run-title').innerText = workout.name;
@@ -2777,7 +2789,7 @@ let workoutsSelectedIds = new Set();
 
 let wakeLockSentinel = null;
 async function acquireWakeLock() {
-    if (!DB.settings.wakeLock) return;
+    if (!(runState?.workout?.quickStart ? getEffectiveSetting('wakeLock') : DB.settings.wakeLock)) return;
     if (!('wakeLock' in navigator)) return;
     try { wakeLockSentinel = await navigator.wakeLock.request('screen'); wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; }); } catch(e) {}
 }
@@ -2911,6 +2923,7 @@ function pauseRunForSettings() {
     if (runState.phase === 'rest' && !runState.restPaused) { pauseTimer('rest'); p.pausedRest = true; if (runState.restFinished) stopRestAlarm(); }
     if (runState.phase === 'warmup' && !runState.warmupPaused && !runState.warmupFinished) { pauseTimer('warmup'); p.pausedWarmup = true; }
     if (runState.phase === 'countdown' && !runState.countdownRestored) {
+        runState.countdownRemainingMs = FTRunJournal.countdownRemaining(runState, nowMs());
         // Зафиксировать оставшееся по wall-clock перед паузой
         if (runState.countdownEndsAt) {
             runState.countdownValue = Math.max(0, Math.ceil((runState.countdownEndsAt - nowMs()) / 1000));
@@ -2933,33 +2946,7 @@ function resumeRunAfterSettings() {
     if (p.pausedRest && runState.phase === 'rest') { resumeTimer('rest'); if (runState.restFinished) startRestAlarm(); }
     if (p.pausedWarmup && runState.phase === 'warmup') resumeTimer('warmup');
     if (p.pausedCountdown && runState.phase === 'countdown') {
-        // Возобновляем отсчёт от оставшихся секунд (wall-clock)
-        const left = Math.max(1, runState.countdownValue || 1);
-        runState.countdownEndsAt = nowMs() + left * 1000;
-        runState._countdownLastSpoken = left;
-        clearInterval(runState.countdownInterval);
-        const tickCountdown = () => {
-            if (!runState || runState.phase !== 'countdown') { clearInterval(runState.countdownInterval); runState.countdownInterval = null; return; }
-            if (runState._menuOpen) return;
-            const leftMs = (runState.countdownEndsAt || 0) - nowMs();
-            const cur = Math.max(0, Math.ceil(leftMs / 1000));
-            if (cur !== runState.countdownValue) {
-                runState.countdownValue = cur;
-                if (cur > 0 && cur <= 3 && runState._countdownLastSpoken !== cur) {
-                    runState._countdownLastSpoken = cur;
-                    if (isVoiceMode() && !runState.isMuted) speakCritical(String(cur));
-                    else if (!runState.isMuted) playBeep(600, 0.1);
-                }
-                renderRun();
-            }
-            if (leftMs <= 0) {
-                clearInterval(runState.countdownInterval);
-                runState.countdownInterval = null;
-                if (isVoiceMode() && !runState.isMuted) scheduleCountdownStart(500);
-                else { if (!runState.isMuted) playBeep(900, 0.3); scheduleCountdownStart(300); }
-            }
-        };
-        runState.countdownInterval = setInterval(tickCountdown, 100);
+        startCountdown(FTRunJournal.countdownRemaining(runState, nowMs()) / 1000);
     }
     saveRunState();
     renderRun();
@@ -6058,17 +6045,8 @@ function restartTicker() {
 function stopTickInterval() { if (runState && runState.tickInterval) { clearInterval(runState.tickInterval); runState.tickInterval = null; } }
 // После фона / блокировки экрана сразу догоняем UI по реальному времени
 if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => {
-        if (!runState || runState.phase === 'finish') return;
-        if (document.visibilityState === 'visible') {
-            restartTicker();
-            try { renderRun(); } catch (e) { try { updateTimersUI(); } catch (e2) {} }
-        } else {
-            // Реже тикаем в фоне, но не останавливаем — нужен onRestFinished / onWarmupFinished
-            restartTicker();
-            try { saveRunState(); } catch (e) {}
-        }
-    });
+    window.addEventListener('pagehide', () => { if (runState && runState.phase !== 'finish') saveRunState(); });
+    document.addEventListener('freeze', () => { if (runState && runState.phase !== 'finish') saveRunState(); });
     window.addEventListener('pageshow', () => {
         if (!runState || runState.phase === 'finish') return;
         restartTicker();
@@ -6126,7 +6104,7 @@ function startTimer(type, duration) {
     ensureTicker(); updateTimersUI();
 }
 function pauseTimer(type) {
-    const e = getCurrentElapsed(type);
+    const e = FTRunJournal.elapsed(runState, type, nowMs());
     runState[`${type}ElapsedBeforePause`] = e;
     runState[`${type}StartTime`] = null;
     runState[`${type}Paused`] = true;
@@ -6145,15 +6123,7 @@ function stopTimer(type) {
     runState.lastBeepTargetTime = undefined;
 }
 function getCurrentElapsed(type) {
-    const s = runState; if (!s) return 0;
-    if (s[`${type}Paused`]) return Math.max(0, Math.floor(s[`${type}ElapsedBeforePause`] || 0));
-    const st = s[`${type}StartTime`];
-    const bp = s[`${type}ElapsedBeforePause`] || 0;
-    if (!st) return Math.max(0, Math.floor(bp));
-    // Wall-clock: не зависит от частоты setInterval и троттлинга вкладки
-    const delta = nowMs() - st;
-    if (!Number.isFinite(delta) || delta < 0) return Math.max(0, Math.floor(bp));
-    return Math.max(0, Math.floor(bp + delta / 1000));
+    return runState ? Math.floor(FTRunJournal.elapsed(runState, type, nowMs())) : 0;
 }
 function getRemainingTime(type) { return Math.max(0, (runState[`${type}Duration`] || 0) - getCurrentElapsed(type)); }
 function getOvertime(type) { return Math.max(0, getCurrentElapsed(type) - (runState[`${type}Duration`] || 0)); }
@@ -6222,7 +6192,7 @@ async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
                     clearSavedRunState(); disableExitProtection();
                     showToast('▶ Новая тренировка');
                 }
-                else if (choice === 'cancel') { clearSavedRunState(); if (runState) { stopTickInterval(); stopRestAlarm(); stopExerciseAlarm(); releaseWakeLock(); runState = null; } disableExitProtection(); showToast('❌ Тренировка отменена'); return; }
+                else if (choice === 'cancel') { return; }
                 else { return; }
             } else clearSavedRunState();
         }
@@ -6333,6 +6303,12 @@ function showStartNewConfirm(saved, age) {
         setupSideSwipe(overlay.querySelector('.notif-side-sheet'), overlay, () => finish('cancel'));
     });
 }
+function scheduleReadyFlow(delay, fromAuto = true) {
+    const session = runState, index = session?.index, element = session?.workout.exercises[index];
+    setTimeout(() => {
+        if (FTRunJournal.readyTargetMatches(runState, session, index, element)) beginCurrentElementFlow(fromAuto);
+    }, delay);
+}
 function beginCurrentElementFlow(fromAuto = false) {
     if (!runState) return;
     if (runState.phase !== 'ready') return;
@@ -6342,7 +6318,7 @@ function beginCurrentElementFlow(fromAuto = false) {
     if (!runState.workoutNameAnnounced) {
         runState.workoutNameAnnounced = true;
         const announceName = getEffectiveSetting('announceWorkoutName');
-        const wName = String(runState.workout.name || '').trim();
+        const wName = FTCore.spokenName(runState.workout.name);
         if (announceName && wName && isVoiceMode() && ('speechSynthesis' in window) && !runState.isMuted) {
             runState._flowStarting = true;
             const readyEl = document.getElementById('phase-ready');
@@ -6352,7 +6328,8 @@ function beginCurrentElementFlow(fromAuto = false) {
                 const u = new SpeechSynthesisUtterance(wName);
                 applyVoiceToUtterance(u);
                 let proceeded = false;
-                const proceed = () => { if (proceeded) return; proceeded = true; if (!runState) return; runState._flowStarting = false; proceedWithElement(fromAuto); };
+                const session = runState, index = session.index, element = session.workout.exercises[index];
+                const proceed = () => { if (proceeded) return; proceeded = true; session._flowStarting = false; if (!FTRunJournal.readyTargetMatches(runState, session, index, element)) return; proceedWithElement(fromAuto); };
                 u.onend = proceed; u.onerror = proceed; setTimeout(proceed, 4000);
                 speechSynthesis.speak(u);
                 return;
@@ -6367,7 +6344,7 @@ async function proceedWithElement(fromAuto) {
     const el = runState.workout.exercises[runState.index];
     if (!el) { showFinishScreen(); return; }
     if (el.kind === 'warmup') {
-        if (fromAuto && getEffectiveSetting('skipWarmup')) { runState.index++; runState.phase = 'ready'; if (runState.index >= runState.workout.exercises.length) { showFinishScreen(); return; } renderRun(); if (runState.workout.autoStart) setTimeout(() => beginCurrentElementFlow(true), 300); return; }
+        if (fromAuto && getEffectiveSetting('skipWarmup')) { runState.index++; runState.phase = 'ready'; if (runState.index >= runState.workout.exercises.length) { showFinishScreen(); return; } renderRun(); if (runState.workout.autoStart) scheduleReadyFlow(300); return; }
         beginWarmupPhase(el);
     } else if (el.kind === 'rest') { beginRestPhase(el); }
     else {
@@ -6430,7 +6407,7 @@ function finishWarmupEarly() {
     saveRunState();
     if (runState.index >= runState.workout.exercises.length) { showFinishScreen(); return; }
     renderRun();
-    if (runState.workout.autoStart) setTimeout(() => beginCurrentElementFlow(true), getAutoAdvanceDelay());
+    if (runState.workout.autoStart) scheduleReadyFlow(getAutoAdvanceDelay());
 }
 async function skipWarmupElement() {
     if (!runState) return;
@@ -6446,7 +6423,7 @@ async function skipWarmupElement() {
     saveRunState();
     if (runState.index >= runState.workout.exercises.length) { showFinishScreen(); return; }
     renderRun();
-    if (runState.workout.autoStart) setTimeout(() => beginCurrentElementFlow(true), getAutoAdvanceDelay());
+    if (runState.workout.autoStart) scheduleReadyFlow(getAutoAdvanceDelay());
 }
 function confirmWarmupFinished() {
     if (!runState || runState.phase !== 'warmup') return;
@@ -6457,31 +6434,36 @@ function confirmWarmupFinished() {
     saveRunState();
     if (runState.index >= runState.workout.exercises.length) { showFinishScreen(); return; }
     renderRun();
-    if (runState.workout.autoStart) setTimeout(() => beginCurrentElementFlow(true), getAutoAdvanceDelay());
+    if (runState.workout.autoStart) scheduleReadyFlow(getAutoAdvanceDelay());
 }
 function resumeSavedCountdown() {
     if (!runState || !runState.countdownRestored) return;
-    unlockAudio(); const left = runState.countdownValue; runState.countdownRestored = false; startCountdown(left);
+    unlockAudio(); const left = FTRunJournal.countdownRemaining(runState, nowMs()) / 1000; runState.countdownRestored = false; startCountdown(left);
 }
-function scheduleCountdownStart(delay) { const session=runState, deadline=session?.countdownEndsAt; setTimeout(()=>{if(runState===session && session.phase==='countdown' && session.countdownEndsAt===deadline && !session.countdownRestored) startExerciseNow();},delay); }
+function scheduleCountdownStart(delay) { const session=runState, token=session?.countdownToken; setTimeout(()=>{if(runState===session && FTRunJournal.countdownTokenMatches(session, token)) startExerciseNow();},delay); }
 function startCountdown(remaining) {
+    clearInterval(runState.countdownInterval);
+    runState.countdownToken = (runState.countdownToken || 0) + 1;
     runState.phase = 'countdown';
-    const total = remaining || getEffectiveSetting('countdownDuration') || 3;
-    runState.countdownValue = total;
+    const total = remaining ?? (getEffectiveSetting('countdownDuration') || 3);
+    runState.countdownRestored = false;
+    runState.countdownRemainingMs = null;
+    runState.countdownValue = Math.ceil(total);
     // Дедлайн по wall-clock — не плывёт из‑за setInterval / фона
     runState.countdownEndsAt = nowMs() + total * 1000;
-    runState._countdownLastSpoken = total;
+    runState._countdownLastSpoken = Math.ceil(total);
     saveRunState(); renderRun();
-    if (isVoiceMode() && !runState.isMuted) speakCritical(String(total));
-    else if (!runState.isMuted && total <= 3) playBeep(600, 0.1);
+    if (total > 0 && isVoiceMode() && !runState.isMuted) speakCritical(String(Math.ceil(total)));
+    else if (!runState.isMuted && total > 0 && total <= 3) playBeep(600, 0.1);
     clearInterval(runState.countdownInterval);
+    const session = runState, token = session.countdownToken;
     const tickCountdown = () => {
-        if (!runState || runState.phase !== 'countdown') {
-            clearInterval(runState.countdownInterval);
-            runState.countdownInterval = null;
+        if (runState !== session || session.phase !== 'countdown' || session.countdownToken !== token) {
+            clearInterval(interval);
+            if (session.countdownInterval === interval) session.countdownInterval = null;
             return;
         }
-        if (runState._menuOpen) return;
+        if (runState._menuOpen || runState._queueEditing) return;
         const leftMs = (runState.countdownEndsAt || 0) - nowMs();
         const left = Math.max(0, Math.ceil(leftMs / 1000));
         if (left !== runState.countdownValue) {
@@ -6500,7 +6482,8 @@ function startCountdown(remaining) {
             else { if (!runState.isMuted) playBeep(900, 0.3); scheduleCountdownStart(300); }
         }
     };
-    runState.countdownInterval = setInterval(tickCountdown, 100);
+    const interval = setInterval(tickCountdown, 100);
+    runState.countdownInterval = interval;
 }
 
 function speakTimerDuration(sec) {
@@ -6606,7 +6589,7 @@ function beginRestPhase(restEl) {
     if (runState.restBannerMode) saveRunState();
 }
 function toggleWorkPause() {
-    if (runState.workPaused) { unlockAudio(); resumeTimer('work'); announceResume(); if (runState.timerFinished && getEffectiveSetting('continuousBeep')) startExerciseAlarm(); }
+    if (runState.workPaused) { unlockAudio(); resumeTimer('work'); announceResume(); if (runState.timerFinished) { if (getEffectiveSetting('continuousBeep')) startExerciseAlarm(); else scheduleFinishedExercise(); } }
     else { pauseTimer('work'); announcePause(); stopExerciseAlarm(); }
     saveRunState(); renderRun();
 }
@@ -6709,7 +6692,7 @@ function advanceAfterExercise() {
     saveRunState();
     if (runState.index >= runState.workout.exercises.length) { showFinishScreen(); return; }
     renderRun();
-    if (runState.workout.autoStart) setTimeout(() => beginCurrentElementFlow(true), getAutoAdvanceDelay());
+    if (runState.workout.autoStart) scheduleReadyFlow(getAutoAdvanceDelay());
 }
 let skipExerciseInProgress = false;
 async function skipExercise() {
@@ -6744,7 +6727,7 @@ async function skipExercise() {
         saveRunState();
         if (runState.index >= runState.workout.exercises.length) { showFinishScreen(); return; }
         renderRun();
-        if (runState.workout.autoStart) setTimeout(() => beginCurrentElementFlow(true), getAutoAdvanceDelay());
+        if (runState.workout.autoStart) scheduleReadyFlow(getAutoAdvanceDelay());
         showUndoToast('Упражнение пропущено', () => {
             if (!runState) { showToast('Тренировка уже завершена'); return; }
             if (runState.index !== savedIdx + 1) { showToast('Уже перешли дальше'); return; }
@@ -6788,7 +6771,7 @@ function skipRest() {
     saveRunState();
     if (runState.index >= runState.workout.exercises.length) { showFinishScreen(); return; }
     renderRun();
-    if (runState.workout.autoStart) setTimeout(() => beginCurrentElementFlow(true), getAutoAdvanceDelay());
+    if (runState.workout.autoStart) scheduleReadyFlow(getAutoAdvanceDelay());
 }
 function beginBetweenSets() {
     runState.phase = 'work'; runState.workPaused = false;
@@ -6804,7 +6787,7 @@ function confirmRestFinished() {
     saveRunState();
     if (runState.index >= runState.workout.exercises.length) { showFinishScreen(); return; }
     renderRun();
-    if (runState.workout.autoStart) setTimeout(() => beginCurrentElementFlow(true), getAutoAdvanceDelay());
+    if (runState.workout.autoStart) scheduleReadyFlow(getAutoAdvanceDelay());
 }
 function confirmBanner() { confirmRestFinished(); }
 function onRestFinished() {
@@ -6877,8 +6860,7 @@ function undoLastElement() {
     runState.timerFinished = false;
     runState.phase = 'ready';
     saveRunState(); renderRun();
-    const targetIndex = prev;
-    setTimeout(() => { if (runState && runState.phase === 'ready' && runState.index === targetIndex) { unlockAudio(); proceedWithElement(false); } }, 100);
+    scheduleReadyFlow(100, false);
 }
 
 function _updateWorkTimerRing(el, t) {
@@ -6963,7 +6945,8 @@ function _updateRestRing() {
 function updateTimersUI() {
     syncTimerResetButton();
     if (!runState) return;
-    const { phase } = runState;
+    const session = runState;
+    const { phase } = session;
     const workEl = runState.workout.exercises[runState.index];
     const isWorkTimer = (phase === 'work' && workEl && workEl.type === 'timer');
     if (getEffectiveSetting('minuteBeep') && (phase === 'work' || (phase === 'rest' && !runState.restBannerMode) || phase === 'warmup')) {
@@ -7034,7 +7017,7 @@ function updateTimersUI() {
     } else if (phase === 'rest' && !runState.restBannerMode) {
         _updateRestRing();
     }
-    if (document.visibilityState === 'hidden') return;
+    if (runState !== session || runState.phase !== phase) return;
     saveCounter++;
     if (saveCounter % 20 === 0) {
         const phaseKey = phase === 'warmup' ? 'warmupPaused' : phase === 'work' ? 'workPaused' : phase === 'rest' ? 'restPaused' : null;
@@ -7043,6 +7026,14 @@ function updateTimersUI() {
     }
 }
 
+function scheduleFinishedExercise() {
+    const session = runState;
+    const index = session.index, set = session.currentSet, start = session.workStartTime;
+    setTimeout(() => {
+        if (!FTRunJournal.finishedTargetMatches(runState, session, index, set, start) || finishExerciseInProgress) return;
+        Promise.resolve(finishExercise()).catch(() => showToast('⚠️ Не удалось завершить упражнение. Повторите вручную.'));
+    }, 1200);
+}
 function onExerciseTimerFinished() {
     if (!runState || runState.phase !== 'work' || runState.timerFinished) return;
     if (getEffectiveSetting('continuousBeep')) {
@@ -7052,16 +7043,14 @@ function onExerciseTimerFinished() {
         updateTimersUI();
         setRingProgress('ring-work', 1, 'danger');
         renderRun();
+        saveRunState();
     } else {
         runState.timerFinished = true;
         playEndBeep();
         if (isVoiceMode()) { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} speakCritical('упражнение сделано'); }
         if (navigator.vibrate && !runState.isMuted) navigator.vibrate([200, 100, 200]);
-        setTimeout(() => {
-            if (runState && runState.phase === 'work' && runState.timerFinished && !finishExerciseInProgress) {
-                Promise.resolve(finishExercise()).finally(() => { if (runState) runState.timerFinished = false; });
-            }
-        }, 1200);
+        saveRunState();
+        scheduleFinishedExercise();
     }
 }
 function elapsedMinutesText(n) { if (n === 1) return 'минута'; return n + ' ' + pluralMinutes(n); }
@@ -7362,13 +7351,15 @@ function hideAllPhases() {
 }
 async function confirmExit() {
     if (!runState || runState.phase === 'finish') { goAfterRunEnd(); return true; }
+    const exitingSession = runState;
     // Pause timers while confirmation dialog is open (same behaviour as run menu / three-dots)
     let pausedWork = false, pausedRest = false, pausedWarmup = false, pausedCountdown = false;
     if (runState.phase === 'work' && !runState.workPaused) { pauseTimer('work'); pausedWork = true; }
     if (runState.phase === 'rest' && !runState.restPaused && !runState.restBannerMode) { pauseTimer('rest'); pausedRest = true; }
     if (runState.phase === 'warmup' && !runState.warmupPaused && !runState.warmupFinished) { pauseTimer('warmup'); pausedWarmup = true; }
-    if (runState.phase === 'countdown' && runState.countdownInterval) {
-        runState.countdownValue = Math.max(1, Math.ceil((runState.countdownEndsAt-nowMs())/1000));
+    if (runState.phase === 'countdown' && !runState.countdownRestored) {
+        runState.countdownRemainingMs = FTRunJournal.countdownRemaining(runState, nowMs());
+        runState.countdownValue = Math.max(0, Math.ceil((runState.countdownEndsAt-nowMs())/1000));
         try { clearInterval(runState.countdownInterval); } catch(e) {}
         runState.countdownInterval = null;
         pausedCountdown = true;
@@ -7378,7 +7369,9 @@ async function confirmExit() {
         runState._menuOpen = true; // визуально «на паузе»
         renderRun();
     }
+    saveRunState();
     const ok = await customConfirm('Выйти из тренировки?\n\nПрогресс сохранится.', { title: 'Выйти из тренировки?', okText: '← Выйти', cancelText: 'Остаться', danger: true });
+    if (runState !== exitingSession) return false;
     // Resume if user chose to stay
     if (!ok) {
         if (runState && runState._exitConfirmPaused) {
@@ -7389,7 +7382,7 @@ async function confirmExit() {
             if (p.pausedRest && runState.phase === 'rest') resumeTimer('rest');
             if (p.pausedWarmup && runState.phase === 'warmup') resumeTimer('warmup');
             if (p.pausedCountdown && runState.phase === 'countdown') {
-                startCountdown(Math.max(1,runState.countdownValue));
+                startCountdown(FTRunJournal.countdownRemaining(runState, nowMs()) / 1000);
             }
             saveRunState();
             renderRun();
@@ -7507,23 +7500,10 @@ function applyQuickStartCollapsed() {
 
 // Независимые параметры раздела «Быстрый старт».
 function getQuickStartSettings() {
-    if (!DB.settings.quickStartPrefs || typeof DB.settings.quickStartPrefs !== 'object') {
-        DB.settings.quickStartPrefs = {
-            profile: 'standard', autoStart: true, countdown: !!DB.settings.countdown,
-            countdownDuration: DB.settings.countdownDuration || 3,
-            soundMode: DB.settings.soundMode || 'beep', voiceRate: DB.settings.voiceRate || 1,
-            voiceURI: DB.settings.voiceURI || null, alarmSound: DB.settings.alarmSound || 'alarm',
-            announceNumbers: DB.settings.announceNumbers !== false,
-            announceWorkoutName: DB.settings.announceWorkoutName !== false,
-            continuousBeep: false, overtimeStopwatch: false, finalWarnSeconds: 5, minuteBeep: false,
-            minuteBeepInterval: DB.settings.minuteBeepInterval || 60,
-            showStartTime: !!DB.settings.showStartTime
-        };
-        saveDB('settings');
-    }
-    const q = DB.settings.quickStartPrefs;
-    const defaults = { profile:'standard', autoStart:true, countdown:false, countdownDuration:3, soundMode:'beep', voiceRate:1, voiceURI:null, alarmSound:'alarm', announceNumbers:true, announceWorkoutName:true, announceExerciseName:true, announceExerciseGoal:true, announceRestName:true, askReps:true, askWeight:false, continuousBeep:false, overtimeStopwatch:false, finalWarnSeconds:5, minuteBeep:false, minuteBeepInterval:60, showStartTime:false };
-    Object.keys(defaults).forEach(k => { if (q[k] === undefined) q[k] = defaults[k]; });
+    const old = DB.settings.quickStartPrefs;
+    const q = FTCore.quickPrefs(old);
+    DB.settings.quickStartPrefs = q;
+    if (JSON.stringify(old) !== JSON.stringify(q)) saveDB('settings');
     if (![0,5,10,15,20,30].includes(Number(q.finalWarnSeconds))) q.finalWarnSeconds = 5;
     return q;
 }
@@ -7535,7 +7515,7 @@ function setQuickStartProfile(profile) {
         automatic: { autoStart:true, countdown:true, countdownDuration:3, soundMode:'voice', announceNumbers:true, announceWorkoutName:true, announceExerciseName:true, announceExerciseGoal:true, announceRestName:true, askReps:true, askWeight:false, continuousBeep:true, overtimeStopwatch:true, finalWarnSeconds:5, minuteBeep:true, minuteBeepInterval:60, showStartTime:true }
     };
     q.profile = profile;
-    if (presets[profile]) Object.assign(q, presets[profile]);
+    if (presets[profile]) Object.assign(q, FTCore.quickDefaults, presets[profile], {profile, resetCountdown: profile === 'automatic'});
     saveQuickStartSettings(); renderQuickStartSettingsSheet();
 }
 function updateQuickStartSetting(key, value) {
@@ -7564,7 +7544,7 @@ function updateQuickStartDependentRows() {
     const countdownRow = document.getElementById('quick-start-countdown-duration');
     const minuteBeepRow = document.getElementById('quick-start-minute-beep-interval');
     const finalWarnRow = document.getElementById('quick-start-final-warn-seconds');
-    if (countdownRow) countdownRow.hidden = !q.countdown;
+    if (countdownRow) countdownRow.hidden = !(q.countdown || q.resetCountdown);
     if (minuteBeepRow) minuteBeepRow.hidden = !q.minuteBeep;
     if (finalWarnRow) finalWarnRow.hidden = !(Number(q.finalWarnSeconds) > 0);
 }
@@ -7580,6 +7560,7 @@ function openQuickStartSettingsSheet() {
 function renderQuickStartSettingsSheet() {
     const root = document.getElementById('quick-start-settings-content'); if (!root) return;
     const q = getQuickStartSettings();
+    refreshVoices();
     const check = (key, title, desc='') => `<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--border-soft);"><span style="min-width:0"><strong style="display:block;font-size:.92rem;font-weight:600">${title}</strong>${desc ? `<small style="color:var(--muted)">${desc}</small>` : ''}</span><input type="checkbox" ${q[key] ? 'checked' : ''} onchange="updateQuickStartSetting('${key}',this.checked)" style="width:22px;height:22px;accent-color:var(--primary);flex:0 0 auto"></label>`;
     root.innerHTML = `<h2 class="sheet-title quick-start-settings-title"><span>Настройки быстрого старта</span></h2>
       <p style="color:var(--muted);font-size:.84rem;margin:-4px 0 14px">Эти параметры хранятся отдельно и не меняют настройки обычных тренировок.</p>
@@ -7592,9 +7573,15 @@ function renderQuickStartSettingsSheet() {
       <div style="font-weight:700;margin:8px 0">Запуск и отсчёт</div>
       ${check('autoStart','Автоматически запускать первый интервал','Не нужно нажимать «Старт» после открытия экрана')}
       ${check('countdown','Обратный отсчёт перед упражнением')}
-      <div id="quick-start-countdown-duration" class="quick-start-dependent-setting" ${q.countdown ? '' : 'hidden'}><div style="padding:10px 0 14px"><label style="font-size:.88rem;color:var(--muted)">Длительность отсчёта</label><select class="input" style="margin-top:6px" onchange="updateQuickStartSetting('countdownDuration',parseInt(this.value))"><option value="3" ${q.countdownDuration===3?'selected':''}>3 секунды</option><option value="5" ${q.countdownDuration===5?'selected':''}>5 секунд</option><option value="10" ${q.countdownDuration===10?'selected':''}>10 секунд</option></select></div></div>
+      ${check('resetCountdown','Обратный отсчёт при сбросе')}
+      ${check('wakeLock','Не выключать экран')}
+      <div id="quick-start-countdown-duration" class="quick-start-dependent-setting" ${q.countdown || q.resetCountdown ? '' : 'hidden'}><div style="padding:10px 0 14px"><label style="font-size:.88rem;color:var(--muted)">Длительность отсчёта</label><select class="input" style="margin-top:6px" onchange="updateQuickStartSetting('countdownDuration',parseInt(this.value))"><option value="3" ${q.countdownDuration===3?'selected':''}>3 секунды</option><option value="5" ${q.countdownDuration===5?'selected':''}>5 секунд</option><option value="10" ${q.countdownDuration===10?'selected':''}>10 секунд</option><option value="15" ${q.countdownDuration===15?'selected':''}>15 секунд</option><option value="20" ${q.countdownDuration===20?'selected':''}>20 секунд</option></select></div></div>
       <div style="font-weight:700;margin:8px 0">Звук и озвучивание</div>
       <div style="padding:8px 0 12px"><label style="font-size:.88rem;color:var(--muted)">Режим оповещений</label><select class="input" style="margin-top:6px" onchange="updateQuickStartSetting('soundMode',this.value)"><option value="beep" ${q.soundMode==='beep'?'selected':''}>🔔 Звуковые сигналы</option><option value="voice" ${q.soundMode==='voice'?'selected':''}>🗣 Голосовое озвучивание</option></select></div>
+      <label>Скорость речи<select class="input" onchange="updateQuickStartSetting('voiceRate',Number(this.value))">${[0.8,1,1.3].map(v=>`<option value="${v}" ${q.voiceRate===v?'selected':''}>${v}×</option>`).join('')}</select></label>
+      <label>Голос<select class="input" id="quick-start-voice" onchange="updateQuickStartSetting('voiceURI',this.value||null)"></select></label>
+      <label>Звук сигнала<select class="input" onchange="updateQuickStartSetting('alarmSound',this.value)">${Object.entries(ALARM_SOUNDS).map(([k,v])=>`<option value="${k}" ${q.alarmSound===k?'selected':''}>${escapeHtml(v.name)}</option>`).join('')}</select></label>
+      ${check('announceButtons','Озвучивать кнопки')}
       ${check('announceWorkoutName','Озвучивать название тренировки')}
       ${check('announceNumbers','Озвучивать номера упражнений и подходов')}
       ${check('announceExerciseName','Озвучивать название упражнения')}
@@ -7603,7 +7590,7 @@ function renderQuickStartSettingsSheet() {
       ${check('askReps','Спрашивать количество повторов')}
       ${check('askWeight','Спрашивать вес')}
       ${check('minuteBeep','Периодический сигнал во время упражнения')}
-      <div id="quick-start-minute-beep-interval" class="quick-start-dependent-setting" ${q.minuteBeep ? '' : 'hidden'}><div style="padding:10px 0 14px"><label style="font-size:.88rem;color:var(--muted)">Интервал сигнала</label><select class="input" style="margin-top:6px" onchange="updateQuickStartSetting('minuteBeepInterval',parseInt(this.value))"><option value="30" ${q.minuteBeepInterval===30?'selected':''}>Каждые 30 секунд</option><option value="60" ${q.minuteBeepInterval===60?'selected':''}>Каждую минуту</option><option value="120" ${q.minuteBeepInterval===120?'selected':''}>Каждые 2 минуты</option></select></div></div>
+      <div id="quick-start-minute-beep-interval" class="quick-start-dependent-setting" ${q.minuteBeep ? '' : 'hidden'}><div style="padding:10px 0 14px"><label style="font-size:.88rem;color:var(--muted)">Интервал сигнала</label><select class="input" style="margin-top:6px" onchange="updateQuickStartSetting('minuteBeepInterval',parseInt(this.value))"><option value="30" ${q.minuteBeepInterval===30?'selected':''}>Каждые 30 секунд</option><option value="60" ${q.minuteBeepInterval===60?'selected':''}>Каждую минуту</option><option value="120" ${q.minuteBeepInterval===120?'selected':''}>Каждые 2 минуты</option><option value="300" ${q.minuteBeepInterval===300?'selected':''}>Каждые 5 минут</option><option value="600" ${q.minuteBeepInterval===600?'selected':''}>Каждые 10 минут</option></select></div></div>
       ${check('continuousBeep','Повторять сигнал, когда время вышло','Сигнал продолжается до перехода дальше')}
       <div style="font-weight:700;margin:8px 0">Таймеры</div>
       ${check('overtimeStopwatch','Секундомер после «время вышло»','Если выкл — на экране 0:00; если вкл — счёт вверх')}
@@ -7611,21 +7598,35 @@ function renderQuickStartSettingsSheet() {
       <div id="quick-start-final-warn-seconds" class="quick-start-dependent-setting" ${Number(q.finalWarnSeconds)>0 ? '' : 'hidden'}><div style="padding:10px 0 14px"><label style="font-size:.88rem;color:var(--muted)">За сколько секунд</label><select class="input" style="margin-top:6px" onchange="updateQuickStartSetting('finalWarnSeconds',parseInt(this.value))"><option value="5" ${Number(q.finalWarnSeconds)===5||Number(q.finalWarnSeconds)===0?'selected':''}>5 сек</option><option value="10" ${Number(q.finalWarnSeconds)===10?'selected':''}>10 сек</option><option value="15" ${Number(q.finalWarnSeconds)===15?'selected':''}>15 сек</option><option value="20" ${Number(q.finalWarnSeconds)===20?'selected':''}>20 сек</option><option value="30" ${Number(q.finalWarnSeconds)===30?'selected':''}>30 сек</option></select></div></div>
       <div style="font-weight:700;margin:8px 0">Отображение</div>
       ${check('showStartTime','Показывать время начала тренировки')}
+      ${check('largeRunControls','Крупные кнопки управления')}
+      ${check('showVolumeStats','Показывать объём нагрузки')}
+      ${check('confirmSkipExercise','Подтверждать пропуск упражнения')}
+      ${check('showLastExercise','Показывать прошлый результат')}
+      ${check('autoFillReps','Подставлять прошлые повторы')}
+      ${check('autoFillWeight','Подставлять прошлый вес')}
+      ${check('trackPRs','Отслеживать личные рекорды')}
+      ${check('smartProgression','Умная прогрессия нагрузки','Для упражнений с заданной целью повторений')}
+      ${check('skipWarmup','Пропускать разминку при автозапуске')}
+      ${check('roundWeight','Округлять вес')}
+
       <p style="font-size:.78rem;color:var(--muted);margin:12px 0 0">Активный профиль: <strong id="quick-start-profile-current">${q.profile==='custom'?'Свой':q.profile==='automatic'?'Автоматический':'Стандартный'}</strong>. Изменение любого параметра автоматически переключает профиль на «Свой».</p>`;
+    const voiceSelect = document.getElementById('quick-start-voice');
+    if (voiceSelect) {
+        voiceSelect.add(new Option('Системный голос',''));
+        for (const v of availableVoices) voiceSelect.add(new Option(v.name+' ('+v.lang+')',v.voiceURI));
+        if (q.voiceURI && !Array.from(voiceSelect.options).some(o=>o.value===q.voiceURI)) voiceSelect.add(new Option('Сохранённый голос',q.voiceURI));
+        voiceSelect.value = q.voiceURI || '';
+    }
 }
 function getQuickStartWorkoutSettings() {
-    const q = getQuickStartSettings();
-    return { countdown:q.countdown, countdownDuration:q.countdownDuration, soundMode:q.soundMode,
-        voiceRate:q.voiceRate, voiceURI:q.voiceURI, alarmSound:q.alarmSound,
-        announceNumbers:q.announceNumbers, announceWorkoutName:q.announceWorkoutName,
-        announceExerciseName: q.announceExerciseName !== false, announceExerciseGoal: q.announceExerciseGoal !== false, announceRestName: q.announceRestName !== false,
-        askReps: q.askReps !== false, askWeight: !!q.askWeight,
-        continuousBeep:q.continuousBeep, overtimeStopwatch:!!q.overtimeStopwatch,
-        finalWarnSeconds: [0,5,10,15,20,30].includes(Number(q.finalWarnSeconds)) ? Number(q.finalWarnSeconds) : 5,
-        minuteBeep:q.minuteBeep, minuteBeepInterval:q.minuteBeepInterval, showStartTime:q.showStartTime };
+    const {profile, autoStart, ...settings} = getQuickStartSettings();
+    return settings;
 }
 
 async function quickStartPreset(type) {
+    if (importStaging || startWorkoutInProgress) return;
+    startWorkoutInProgress = true;
+    try {
     ensureNoStuckRunState();
     if (isWorkoutActive()) {
         showToast('⚠️ Тренировка уже запущена');
@@ -7642,13 +7643,7 @@ async function quickStartPreset(type) {
         const choice = await showStartNewConfirm(saved, age);
         if (choice === 'resume') { restoreRunState(saved); return; }
         if (choice === 'new') { clearSavedRunState(); disableExitProtection(); showToast('▶ Новая тренировка'); }
-        else if (choice === 'cancel') {
-            clearSavedRunState();
-            if (runState) { try { stopTickInterval(); stopRestAlarm(); stopExerciseAlarm(); releaseWakeLock(); } catch(e) {} runState = null; }
-            disableExitProtection();
-            showToast('❌ Тренировка отменена');
-            return;
-        } else { return; }
+        else { return; }
     }
 
     const quickPrefs = getQuickStartSettings();
@@ -7677,12 +7672,16 @@ async function quickStartPreset(type) {
     }
     if (workout) {
         // Быстрые интервалы должны переходить дальше без режима «время вышло».
+        workout.quickStart = true;
         workout.settings = { ...(workout.settings || {}), ...getQuickStartWorkoutSettings() };
         startTempWorkout(workout);
     }
+    } finally { startWorkoutInProgress = false; }
 }
 
 function startTempWorkout(workout, origin = captureRunOrigin()) {
+    if (importStaging) { showToast("Дождитесь окончания импорта"); return; }
+    if (loadSavedRunState()) { showToast("Сначала завершите или отмените сохранённую тренировку"); return; }
     ensureNoStuckRunState();
     if (isWorkoutActive()) {
         showToast('⚠️ Тренировка уже запущена');
@@ -7751,7 +7750,7 @@ function startTempWorkout(workout, origin = captureRunOrigin()) {
 
     runReturnScreen = origin.screen;
     runState.returnOrigin = origin;
-    if (DB.settings && DB.settings.wakeLock) acquireWakeLock();
+    acquireWakeLock();
     enableExitProtection();
     try { _restoreRunHeaderForNewWorkout(); } catch(e) {}
     renderRun();
@@ -7813,6 +7812,7 @@ function startCustomQuickTimer() {
         id: Date.now(),
         name: name,
         autoStart: getQuickStartSettings().autoStart,
+        quickStart: true,
         settings: getQuickStartWorkoutSettings(),
         exercises: []
     };
@@ -7902,7 +7902,9 @@ async function showFinishScreen() {
         totalVolume: sessionVol > 0 ? sessionVol : 0,
         isDeload: !!runState.isDeload
     };
-    DB.history.push(record);
+    const existingRecord = DB.history.find(r => String(r.workoutId) === String(record.workoutId) && r.startTime === record.startTime);
+    if (existingRecord) record.id = existingRecord.id;
+    else DB.history.push(record);
     runState.finishRecordId = record.id;
     try {
         _lastFinishedWorkoutSnapshot = JSON.parse(JSON.stringify(runState.workout));
@@ -9201,7 +9203,7 @@ function renderSettings() {
             if (id === 'set-show-activity') renderStreakBanner();
             if (id === 'set-show-bottom-nav') { applyNavVisibility(); updateNotifGrabber(); }
             if (id === 'set-notify-scheduled') { updateNotifGrabber(); }
-            if (id === 'set-wakelock') { if (DB.settings.wakeLock) { if (runState && runState.phase !== 'finish') acquireWakeLock(); } else releaseWakeLock(); }
+            if (id === 'set-wakelock') { if (!runState?.workout?.quickStart) { if (DB.settings.wakeLock) { if (runState && runState.phase !== 'finish') acquireWakeLock(); } else releaseWakeLock(); } }
             if (id === 'set-compact-workouts') applyCompactWorkouts();
             if (id === 'set-streak-guard') { const row = document.getElementById('streak-guard-hour-row'); if (row) row.style.display = el.checked ? 'flex' : 'none'; }
             if (id === 'set-quiet-hours') { const row = document.getElementById('quiet-hours-row'); if (row) row.style.display = el.checked ? 'flex' : 'none'; }
@@ -9597,9 +9599,9 @@ document.addEventListener('visibilitychange', () => {
         hiddenAt = 0;
         if ((DB.settings.themeMode || 'auto') === 'auto') applyTheme();
         if (runState && runState.phase !== 'finish') {
-            if (DB.settings.wakeLock) acquireWakeLock();
+            acquireWakeLock();
             // Перезапуск тикера + мгновенный пересчёт по wall-clock (не «отстаёт» после фона)
-            try { restartTicker(); } catch (e) { try { ensureTicker(); updateTimersUI(); } catch (e2) {} }
+            try { restartTicker(); renderRun(); } catch (e) { try { ensureTicker(); updateTimersUI(); } catch (e2) {} }
             saveRunState();
         }
         updateFooter();
@@ -9657,7 +9659,7 @@ function openRunMenu() {
     if (finishExerciseInProgress || runState.setFinishing) return;
 
     pauseRunForSettings();
-    function resumeTimersFromMenu() { resumeRunAfterSettings(); setTimeout(() => { if (runState && !runState._menuOpen && runState.phase === "ready" && runState.workout.autoStart) beginCurrentElementFlow(true); }, 0); }
+    function resumeTimersFromMenu() { resumeRunAfterSettings(); if (runState?.workout.autoStart) scheduleReadyFlow(0); }
 
     const ov = document.createElement('div');
     ov.className = 'notif-side-overlay action-menu-overlay';
@@ -9957,8 +9959,10 @@ function goAfterRunEnd(origin = runState?.returnOrigin) {
 
 async function cancelWorkout() {
     if (!runState || runState.phase === 'finish') return;
+    const session = runState;
+    saveRunState();
     const ok = await customConfirm('Отменить тренировку?\n\nДанные НЕ сохранятся в историю.', { title: 'Отменить тренировку', okText: '✕ Отменить', cancelText: 'Продолжить', danger: true });
-    if (!ok) return;
+    if (!ok || runState !== session || session.phase === 'finish') return;
     stopTickInterval();
     if (runState.countdownInterval) clearInterval(runState.countdownInterval);
     stopRestAlarm(); stopExerciseAlarm(); releaseWakeLock();

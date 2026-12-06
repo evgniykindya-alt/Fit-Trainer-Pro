@@ -33,17 +33,24 @@ function openImportPicker(mode) {
     setTimeout(cleanup, 5 * 60 * 1000);
 }
 
-function importWorkoutFromJson(text) {
+async function importWorkoutFromJson(text) {
+    if (importInProgress) return;
+    importInProgress = true;
     try {
         const data = JSON.parse(text);
         if (data.type !== 'fit-trainer-workout' || !data.workout) { showToast('Не файл тренировки'); return; }
         const w = data.workout;
         if (!FTCore.workoutValid(w)) { showToast('Неверный формат'); return; }
+        FTCore.validateBackup({workouts:[{...w,id:1}]});
+        if (!historyStoreReady) throw Error('Хранилище недоступно или выполняется импорт');
         const nw = { id: Date.now(), name: w.name + ' (импорт)', autoStart: w.autoStart || false, exercises: w.exercises, settings: w.settings || null, ...(typeof w.usePersonalSettings === "boolean" ? {usePersonalSettings:w.usePersonalSettings} : {}) };
-        DB.workouts.push(nw); saveDB('workouts');
+        while (DB.workouts.some(x => String(x.id) === String(nw.id))) nw.id++;
+        DB.workouts.push(nw);
+        if (!await saveDB('workouts')) { DB.workouts = DB.workouts.filter(x => x !== nw); return; }
         showToast(`Импортировано: ${nw.name}`);
         showScreen('screen-workouts');
     } catch(err) { showToast('Ошибка: ' + err.message); }
+    finally { importInProgress = false; }
 }
 
 let importInProgress = false;
@@ -66,7 +73,7 @@ async function importDataFromJson(text) {
         const ok = await customConfirm(`Импортировать данные?\nТренировок: ${data.workouts?.length || 0}\nШаблонов: ${data.templates?.length || 0}\nПрограмм: ${data.programs?.length || 0}\nЗаписей: ${data.history?.length || 0}\nЗамеров: ${data.measurements?.length || 0}\n\nТекущие данные будут ЗАМЕНЕНЫ.`, { title: 'Импорт данных', okText: '📥 Импортировать', danger: true });
         if (!ok) return;
         if (!historyStoreReady) throw Error("Хранилище недоступно; импорт отменён");
-        if ((runState && runState.phase !== "finish") || loadSavedRunState()) throw Error("Сначала завершите или отмените сохранённую тренировку");
+        if (startWorkoutInProgress || (runState && runState.phase !== "finish") || loadSavedRunState()) throw Error("Сначала завершите или отмените сохранённую тренировку");
         previous = JSON.parse(JSON.stringify(DB));
         importStaging = true;
         if (data.workouts && Array.isArray(data.workouts)) DB.workouts = data.workouts;
