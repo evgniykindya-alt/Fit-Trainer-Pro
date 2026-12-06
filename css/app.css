@@ -2930,3 +2930,24 @@ body[data-appearance="fitness"] #phase-rest.free-rest .free-rest-art {width: min
 body[data-appearance="glass"] #phase-rest.free-rest .free-rest-art,
 body[data-appearance="native"] #phase-rest.free-rest .free-rest-art,
 body[data-appearance="fitness"] #phase-rest.free-rest .free-rest-art {color:var(--blue)}
+
+/* 1.2.109: unfinished workout card and themed utility controls. */
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .notif-center-sheet .notif-card.notif-unfinished {border:1px solid var(--border);box-shadow:none;border-radius:var(--ft-control-radius);background:var(--card-2)}
+body[data-appearance="glass"] .notif-center-sheet .notif-card.notif-unfinished {background:linear-gradient(135deg,#ffffff12,transparent),var(--card);border-color:var(--glass-edge);box-shadow:inset 0 1px 0 #ffffff20}
+body[data-appearance="fitness"] .notif-center-sheet .notif-card.notif-unfinished {border-color:var(--accent);border-radius:18px}
+.notif-resume-art {display:block;width:36px;height:36px;color:var(--muted)}
+body[data-appearance="glass"] .notif-resume-art {color:var(--primary)}
+body[data-appearance="fitness"] .notif-resume-art {color:var(--accent)}
+.notif-resume-lift {transform-origin:20px 20px;animation:ftNotifLift 3s ease-in-out infinite}
+@keyframes ftNotifLift {0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+body.stage-motion-off .notif-resume-lift {animation:none}
+body[data-appearance="glass"] #screen-run .timer-mute-btn {--ft-ink:var(--text);background:linear-gradient(145deg,#ffffff18,transparent),var(--card);border-color:var(--glass-edge)}
+body[data-appearance="native"] #screen-run .timer-mute-btn {--ft-ink:var(--text);background:var(--card-2);border-color:var(--border)}
+body[data-appearance="fitness"] #screen-run .timer-mute-btn {--ft-ink:var(--accent);background:var(--card-2);border-color:var(--border)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .timer-mute-btn.muted {--ft-ink:var(--muted)}
+/* Keep the drop steady; move the water inside its fixed clipping path. */
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-rest.free-water .free-drop {animation:ftDropBlink 4s ease-in-out infinite}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-rest.free-water .free-wave {animation:ftInnerWater 4s ease-in-out infinite alternate}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-rest.free-water .free-wave.second {animation-direction:alternate-reverse;animation-duration:5.5s}
+@keyframes ftInnerWater {from{transform:translate(-24px,-2px)}to{transform:translate(24px,3px)}}
+@media(prefers-reduced-motion:reduce){.notif-resume-lift{animation:none}}
