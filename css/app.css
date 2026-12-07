@@ -2951,3 +2951,17 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-rest.free-water .free-wave.second {animation-direction:alternate-reverse;animation-duration:5.5s}
 @keyframes ftInnerWater {from{transform:translate(-24px,-2px)}to{transform:translate(24px,3px)}}
 @media(prefers-reduced-motion:reduce){.notif-resume-lift{animation:none}}
+
+/* Sliding selection, only in the three modern appearances. */
+.nav-slide-pill {display:none;pointer-events:none;position:absolute;left:0;top:0;z-index:0;transition:transform .23s cubic-bezier(.2,.8,.2,1),width .23s,height .23s;background:var(--primary-soft);border-radius:22px;}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .bottom-nav {touch-action:none;user-select:none;-webkit-user-select:none;}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .bottom-nav.nav-slide-ready .nav-slide-pill {display:block;}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .bottom-nav.nav-slide-ready .nav-btn {z-index:1;background:transparent;box-shadow:none;color:var(--muted-2);}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .bottom-nav.nav-slide-ready .nav-btn .nav-icon {background:transparent;transform:none;}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .bottom-nav.nav-slide-ready .nav-btn.nav-preview {color:var(--primary);}
+body[data-appearance="glass"] .nav-slide-pill {border-radius:24px;box-shadow:inset 0 1px 2px #ffffff55;background:var(--primary-soft);}
+body[data-appearance="native"] .nav-slide-pill {border-radius:9px;}
+body[data-appearance="fitness"] .nav-slide-pill {background:var(--primary);border-radius:22px;}
+body[data-appearance="fitness"] .bottom-nav.nav-slide-ready .nav-btn.nav-preview {color:var(--bg);}
+.bottom-nav.nav-sliding .nav-slide-pill {transition-duration:.12s;}
+@media(prefers-reduced-motion:reduce){.nav-slide-pill{transition:none!important;}}
