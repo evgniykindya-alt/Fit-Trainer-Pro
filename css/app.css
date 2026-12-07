@@ -2897,7 +2897,7 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .expired-clock{transform-box:fill-box;transform-origin:center;animation:ftClockRock var(--art-motion) ease-in-out infinite}
 @keyframes ftDropBlink{0%,100%{opacity:.85}50%{opacity:1}}@keyframes ftClockRock{0%,100%{transform:rotate(0)}35%{transform:rotate(-5deg)}65%{transform:rotate(5deg)}}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .legacy-finish-title{display:none}body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .modern-finish-title{display:inline;color:var(--finish-ink)}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .stage-finish-art{width:150px;color:var(--finish-ink);animation:none}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .stage-finish-art{width:98px;margin:0 auto;color:var(--finish-ink);animation:none}
 .finish-ring{transform:rotate(-90deg);transform-origin:center;stroke-dasharray:100;animation:ftFinishDraw .65s ease-out both}.finish-check{stroke-dasharray:100;animation:ftFinishDraw .4s .6s ease-out both}.finish-particle{opacity:0;animation:ftFinishParticle .6s .9s ease-out both}
 @keyframes ftFinishDraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}@keyframes ftFinishParticle{0%{opacity:0;transform:translateY(8px)}30%{opacity:.85}100%{opacity:0;transform:translateY(-5px)}}
 #screen-run.stage-paused :is(.free-rest-art *,.water-timer-drop){animation-play-state:paused!important}#screen-run.expired-still .expired-clock{animation-play-state:paused!important}
@@ -2972,3 +2972,6 @@ body[data-appearance="fitness"] .bottom-nav.nav-slide-ready .nav-btn.nav-preview
 #phase-warmup .stretch-leg.right{animation-direction:reverse}
 @keyframes ftStretchUpper{0%,50%,100%{transform:rotate(0)}25%{transform:rotate(-17deg)}75%{transform:rotate(17deg)}}
 @keyframes ftStretchLeg{0%,50%,100%{transform:rotate(0)}25%{transform:rotate(5deg)}75%{transform:rotate(-5deg)}}
+
+/* Compact completion header, preserving SVG drawing and particle animations. */
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .finish-card{padding-top:12px}
