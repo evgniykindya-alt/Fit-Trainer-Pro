@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.109';
+const APP_VERSION = '1.2.111';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -450,7 +450,7 @@ DB.settings = Object.assign({
     alarmSound: 'alarm', hiddenBuiltins: [],
     minuteBeep: false, minuteBeepInterval: 60,
     announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
-    themeMode: 'auto', appearanceStyle: 'original', stageMotion: true, voiceRate: 1, voiceURI: null,
+    themeMode: 'auto', appearanceStyle: 'glass', stageMotion: true, voiceRate: 1, voiceURI: null,
     announceButtons: false,
     notifyScheduledWorkouts: true, notifyShowCompleted: true,
     showActivityCalendar: true,
@@ -1425,7 +1425,7 @@ function applyTheme() {
     } catch(e) {}
 }
 function normalizeAppearanceStyle(style) {
-    return ['original','glass','native','fitness'].includes(style) ? style : 'original';
+    return ['original','glass','native','fitness'].includes(style) ? style : 'glass';
 }
 function selectStageMotion(enabled) {
     DB.settings.stageMotion = !!enabled; saveDB('settings'); applyTheme();
@@ -9031,7 +9031,7 @@ async function resetAllSettings() {
         workoutSettingsPriority: 'workout',
         alarmSound: 'alarm', hiddenBuiltins: [], minuteBeep: false, minuteBeepInterval: 60,
         announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
-        themeMode: 'auto', appearanceStyle: 'original', stageMotion: true, voiceRate: 1, voiceURI: null, announceButtons: false,
+        themeMode: 'auto', appearanceStyle: 'glass', stageMotion: true, voiceRate: 1, voiceURI: null, announceButtons: false,
         notifyScheduledWorkouts: true, notifyShowCompleted: true, showActivityCalendar: true,
         autoBackupReminder: true, lastBackupAt: 0, lastBackupRecordCount: 0, askReps: true, askWeight: false,
         showLastExercise: true, autoFillWeight: true, autoFillReps: true, trackPRs: true, shareImageCard: true,
@@ -10242,3 +10242,62 @@ function persistExerciseGoal(session,el,value){
     const saved=w?.exercises.find(e=>e.exerciseId===el.exerciseId);
     if(saved){saved.targetReps=value;saveDB('workouts');}
 }
+
+// Bottom navigation: preview on drag, commit once on release.
+function setupBottomNavSlide() {
+    const nav = document.getElementById('bottom-nav');
+    if (!nav || !window.PointerEvent || nav.querySelector('.nav-slide-pill')) return;
+    const pill = document.createElement('span');
+    pill.className = 'nav-slide-pill'; pill.setAttribute('aria-hidden','true'); nav.prepend(pill);
+    let gesture = null, suppressClick = false;
+    const enabled = () => ['glass','native','fitness'].includes(document.body.dataset.appearance);
+    const buttons = () => Array.from(nav.querySelectorAll('.nav-btn')).filter(b => !b.disabled && b.getClientRects().length);
+    const nearest = x => buttons().reduce((best,b) => { const r=b.getBoundingClientRect(); const d=Math.abs(x-r.left-r.width/2); return !best || d<best.d ? {b,d} : best; },null)?.b;
+    function preview(b) {
+        nav.querySelectorAll('.nav-preview').forEach(el=>el.classList.remove('nav-preview'));
+        if (!b) { nav.classList.remove('nav-slide-ready'); return; }
+        const r=b.getBoundingClientRect(), n=nav.getBoundingClientRect();
+        pill.style.width=r.width+'px'; pill.style.height=r.height+'px';
+        pill.style.transform=`translate(${r.left-n.left-nav.clientLeft}px,${r.top-n.top-nav.clientTop}px)`;
+        b.classList.add('nav-preview'); nav.classList.add('nav-slide-ready');
+    }
+    function sync() { if (!gesture) preview(enabled() ? buttons().find(b=>b.classList.contains('active')) : null); }
+    function finish(e, commit) {
+        if (!gesture || e.pointerId!==gesture.id) return;
+        const g=gesture; gesture=null; nav.classList.remove('nav-sliding');
+        if (nav.hasPointerCapture(e.pointerId)) nav.releasePointerCapture(e.pointerId);
+        if (commit && g.drag && enabled() && nav.getClientRects().length) {
+            const r=nav.getBoundingClientRect();
+            const b=e.clientY>=r.top-24 && e.clientY<=r.bottom+24 ? nearest(e.clientX) : null;
+            if (b) showScreen(b.dataset.screen);
+        }
+        sync();
+    }
+    nav.addEventListener('pointerdown',e=>{
+        if (!enabled() || !e.isPrimary || e.button!==0 || gesture || !e.target.closest('.nav-btn')) return;
+        suppressClick=false; gesture={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false};
+    });
+    nav.addEventListener('pointermove',e=>{
+        if (!gesture || e.pointerId!==gesture.id) return;
+        if (!gesture.drag) {
+            if (Math.abs(e.clientY-gesture.y)>12 && Math.abs(e.clientY-gesture.y)>Math.abs(e.clientX-gesture.x)) { gesture=null; sync(); return; }
+            if (Math.abs(e.clientX-gesture.x)<6) return;
+            try { nav.setPointerCapture(e.pointerId); } catch (_) { gesture=null; sync(); return; }
+            gesture.drag=true; suppressClick=true; nav.classList.add('nav-sliding');
+        }
+        preview(nearest(e.clientX));
+    });
+    window.addEventListener('pointerup',e=>finish(e,true));
+    window.addEventListener('pointercancel',e=>finish(e,false));
+    nav.addEventListener('lostpointercapture',e=>finish(e,false));
+    nav.addEventListener('click',e=>{if(suppressClick && e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}},true);
+    const observer = new MutationObserver(records=>{if(records.some(r=>r.attributeName==='style' || (r.oldValue||'').split(' ').includes('active')!==r.target.classList.contains('active'))) sync();});
+    nav.querySelectorAll('.nav-btn').forEach(b=>observer.observe(b,{attributes:true,attributeOldValue:true,attributeFilter:['class','style']}));
+    // Observe body visibility/theme separately; avoid observing our own preview mutations.
+    new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class','data-appearance']});
+    window.addEventListener('resize',sync);
+    if (window.ResizeObserver) new ResizeObserver(sync).observe(nav);
+    window.addEventListener('blur',()=>{ if (gesture) finish({pointerId:gesture.id},false); });
+    sync();
+}
+setupBottomNavSlide();
