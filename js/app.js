@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.111';
+const APP_VERSION = '1.2.113';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -1943,6 +1943,7 @@ function buildWeekWorkChart() {
 
 function showWeekActivityDetail(startKey, snapshot) {
     try {
+        const workoutIds = new Set(DB.workouts.map(w => w.id));
         const start = parseDateKey(startKey); start.setHours(0,0,0,0);
         const end = addDays(start, 6);
         const records = getWeekRecords(startKey).sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
@@ -2008,7 +2009,7 @@ function showWeekActivityDetail(startKey, snapshot) {
         document.body.appendChild(ov);
         setupSideSwipe(ov.querySelector('.notif-side-sheet'), ov);
         ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
-    } catch(e) { console.error('[showWeekActivityDetail]', e); }
+    } catch(e) { console.error('[showWeekActivityDetail]', e); showToast('Не удалось открыть отчёт недели'); }
 }
 
 let exitProtectionActive = false;
@@ -10246,10 +10247,10 @@ function persistExerciseGoal(session,el,value){
 // Bottom navigation: preview on drag, commit once on release.
 function setupBottomNavSlide() {
     const nav = document.getElementById('bottom-nav');
-    if (!nav || !window.PointerEvent || nav.querySelector('.nav-slide-pill')) return;
+    if (!nav || nav.querySelector('.nav-slide-pill')) return;
     const pill = document.createElement('span');
     pill.className = 'nav-slide-pill'; pill.setAttribute('aria-hidden','true'); nav.prepend(pill);
-    let gesture = null, suppressClick = false;
+    let gesture = null;
     const enabled = () => ['glass','native','fitness'].includes(document.body.dataset.appearance);
     const buttons = () => Array.from(nav.querySelectorAll('.nav-btn')).filter(b => !b.disabled && b.getClientRects().length);
     const nearest = x => buttons().reduce((best,b) => { const r=b.getBoundingClientRect(); const d=Math.abs(x-r.left-r.width/2); return !best || d<best.d ? {b,d} : best; },null)?.b;
@@ -10262,42 +10263,54 @@ function setupBottomNavSlide() {
         b.classList.add('nav-preview'); nav.classList.add('nav-slide-ready');
     }
     function sync() { if (!gesture) preview(enabled() ? buttons().find(b=>b.classList.contains('active')) : null); }
-    function finish(e, commit) {
-        if (!gesture || e.pointerId!==gesture.id) return;
-        const g=gesture; gesture=null; nav.classList.remove('nav-sliding');
-        if (nav.hasPointerCapture(e.pointerId)) nav.releasePointerCapture(e.pointerId);
-        if (commit && g.drag && enabled() && nav.getClientRects().length) {
+    function begin(id,x,y,target) {
+        if (!enabled() || gesture || !target.closest('.nav-btn')) return;
+        gesture={id,x,y,drag:false};
+        preview(nearest(x));
+    }
+    function move(id,x,y,event) {
+        if (!gesture || gesture.id!==id) return;
+        const dx=Math.abs(x-gesture.x),dy=Math.abs(y-gesture.y);
+        if (!gesture.drag && dy>12 && dy>dx) { cancel(); return; }
+        if (!gesture.drag && dx<6) return;
+        gesture.drag=true; nav.classList.add('nav-sliding');
+        if (event.cancelable) event.preventDefault();
+        preview(nearest(x));
+    }
+    function cancel() { gesture=null; nav.classList.remove('nav-sliding'); sync(); }
+    function finish(id,x,y,event) {
+        if (!gesture || gesture.id!==id) return;
+        const drag=gesture.drag;
+        gesture=null; nav.classList.remove('nav-sliding');
+        if (drag) {
+            if (event.cancelable) event.preventDefault();
             const r=nav.getBoundingClientRect();
-            const b=e.clientY>=r.top-24 && e.clientY<=r.bottom+24 ? nearest(e.clientX) : null;
-            if (b) showScreen(b.dataset.screen);
+            const b=enabled() && y>=r.top-24 && y<=r.bottom+24 ? nearest(x) : null;
+            if (b && !b.classList.contains('active')) showScreen(b.dataset.screen);
         }
         sync();
     }
-    nav.addEventListener('pointerdown',e=>{
-        if (!enabled() || !e.isPrimary || e.button!==0 || gesture || !e.target.closest('.nav-btn')) return;
-        suppressClick=false; gesture={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false};
-    });
-    nav.addEventListener('pointermove',e=>{
-        if (!gesture || e.pointerId!==gesture.id) return;
-        if (!gesture.drag) {
-            if (Math.abs(e.clientY-gesture.y)>12 && Math.abs(e.clientY-gesture.y)>Math.abs(e.clientX-gesture.x)) { gesture=null; sync(); return; }
-            if (Math.abs(e.clientX-gesture.x)<6) return;
-            try { nav.setPointerCapture(e.pointerId); } catch (_) { gesture=null; sync(); return; }
-            gesture.drag=true; suppressClick=true; nav.classList.add('nav-sliding');
-        }
-        preview(nearest(e.clientX));
-    });
-    window.addEventListener('pointerup',e=>finish(e,true));
-    window.addEventListener('pointercancel',e=>finish(e,false));
-    nav.addEventListener('lostpointercapture',e=>finish(e,false));
-    nav.addEventListener('click',e=>{if(suppressClick && e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}},true);
+    nav.addEventListener('touchstart',e=>{
+        if(e.touches.length!==1){cancel();return;}
+        const t=e.changedTouches[0]; begin(t.identifier,t.clientX,t.clientY,e.target);
+    },{passive:true});
+    nav.addEventListener('touchmove',e=>{
+        if(e.touches.length!==1){cancel();return;}
+        const t=e.touches[0]; move(t.identifier,t.clientX,t.clientY,e);
+    },{passive:false});
+    nav.addEventListener('touchend',e=>{
+        const t=Array.from(e.changedTouches).find(t=>t.identifier===gesture?.id);
+        if(t) finish(t.identifier,t.clientX,t.clientY,e);
+    },{passive:false});
+    nav.addEventListener('touchcancel',cancel);
+    // Mouse and keyboard retain native button clicks; touch drag is handled above.
     const observer = new MutationObserver(records=>{if(records.some(r=>r.attributeName==='style' || (r.oldValue||'').split(' ').includes('active')!==r.target.classList.contains('active'))) sync();});
     nav.querySelectorAll('.nav-btn').forEach(b=>observer.observe(b,{attributes:true,attributeOldValue:true,attributeFilter:['class','style']}));
     // Observe body visibility/theme separately; avoid observing our own preview mutations.
     new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class','data-appearance']});
     window.addEventListener('resize',sync);
     if (window.ResizeObserver) new ResizeObserver(sync).observe(nav);
-    window.addEventListener('blur',()=>{ if (gesture) finish({pointerId:gesture.id},false); });
+    window.addEventListener('blur',cancel);
     sync();
 }
 setupBottomNavSlide();
