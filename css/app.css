@@ -2965,3 +2965,10 @@ body[data-appearance="fitness"] .nav-slide-pill {background:var(--primary);borde
 body[data-appearance="fitness"] .bottom-nav.nav-slide-ready .nav-btn.nav-preview {color:var(--bg);}
 .bottom-nav.nav-sliding .nav-slide-pill {transition-duration:.12s;}
 @media(prefers-reduced-motion:reduce){.nav-slide-pill{transition:none!important;}}
+
+/* 1.2.114: stretching pictogram; CSS transforms preserve Safari compatibility. */
+#phase-warmup .stretch-upper{transform-origin:60px 40px;animation:ftStretchUpper 4s ease-in-out infinite}
+#phase-warmup .stretch-leg{transform-origin:60px 40px;animation:ftStretchLeg 4s ease-in-out infinite}
+#phase-warmup .stretch-leg.right{animation-direction:reverse}
+@keyframes ftStretchUpper{0%,50%,100%{transform:rotate(0)}25%{transform:rotate(-17deg)}75%{transform:rotate(17deg)}}
+@keyframes ftStretchLeg{0%,50%,100%{transform:rotate(0)}25%{transform:rotate(5deg)}75%{transform:rotate(-5deg)}}
