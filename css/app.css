@@ -2932,9 +2932,6 @@ body[data-appearance="native"] #phase-rest.free-rest .free-rest-art,
 body[data-appearance="fitness"] #phase-rest.free-rest .free-rest-art {color:var(--blue)}
 
 /* 1.2.109: unfinished workout card and themed utility controls. */
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .notif-center-sheet .notif-card.notif-unfinished {border:1px solid var(--border);box-shadow:none;border-radius:var(--ft-control-radius);background:var(--card-2)}
-body[data-appearance="glass"] .notif-center-sheet .notif-card.notif-unfinished {background:linear-gradient(135deg,#ffffff12,transparent),var(--card);border-color:var(--glass-edge);box-shadow:inset 0 1px 0 #ffffff20}
-body[data-appearance="fitness"] .notif-center-sheet .notif-card.notif-unfinished {border-color:var(--accent);border-radius:18px}
 .notif-resume-art {display:block;width:36px;height:36px;color:var(--muted)}
 body[data-appearance="glass"] .notif-resume-art {color:var(--primary)}
 body[data-appearance="fitness"] .notif-resume-art {color:var(--accent)}
@@ -2984,3 +2981,22 @@ body[data-appearance="fitness"] .notif-plan-art {color:var(--accent)}
 @keyframes ftNotifClock {to{transform:rotate(360deg)}}
 body.stage-motion-off .notif-plan-hand {animation:none}
 @media(prefers-reduced-motion:reduce){.notif-plan-hand{animation:none}}
+
+/* 1.2.122: unified notification cards; resume status uses a restrained themed glow. */
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .notif-center-sheet .notif-card {
+  border-radius:var(--r-sm);
+  --notif-highlight:var(--primary);
+}
+body[data-appearance="fitness"] .notif-center-sheet .notif-card {--notif-highlight:var(--accent)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .notif-center-sheet .notif-card.notif-unfinished {
+  border-color:var(--notif-highlight);
+  box-shadow:inset 0 0 0 1px var(--primary-soft),0 0 8px var(--primary-soft);
+  animation:ftResumeGlow 4s ease-in-out infinite;
+}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .notif-unfinished .notif-resume-art {color:var(--notif-highlight)}
+@keyframes ftResumeGlow {
+  0%,100% {box-shadow:inset 0 0 0 1px var(--primary-soft),0 0 4px var(--primary-soft)}
+  50% {box-shadow:inset 0 0 10px var(--primary-soft),0 0 12px var(--primary-soft)}
+}
+body.stage-motion-off .notif-center-sheet .notif-card.notif-unfinished {animation:none}
+@media(prefers-reduced-motion:reduce){body .notif-center-sheet .notif-card.notif-unfinished{animation:none!important}}
