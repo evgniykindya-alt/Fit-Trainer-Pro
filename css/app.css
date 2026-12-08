@@ -2975,3 +2975,12 @@ body[data-appearance="fitness"] .bottom-nav.nav-slide-ready .nav-btn.nav-preview
 
 /* Compact completion header, preserving SVG drawing and particle animations. */
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .finish-card{padding-top:12px}
+
+/* Planned workout notification: calendar and animated clock. */
+.notif-plan-art {display:block;width:36px;height:36px;color:var(--primary);flex-shrink:0}
+body[data-appearance="fitness"] .notif-plan-art {color:var(--accent)}
+.notif-plan-clock {fill:var(--card-2)}
+.notif-plan-hand {transform-origin:28px 28px;animation:ftNotifClock 8s linear infinite}
+@keyframes ftNotifClock {to{transform:rotate(360deg)}}
+body.stage-motion-off .notif-plan-hand {animation:none}
+@media(prefers-reduced-motion:reduce){.notif-plan-hand{animation:none}}
