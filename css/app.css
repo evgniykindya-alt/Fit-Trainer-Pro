@@ -2982,21 +2982,20 @@ body[data-appearance="fitness"] .notif-plan-art {color:var(--accent)}
 body.stage-motion-off .notif-plan-hand {animation:none}
 @media(prefers-reduced-motion:reduce){.notif-plan-hand{animation:none}}
 
-/* 1.2.122: unified notification cards; resume status uses a restrained themed glow. */
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .notif-center-sheet .notif-card {
-  border-radius:var(--r-sm);
-  --notif-highlight:var(--primary);
-}
-body[data-appearance="fitness"] .notif-center-sheet .notif-card {--notif-highlight:var(--accent)}
+/* 1.2.123: visible, theme-specific resume card illumination. */
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .notif-center-sheet .notif-card {border-radius:var(--r-sm);--notif-highlight:var(--primary);--resume-rgb:157,169,255}
+body[data-appearance="native"] .notif-center-sheet .notif-card {--resume-rgb:75,151,255}
+body[data-appearance="fitness"] .notif-center-sheet .notif-card {--notif-highlight:var(--accent);--resume-rgb:185,235,65}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .notif-center-sheet .notif-card.notif-unfinished {
+  background:linear-gradient(125deg,rgba(var(--resume-rgb),.32),rgba(var(--resume-rgb),.12) 55%,rgba(var(--resume-rgb),.24)),var(--card-2);
   border-color:var(--notif-highlight);
-  box-shadow:inset 0 0 0 1px var(--primary-soft),0 0 8px var(--primary-soft);
+  box-shadow:inset 0 0 18px rgba(var(--resume-rgb),.28),0 0 10px rgba(var(--resume-rgb),.22);
   animation:ftResumeGlow 4s ease-in-out infinite;
 }
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .notif-unfinished .notif-resume-art {color:var(--notif-highlight)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .notif-unfinished .notif-resume-art {color:var(--notif-highlight);filter:drop-shadow(0 0 4px rgba(var(--resume-rgb),.65))}
 @keyframes ftResumeGlow {
-  0%,100% {box-shadow:inset 0 0 0 1px var(--primary-soft),0 0 4px var(--primary-soft)}
-  50% {box-shadow:inset 0 0 10px var(--primary-soft),0 0 12px var(--primary-soft)}
+  0%,100% {box-shadow:inset 0 0 18px rgba(var(--resume-rgb),.28),0 0 8px rgba(var(--resume-rgb),.22)}
+  50% {box-shadow:inset 0 0 24px rgba(var(--resume-rgb),.48),0 0 14px rgba(var(--resume-rgb),.42)}
 }
 body.stage-motion-off .notif-center-sheet .notif-card.notif-unfinished {animation:none}
 @media(prefers-reduced-motion:reduce){body .notif-center-sheet .notif-card.notif-unfinished{animation:none!important}}
