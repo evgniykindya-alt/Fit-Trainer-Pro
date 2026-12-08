@@ -3017,3 +3017,22 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run button .ft-ui-glyph {width:1.15em;height:1.15em}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .exercise-block input[type="number"] {background:var(--card-2);color:var(--text);border:1px solid var(--border);border-radius:var(--r-sm);color-scheme:dark}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .tm-icon .ft-ui-glyph {width:1.25em;height:1.25em}
+
+/* 1.2.127: layered glass icon treatment; no geometry or animation changes. */
+body[data-appearance="glass"] {--icon-sheen:.34;--icon-depth:.32;--icon-tint:18%}
+body[data-appearance="native"] {--icon-sheen:.16;--icon-depth:.16;--icon-tint:9%}
+body[data-appearance="fitness"] {--icon-sheen:.24;--icon-depth:.26;--icon-tint:15%}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(.preview-exercise .num,.exercise-number) {
+ --badge-ink:var(--primary);color:var(--badge-ink);background:linear-gradient(145deg,rgba(255,255,255,var(--icon-sheen)),transparent 48%,rgba(0,0,0,var(--icon-depth))),var(--card-2);background:linear-gradient(145deg,rgba(255,255,255,var(--icon-sheen)),transparent 48%,rgba(0,0,0,var(--icon-depth))),color-mix(in srgb,var(--badge-ink) var(--icon-tint),var(--card-2));border-radius:9px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--badge-ink) 45%,transparent),inset 0 1px 2px #ffffff40,0 2px 4px #0003;
+}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(.preview-exercise.rest .num,.exercise-block.rest-block .exercise-number){--badge-ink:var(--rest)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(.preview-exercise.water .num,.exercise-block.rest-block.water-type .exercise-number){--badge-ink:var(--water)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(.preview-exercise.warmup .num,.exercise-block.warmup-block .exercise-number){--badge-ink:var(--warn)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(.preview-exercise .num,.exercise-number) .ft-ui-glyph{width:18px;height:18px}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(.preview-exercise .num,.exercise-number) .ft-ui-glyph::after{background:currentColor}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .ft-ui-glyph::after{filter:drop-shadow(0 1px 0 #0005)}
+body[data-appearance="glass"] .ft-ui-glyph::after{background-image:linear-gradient(155deg,#ffffff60,transparent 55%,#0002)}
+body[data-appearance="fitness"] .ft-ui-glyph::after{background-image:linear-gradient(155deg,#ffffff35,transparent 60%)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(.notif-resume-art,.notif-plan-art,.nav-icon svg,.icon-btn svg,.timer-mute-btn svg){filter:drop-shadow(0 1px 1px #0005) drop-shadow(0 -1px 0 #ffffff24)}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .nav-icon .ft-ui-glyph{border-radius:6px;background:linear-gradient(145deg,rgba(255,255,255,var(--icon-sheen)),transparent 65%,#0002);box-shadow:inset 0 1px 1px #ffffff24}
+body[data-appearance="fitness"] .nav-btn.nav-preview .nav-icon .ft-ui-glyph{background:none;box-shadow:none}
