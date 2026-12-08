@@ -3009,3 +3009,11 @@ body[data-appearance="fitness"] .nav-btn.nav-preview .ft-ui-glyph::after {backgr
 @keyframes ftNotifLiftVisible {0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 body.stage-motion-off .notif-resume-lift {animation:none}
 @media(prefers-reduced-motion:reduce){.notif-resume-lift{animation:none}}
+
+/* 1.2.126: inline glyphs inherit semantic control colors. */
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .ft-ui-glyph {color:inherit;-webkit-text-fill-color:transparent;width:1.1em;height:1.1em;vertical-align:-.17em}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(button,.btn,.icon-btn) .ft-ui-glyph::after {background:currentColor}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .exercise-number .ft-ui-glyph::after {background:currentColor}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run button .ft-ui-glyph {width:1.15em;height:1.15em}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .exercise-block input[type="number"] {background:var(--card-2);color:var(--text);border:1px solid var(--border);border-radius:var(--r-sm);color-scheme:dark}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .tm-icon .ft-ui-glyph {width:1.25em;height:1.25em}
