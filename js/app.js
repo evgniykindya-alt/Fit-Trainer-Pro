@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.128';
+const APP_VERSION = '1.2.130';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -377,6 +377,7 @@ function showUndoToast(text, onUndo, duration = 8000) {
         const remove = () => { if (removed) return; removed = true; try { t.remove(); } catch(e) {} };
         btn.onclick = () => { remove(); try { onUndo(); } catch(e) { console.error(e); } };
         setTimeout(remove, duration);
+        return t;
     } catch(e) {}
 }
 
@@ -2240,6 +2241,7 @@ let runStateSaveQuotaRetryDone = false;
 
 function saveRunState() {
     if (!runState || runState.phase === 'finish') return;
+    if (runNavigationUndo?.session === runState && runState.index >= runState.workout.exercises.length) return;
     const savedAtTs = Date.now();
     const timerNow = nowMs();
     const countdownMs = runState.phase === 'countdown' ? FTRunJournal.countdownRemaining(runState, savedAtTs, performance.now(), document.hidden || !!runState.countdownWasHidden) : null;
@@ -6084,6 +6086,7 @@ function saveCurrentRunAsTemplate() {
 }
 
 let runState = null;
+let runNavigationUndo = null;
 let runReturnScreen = 'screen-home';
 const RING_CIRCUMFERENCE = 2 * Math.PI * 54;
 /** Монотонные часы: Date.now() для длительностей (не копятся секунды с setInterval). */
@@ -6375,6 +6378,7 @@ function showStartNewConfirm(saved, age) {
     });
 }
 function scheduleReadyFlow(delay, fromAuto = true) {
+    if (runNavigationUndo?.session === runState) { runNavigationUndo.readyFlow = [delay, fromAuto]; return; }
     const session = runState, index = session?.index, element = session?.workout.exercises[index];
     setTimeout(() => {
         if (FTRunJournal.readyTargetMatches(runState, session, index, element)) beginCurrentElementFlow(fromAuto);
@@ -6383,6 +6387,7 @@ function scheduleReadyFlow(delay, fromAuto = true) {
 function beginCurrentElementFlow(fromAuto = false) {
     if (!runState) return;
     if (runState.phase !== 'ready') return;
+    if (runNavigationUndo?.session === runState) return;
     if (runState._flowStarting) return;
     if (runState._queueEditing || runState._menuOpen) return;
     unlockAudio(); saveRunState();
@@ -6489,6 +6494,7 @@ async function skipWarmupElement() {
         const ok = await customConfirm('Пропустить разминку?', { title: 'Пропустить разминку', okText: '→ Пропустить', cancelText: 'Отмена', danger: true });
         if (!ok || runState !== session || runState.index !== index || runState.phase === 'finish') return;
     }
+    beginRunNavigationUndo('Разминка пропущена');
     if (runState.phase === 'warmup') stopTimer('warmup');
     runState.warmupFinished = false;
     runState.index++; runState.phase = 'ready';
@@ -6776,6 +6782,61 @@ function advanceAfterExercise() {
     renderRun();
     if (runState.workout.autoStart) scheduleReadyFlow(getAutoAdvanceDelay());
 }
+// A short, session-scoped undo window for destructive run navigation.
+function commitRunNavigation() {
+    const pending = runNavigationUndo;
+    if (!pending) return;
+    runNavigationUndo = null;
+    clearTimeout(pending.timeout);
+    pending.toast?.remove();
+    if (runState !== pending.session) return;
+    if (pending.finish) { showFinishScreen(); return; }
+    if (pending.readyFlow && runState.phase === 'ready') scheduleReadyFlow(...pending.readyFlow);
+    if (runState.phase !== 'finish') {
+        if (pending.holdWork && runState.phase === 'work') runState.workStartTime = nowMs();
+        saveRunState(); ensureTicker(); updateTimersUI();
+    }
+}
+function beginRunNavigationUndo(label) {
+    commitRunNavigation();
+    const session = runState;
+    if (!session || session.phase === 'finish') return;
+    saveRunState();
+    const snapshot = {...session};
+    for (const key of ['setResults','setWeights','exerciseNotes','exerciseTimes','_removedExercises']) {
+        if (session[key] !== undefined) snapshot[key] = JSON.parse(JSON.stringify(session[key]));
+    }
+    for (const type of ['work','rest','warmup']) {
+        snapshot[`${type}ElapsedBeforePause`] = FTRunJournal.elapsed(session, type, nowMs());
+        snapshot[`${type}StartTime`] = null;
+    }
+    const countdown = session.phase === 'countdown' ? FTRunJournal.countdownRemaining(session, Date.now(), performance.now(), document.hidden || !!session.countdownWasHidden) : null;
+    const pending = {session, snapshot, countdown, deadline: Date.now()+5000};
+    runNavigationUndo = pending;
+    pending.toast = showUndoToast(label, () => {
+        if (runNavigationUndo !== pending || runState !== session || Date.now() >= pending.deadline) { if (runNavigationUndo === pending) commitRunNavigation(); return; }
+        runNavigationUndo = null; clearTimeout(pending.timeout);
+        stopTickInterval(); clearInterval(session.countdownInterval); stopRestAlarm(); stopExerciseAlarm();
+        try { speechSynthesis.cancel(); } catch(e) {}
+        runState = {...snapshot, tickInterval:null, countdownInterval:null, restOvertimeInterval:null, _flowStarting:false};
+        for (const type of ['work','rest','warmup']) {
+            if (session !== runState && snapshot.phase === type && !snapshot[`${type}Paused`] && !(type === 'rest' && snapshot.restBannerMode)) runState[`${type}StartTime`] = nowMs();
+        }
+        if (countdown !== null && !snapshot.countdownRestored) startCountdown(countdown/1000);
+        else { saveRunState(); renderRun(); ensureTicker(); updateTimersUI(); }
+        if (runState.phase === 'rest' && runState.restFinished) startRestAlarm();
+        if (runState.phase === 'work' && runState.timerFinished) startExerciseAlarm();
+        showToast('Действие отменено');
+    }, 5000);
+    pending.timeout = setTimeout(() => { if (runNavigationUndo === pending) commitRunNavigation(); }, 5000);
+}
+// A subsequent deliberate interaction commits the previous navigation, not a stale snapshot.
+document.addEventListener('click', e => {
+    const pending = runNavigationUndo;
+    if (!pending || pending.toast?.contains(e.target)) return;
+    if (pending.finish) { e.preventDefault(); e.stopImmediatePropagation(); }
+    commitRunNavigation();
+}, true);
 let skipExerciseInProgress = false;
 async function skipExercise() {
     if (skipExerciseInProgress) return;
@@ -6792,11 +6853,8 @@ async function skipExercise() {
             const ok = await customConfirm('Пропустить упражнение?\nОно не будет засчитано в статистике.', { title: 'Пропустить упражнение', okText: '→ Пропустить', cancelText: 'Отмена', danger: true });
             if (!ok || runState !== session || runState.index !== index || runState.phase === 'finish') return;
         }
-        const savedIdx = runState.index;
-        const savedExerciseTimes = [...runState.exerciseTimes];
-        const savedSetResults = JSON.parse(JSON.stringify(runState.setResults));
-        const savedSetWeights = JSON.parse(JSON.stringify(runState.setWeights || {}));
-        const savedCurrentSet = runState.currentSet;
+        beginRunNavigationUndo('Упражнение пропущено');
+        clearInterval(runState.countdownInterval); runState.countdownInterval = null;
         stopTimer('work'); stopTimer('rest'); stopRestAlarm(); stopExerciseAlarm();
         runState.workPaused = false;
         runState.timerFinished = false;
@@ -6811,16 +6869,6 @@ async function skipExercise() {
         if (runState.index >= runState.workout.exercises.length) { showFinishScreen(); return; }
         renderRun();
         if (runState.workout.autoStart) scheduleReadyFlow(getAutoAdvanceDelay());
-        showUndoToast('Упражнение пропущено', () => {
-            if (runState !== session || runState.phase !== 'ready') { showToast('Тренировка уже изменилась'); return; }
-            if (runState.index !== savedIdx + 1) { showToast('Уже перешли дальше'); return; }
-            runState.index = savedIdx; runState.phase = 'ready';
-            runState.exerciseTimes = savedExerciseTimes;
-            runState.setResults = savedSetResults;
-            runState.setWeights = savedSetWeights;
-            runState.currentSet = savedCurrentSet;
-            saveRunState(); renderRun(); showToast('↩ Восстановлено');
-        });
     } finally { skipExerciseInProgress = false; }
 }
 function toggleRestPause() {
@@ -6846,6 +6894,8 @@ function adjustRest(d) {
     updateTimersUI(); renderRun(); saveRunState();
 }
 function skipRest() {
+    if (!runState || runState.phase !== 'rest') return;
+    beginRunNavigationUndo('Отдых / вода пропущены');
     stopRestAlarm();
     if (runState.restPhase === 'between-sets') { stopTimer('rest'); saveRunState(); beginBetweenSets(); return; }
     stopTimer('rest');
@@ -6860,7 +6910,9 @@ function beginBetweenSets() {
     runState.phase = 'work'; runState.workPaused = false;
     runState.restPhase = null; runState.restFinished = false; runState.restOvertime = 0;
     speak(`Подход ${runState.currentSet}`);
-    startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index])); saveRunState(); renderRun();
+    startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
+    if (runNavigationUndo?.session === runState) { runNavigationUndo.holdWork = true; runState.workStartTime = null; document.getElementById('work-timer').innerText = formatTime(runState.workDuration || 0); }
+    saveRunState(); renderRun();
 }
 function confirmRestFinished() {
     stopRestAlarm(); stopTimer('rest');
@@ -6912,6 +6964,9 @@ function toggleRestNote() {
     }
 }
 function undoLastElement() {
+    if (!runState || !['ready','rest'].includes(runState.phase)) return;
+    if (runState.restPhase !== 'between-sets' && findPrevExerciseIndex(runState.workout.exercises, runState.index) < 0) { showToast('Нечего отменять'); return; }
+    beginRunNavigationUndo('Возврат назад');
     stopRestAlarm(); stopExerciseAlarm();
     if (runState.restPhase === 'between-sets') {
         stopTimer('rest');
@@ -6926,6 +6981,7 @@ function undoLastElement() {
         runState.phase = 'work'; runState.workPaused = false;
         runState.restPhase = null; runState.restFinished = false; runState.restOvertime = 0;
         startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
+        if (runNavigationUndo?.session === runState) { runNavigationUndo.holdWork = true; runState.workStartTime = null; document.getElementById('work-timer').innerText = formatTime(runState.workDuration || 0); }
         if (isVoiceMode()) speak(`Подход ${runState.currentSet}`);
         saveRunState(); renderRun();
         return;
@@ -7037,6 +7093,7 @@ function syncStageArt() {
     screen.classList.toggle('stage-paused', !!(runState[phase + 'Paused'] || runState._menuOpen || runState[phase + 'Finished'] || (phase === 'countdown' && runState.countdownRestored) || (phase === 'work' && runState.timerFinished) || document.hidden));
 }
 function updateTimersUI() {
+    if (runNavigationUndo?.session === runState) return;
     syncStageArt();
     syncTimerResetButton();
     if (!runState) return;
@@ -7951,6 +8008,11 @@ async function startCustomQuickTimer() {
 
 async function showFinishScreen() {
     if (!runState || runState.phase === 'finish') return;
+    if (runNavigationUndo?.session === runState) {
+        runNavigationUndo.finish = true; stopTickInterval(); hideAllPhases();
+        const ready = document.getElementById('phase-ready');
+        ready.textContent = 'Завершение тренировки…'; ready.style.display = 'block'; return;
+    }
     const finishingSession = runState;
     saveRunState();
     runState._finishSaving = true;
