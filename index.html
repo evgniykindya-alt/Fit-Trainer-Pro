@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.128">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.130">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.128</title>
+<title>Fit Trainer Pro v1.2.130</title>
 <link rel="icon" href="icons/fit-icon-192-v120.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=120">
@@ -19,7 +19,7 @@
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.128</h1>
+    <h1>💪 Fit Trainer Pro v1.2.130</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -336,10 +336,10 @@
             </svg>
             <div class="big-timer warmup" id="warmup-timer">00:00</div>
         </div>
-        <button class="btn warn" id="warmup-pause-btn" onclick="toggleWarmupPause()">❚❚ Пауза</button>
         <button class="btn accent" id="warmup-finish-early-btn" onclick="finishWarmupEarly()">✓ Закончить разминку</button>
-        <button class="btn ghost" id="warmup-skip-btn" onclick="skipWarmupElement()" style="color:var(--muted);">→ Пропустить разминку</button>
         <button class="btn accent" id="warmup-confirm-btn" onclick="confirmWarmupFinished()" style="display:none;">✓ Завершить разминку</button>
+        <button class="btn warn" id="warmup-pause-btn" onclick="toggleWarmupPause()">❚❚ Пауза</button>
+        <button class="btn ghost" id="warmup-skip-btn" onclick="skipWarmupElement()" style="color:var(--muted);">→ Пропустить разминку</button>
     </div>
     <div id="phase-work" style="display:none;">
         <div class="timer-ring-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><g class="stage-symbol" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M47 36 H73 M49 31 V41 M53 28 V44 M67 28 V44 M71 31 V41"/></g></svg>
@@ -391,11 +391,7 @@
             <textarea id="rest-note-textarea" class="input" placeholder="Например: отжался 55 раз" style="display:none; margin-top:8px; min-height:70px;"></textarea>
         </div>
         <div class="rest-buttons">
-            <button class="btn accent" id="rest-skip-btn" onclick="skipRest()">→ Пропустить</button>
-            <button class="btn warn" id="rest-pause-btn" onclick="toggleRestPause()">❚❚ Пауза</button>
-            <button class="btn accent" id="rest-confirm-btn" onclick="confirmRestFinished()" style="display:none;">✓ Завершить отдых</button>
-            <button class="btn blue" id="rest-undo-btn" onclick="undoLastElement()">↩ Предыдущее упражнение</button>
-            <button class="btn accent" id="rest-banner-btn" onclick="confirmBanner()" style="display:none;">▶ Продолжить</button>
+            <button class="btn accent" id="rest-skip-btn" onclick="skipRest()">→ Пропустить</button>            <button class="btn accent" id="rest-confirm-btn" onclick="confirmRestFinished()" style="display:none;">✓ Завершить отдых</button>            <button class="btn accent" id="rest-banner-btn" onclick="confirmBanner()" style="display:none;">▶ Продолжить</button>            <button class="btn warn" id="rest-pause-btn" onclick="toggleRestPause()">❚❚ Пауза</button>            <button class="btn blue" id="rest-undo-btn" onclick="undoLastElement()">↩ Предыдущее упражнение</button>
         </div>
     </div>
     <div id="phase-finish" style="display:none;"></div>
@@ -628,7 +624,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.128</strong><br/>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.130</strong><br/>
                 Данные хранятся локально.<br/>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
