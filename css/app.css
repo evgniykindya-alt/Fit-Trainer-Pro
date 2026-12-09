@@ -3023,9 +3023,3 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(.preview-exercise.rest .num,.exercise-block.rest-block:not(.water-type) .exercise-number) {color:#101827}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(.preview-exercise .num,.exercise-block .exercise-number) .ft-ui-glyph::after {background:currentColor}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run.stage-expired .expired-inner {display:none}
-
-/* 1.2.129: subtle semantic exercise fill, modern themes only. */
-.work-stage-fill {display:none}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-work .work-stage-fill {display:inline;fill:currentColor;opacity:.16}
-body[data-appearance="native"] #phase-work .work-stage-fill {opacity:.10}
-body[data-appearance="fitness"] #phase-work .work-stage-fill {opacity:.13}
