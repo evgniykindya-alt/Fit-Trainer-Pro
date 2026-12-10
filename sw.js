@@ -1,14 +1,106 @@
-const CACHE='gta-live-reader-3.0.4';
-const CORE=['./','./index.html','./manifest.webmanifest','./icon.svg','./apple-touch-icon.png','./icon-192.png','./icon-512.png'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',event=>{
- if(event.request.method!=='GET')return;
- const url=new URL(event.request.url);
- if(url.origin===self.location.origin){
-  event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request).then(response=>{
-   if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy));}
-   return response;
-  })));
- }
+const CACHE_VERSION = 'ft-v1.2.102';
+const CACHE_PREFIX = 'fit-trainer-';
+const CACHE_NAME = 'fit-trainer-' + CACHE_VERSION;
+const PRECACHE_URLS = ['./', './index.html', './css/app.css', './js/app.js', './js/import.js', './js/migration.js', './js/core.js', './js/analytics.js', './js/formatters.js', './js/history-store.js', './js/run-journal.js', './sw.js', './manifest.json', './manifest.json?v=126', './icons/fit-icon-180-v126.png', './icons/fit-icon-192-v126.png', './icons/fit-icon-512-v126.png'];
+const NAV_TIMEOUT_MS = 1500;
+
+self.addEventListener('install', (event) => {
+  // Новый worker остаётся waiting до явного безопасного обновления из приложения.
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE_URLS.map(url => new Request(url, {cache:'reload'}))))
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+function isNav(req) {
+  if (req.mode === 'navigate') return true;
+  const accept = req.headers.get('accept') || '';
+  return accept.includes('text/html');
+}
+
+function putCache(req, res) {
+  if (!res || !res.ok) return;
+  const len = res.headers.get('content-length');
+  if (len !== null && Number(len) < 500) return;
+  const copy = res.clone();
+  caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+}
+
+async function matchShell(req) {
+  // Не читаем кэш других приложений, размещённых на том же origin.
+  const cache = await caches.open(CACHE_NAME);
+  return (
+    (await cache.match(req)) ||
+    (await cache.match('./index.html')) ||
+    (await cache.match('./')) ||
+    (await cache.match('/index.html')) ||
+    null
+  );
+}
+
+function fetchTimeout(req, ms) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  return fetch(req, { signal: ctrl.signal })
+    .then((res) => { clearTimeout(t); return res; })
+    .catch((err) => { clearTimeout(t); throw err; });
+}
+
+async function isGoodHtml(res) {
+  if (!res || !res.ok) return false;
+  try {
+    const text = await res.clone().text();
+    if (!text || text.length < 800) return false;
+    if (!/<html/i.test(text)) return false;
+    if (/<title>\s*404/i.test(text)) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  let url;
+  try { url = new URL(req.url); } catch (e) { return; }
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE_NAME);
+    const cached=await cache.match(req);
+    if(cached)return cached;
+    if(isNav(req)){const shell=await matchShell(req);if(shell)return shell;}
+    return fetch(req).catch(()=>new Response('Offline',{status:504}));
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ('focus' in client) return client.focus();
+      }
+      if (clients.openWindow) return clients.openWindow('./');
+    })
+  );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data && event.data.type === 'CLEAR_CACHES') {
+    event.waitUntil(
+      caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX)).map((k) => caches.delete(k))))
+    );
+  }
 });

@@ -1,1157 +1,678 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080b12">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Reader">
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="./icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<title>Live Reader</title>
-<style>
-:root{color-scheme:dark;--bg:#080b12;--panel:#141a26;--panel2:#1d2635;--text:#f5f7fc;--muted:#9aa6ba;--line:#2a3548;--green:#54dda0}
-*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 13px calc(24px + env(safe-area-inset-bottom));}
-main{max-width:760px;margin:0 auto}.top{display:flex;align-items:center;justify-content:space-between;padding:15px 3px 17px}.brand{display:flex;gap:10px;align-items:center;font-weight:850;letter-spacing:.45px}.logo{width:40px;height:40px;border-radius:14px;background:#173e30;display:grid;place-items:center;color:var(--green);font-size:21px}.subbrand{font-size:10px;color:var(--muted);font-weight:650;letter-spacing:1px;margin-top:2px}.pill{font-size:10px;padding:7px 10px;border-radius:99px;background:#293243;color:var(--muted);font-weight:800;letter-spacing:.4px}.pill.live{background:#123e2c;color:#7df0b7}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:19px;padding:14px;margin-bottom:12px}.section-title{font-size:11px;letter-spacing:1px;color:var(--muted);font-weight:850;margin-bottom:11px}.preview{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9;touch-action:pan-y;user-select:none}.preview video{display:none;width:100%;height:100%;object-fit:fill}.placeholder{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#9aa6ba;padding:18px;font-size:13px}.placeholder strong{display:block;color:white;margin:7px 0 4px;font-size:15px}.selection{position:absolute;left:5%;top:69%;width:90%;height:24%;border:2px solid var(--green);border-radius:8px;box-shadow:0 0 0 999px #0005;display:none;touch-action:none;cursor:move}.selection:before{content:"ПЕРЕТАЩИ РАМКУ";position:absolute;left:0;top:-21px;background:#123e2c;color:#8df4bf;padding:3px 7px;border-radius:5px;font-size:9px;font-weight:800;letter-spacing:.4px}.handle{position:absolute;width:22px;height:22px;right:-7px;bottom:-7px;border:2px solid #06110c;background:var(--green);border-radius:7px;touch-action:none;cursor:nwse-resize}.preview-hint{font-size:11px;color:var(--muted);margin:8px 1px 0}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}button{border:0;border-radius:12px;padding:12px 10px;font-weight:750;color:white;background:var(--panel2);font-size:13px;min-height:43px}button.primary{background:#176c49}button.secondary{background:#263247}button.danger{background:#452630;color:#ffc0c9}button.speak-now{background:#0d5c3a;font-size:15px;min-height:52px;display:none}button:disabled{opacity:.42}.wide{width:100%}.status{font-size:12px;line-height:1.4;color:var(--muted);margin-top:10px;min-height:17px}.status.error{color:#ff9aaa}.status.ok{color:#7de6b1}
-.transcript{background:#0e1420;border:1px solid #202b3c;border-radius:14px;padding:13px;min-height:90px}.tag{font-size:9px;color:#8d9bb1;letter-spacing:1px;font-weight:850}.source{color:#8af0b9;margin:7px 0 0;line-height:1.4;min-height:28px;font-size:18px;font-weight:700;overflow-wrap:anywhere}.switchline{display:flex;justify-content:space-between;align-items:center;color:#e0e6f0;font-size:13px;padding:9px 1px}.switchline input{accent-color:var(--green);width:19px;height:19px}
-label{display:block;color:var(--muted);font-size:12px;margin:13px 0 6px}input[type=range]{width:100%;accent-color:var(--green)}select,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);color:white;border-radius:11px;padding:11px;font-size:14px}textarea{min-height:65px;resize:vertical}.value{color:#eaf3ee;font-weight:800}.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.history{max-height:220px;overflow:auto}.history-item{border-top:1px solid var(--line);padding:10px 0}.history-item small{display:block;color:var(--muted);margin-bottom:4px}.history-item div{line-height:1.35;overflow-wrap:anywhere;color:#8af0b9}.empty{color:#758198;font-size:13px;padding:8px 0}.foot{font-size:10px;color:#77849a;line-height:1.5;text-align:center;padding:9px 5px 4px}.note{background:#242a38;border-radius:11px;padding:10px 11px;color:#b7c2d4;font-size:11px;line-height:1.45;margin-top:10px}.note b{color:#fff}.progress{height:4px;background:#283246;border-radius:99px;overflow:hidden;margin-top:10px;display:none}.progress>i{display:block;height:100%;width:35%;background:var(--green);animation:move 1.2s infinite ease-in-out alternate}@keyframes move{from{transform:translateX(-10%)}to{transform:translateX(190%)}}.hidden{display:none!important}
-.section-title{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none}
-.section-title .chev{color:var(--muted);font-size:12px;transition:transform .2s}
-.card.collapsed .card-body{display:none}
-.card:not(.collapsed) .chev{transform:rotate(90deg)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.chip{border:1px solid var(--line);background:var(--panel2);color:#d5deee;border-radius:99px;padding:7px 11px;font-size:12px;font-weight:700}
-.chip.active{border-color:var(--green);color:#8af0b9;background:#123e2c}
-.mini{font-size:11px;color:var(--muted);margin-top:6px}
-@media(max-width:380px){body{padding-left:9px;padding-right:9px}.card{padding:11px}.grid2 button{font-size:12px}.source{font-size:16px}}
-input[type=number]{width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);font-size:16px}.card{background:linear-gradient(145deg,#202c40d9,#141a26e8);box-shadow:0 8px 28px #0003;backdrop-filter:blur(16px)}body{background:radial-gradient(ellipse at top,#23334b,#080b12 65%)}button{border:1px solid #ffffff18;border-radius:16px}.dim main{opacity:.22}.dim .top{opacity:1}#diagnostics{font-variant-numeric:tabular-nums;white-space:pre-wrap}.calibration{padding:10px;background:#0d1624;border-radius:12px;margin-top:8px} @media(orientation:landscape) and (max-height:550px){main{max-width:950px}.preview{max-height:48vh;aspect-ratio:auto;height:48vh}.top{padding:5px}} </style>
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.102">
+<meta name="theme-color" content="#0a0a10">
+<title>Fit Trainer Pro v1.2.102</title>
+<link rel="icon" href="icons/fit-icon-192-v126.png" type="image/png">
+
+<link rel="manifest" href="manifest.json?v=126">
+
+<link rel="apple-touch-icon" sizes="180x180" href="icons/fit-icon-180-v126.png">
+  <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<main>
-<header class="top">
- <div class="brand"><div class="logo">🔊</div><div>LIVE<div class="subbrand">READER · 3.0.4</div></div></div>
- <span class="pill" id="badge">ГОТОВ</span>
-</header>
+<div class="app-container">
 
-<section class="card">
- <div class="section-title">1 · ИСТОЧНИК И ОБЛАСТЬ СУБТИТРОВ<span class="chev">▸</span></div>
- <div class="card-body">
- <div class="preview" id="preview">
-  <video id="video" autoplay muted playsinline></video>
-  <div class="placeholder" id="placeholder">▣<strong>Источник не выбран</strong>Телефон: камера на ТВ.<br>ПК: «Экран» → окно PS Remote Play → рамка на субтитры.</div>
-  <div class="selection" id="selection" aria-label="Область субтитров"><span class="handle" id="resizeHandle"></span></div>
- </div>
- <div class="preview-hint">Перемещение: тяни за рамку. Размер: тяни за зелёный угол. На ПК выбирай именно окно Remote Play, не весь экран.</div>
- <div class="grid2">
-  <button class="primary" id="start">▶ Камера</button>
-  <button class="primary" id="startScreen" style="background:#1a4a7a">🖥 Экран (PC)</button>
- </div>
- <div class="grid2">
-  <button class="danger" id="stop" disabled>⏹ Остановить</button>
-  <button class="secondary" id="testFrame" disabled>⌕ Проверить область</button>
- </div>
- <div class="grid2">
-  <button class="secondary" id="resetFrame">↺ Сбросить рамку</button>
-  <button class="secondary" id="pauseScan" disabled>⏸ Пауза распознавания</button>
- </div>
- <div class="grid2">
-  <button class="secondary" id="copyText">📋 Копировать текст</button>
-  <span></span>
- </div>
- <div class="grid2"><button id="calibrate">Калибровка</button><button id="dim">Затемнить экран</button></div><div class="calibration" id="calInfo">Калибровка: наведите рамку на диалоги, затем соберите 5 реплик с именами или без них.</div><div class="grid2"><button id="applyCal" disabled>Применить область</button><button id="cancelCal">Отмена калибровки</button></div><div class="mini" id="diagnostics" aria-live="off"></div><div class="progress" id="progress"><i></i></div>
- <div class="status" id="status">HTTPS обязателен. ПК: Chrome/Edge → «Экран» → окно Remote Play. Первый запуск скачает модель OCR.</div>
- <div class="note" id="pcNote" style="display:none;margin-top:10px"><b>ПК + PS Remote Play:</b> 1) Открой Remote Play и зайди в игру. 2) Нажми «Экран (PC)». 3) В списке выбери <b>окно</b> «PS Remote Play» (не весь экран). 4) Подгони зелёную рамку только на строки субтитров. Картинка стабильная — OCR быстрее и чище, чем с камеры.</div>
+<div id="screen-home" class="screen active">
+    <h1>💪 Fit Trainer Pro v1.2.102</h1>
+    <div id="streak-banner-home"></div>
+    <div id="home-today-banner" style="display:none;"></div>
+    <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
+        <div class="activity-card-header" onclick="toggleQuickStart()" style="margin-bottom:0; padding:2px 0;">
+            <div class="activity-card-title" style="font-size:0.78rem; text-transform:uppercase; letter-spacing:1.5px; color:var(--muted); font-weight:600;">⚡ Быстрый старт</div>
+            <div style="display:flex; align-items:center; gap:4px;">
+                <button type="button" class="icon-toggle-btn quick-start-settings-trigger" onclick="event.stopPropagation(); openQuickStartSettingsSheet();" aria-label="Настройки быстрого старта" title="Настройки быстрого старта">
+                    <span class="icon">⚙️</span>
+				</button>
+                <button type="button" class="icon-toggle-btn" id="quick-start-toggle-btn" onclick="event.stopPropagation(); toggleQuickStart();" aria-label="Свернуть">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+                </button>
+            </div>
+        </div>
+        <div id="quick-start-body" class="activity-card-body" style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:12px;">
+            <button class="menu-btn" style="min-height:72px; padding:12px;" onclick="quickStartPreset('tabata')" data-color="fire">
+                <span class="icon" style="font-size:1.3rem;">⚡</span>
+                <div><div style="font-size:0.9rem;">Tabata</div><div class="sub">20с / 10с × 8</div></div>
+            </button>
+            <button class="menu-btn" style="min-height:72px; padding:12px;" onclick="quickStartPreset('emom')" data-color="accent">
+                <span class="icon" style="font-size:1.3rem;">⏱</span>
+                <div><div style="font-size:0.9rem;">EMOM 10</div><div class="sub">Каждую минуту</div></div>
+            </button>
+            <button class="menu-btn" style="min-height:72px; padding:12px;" onclick="quickStartPreset('hiit4020')" data-color="primary">
+                <span class="icon" style="font-size:1.3rem;">🔥</span>
+                <div><div style="font-size:0.9rem;">40/20 HIIT</div><div class="sub">8 раундов</div></div>
+            </button>
+            <button class="menu-btn" style="min-height:72px; padding:12px;" onclick="quickStartPreset('custom')" data-color="blue">
+                <span class="icon" style="font-size:1.3rem;">🎯</span>
+                <div><div style="font-size:0.9rem;">Свой таймер</div><div class="sub">Быстрый интервал</div></div>
+            </button>
+        </div>
+    </div>
+    <div class="menu-grid">
+        <button class="menu-btn menu-wide" id="menu-btn-workouts" data-color="primary" onclick="showScreen('screen-workouts')">
+            <span class="icon">🏋️</span>
+            <div><div>Мои тренировки</div><div class="sub">Создать, редактировать, запустить</div></div>
+        </button>
+        <button class="menu-btn" id="menu-btn-templates" data-color="accent" onclick="showScreen('screen-templates')">
+            <span class="icon">📋</span>
+            <div><div>Шаблоны</div><div class="sub">Мои и готовые</div></div>
+        </button>
+        <button class="menu-btn" id="menu-btn-programs" data-color="blue" onclick="showScreen('screen-programs')">
+            <span class="icon">📅</span>
+            <div><div>Программы</div><div class="sub">Планировщик</div></div>
+        </button>
+        <button class="menu-btn" id="menu-btn-activity" data-color="fire" onclick="showScreen('screen-activity')">
+            <span class="icon">🔥</span>
+            <div><div>Активность</div><div class="sub">Стрик, календарь</div></div>
+        </button>
+        <button class="menu-btn" id="menu-btn-history" data-color="danger" onclick="showScreen('screen-history')">
+            <span class="icon">📜</span>
+            <div><div>История</div><div class="sub">Записи, статистика</div></div>
+        </button>
+        <button class="menu-btn" id="menu-btn-measurements" data-color="water" onclick="showScreen('screen-measurements')">
+            <span class="icon">📏</span>
+            <div><div>Замеры</div><div class="sub">Вес, объёмы</div></div>
+        </button>
+        <button class="menu-btn menu-wide" id="menu-btn-settings" data-color="warn" onclick="showScreen('screen-settings')">
+            <span class="icon">⚙️</span>
+            <div><div>Настройки</div><div class="sub">Тема, голос, звук, данные</div></div>
+        </button>
+    </div>
+    <div id="app-footer" class="app-footer"></div>
 </div>
-</section>
 
-<section class="card">
- <div class="section-title">2 · РАСПОЗНАННЫЙ ТЕКСТ И ОЗВУЧКА<span class="chev">▸</span></div>
- <div class="card-body">
- <div class="transcript">
-  <div class="tag">СУБТИТРЫ (RU / EN) · <span id="speakerBadge" style="color:#7df0b7">—</span></div>
-  <div class="source" id="recognized">Ожидаю субтитры…</div>
- </div>
- <button class="wide speak-now" id="speakNow">🔊 НАЖМИ — ОЗВУЧИТЬ СЕЙЧАС</button>
- <div class="grid2" style="margin-top:8px">
-  <button class="danger" id="stopSpeech" style="min-height:48px">⏹ Остановить речь</button>
-  <button class="secondary" id="voiceTest">🔊 Разблокировать голос</button>
- </div>
- <div class="switchline"><span>Автоматически озвучивать</span><input type="checkbox" id="autoSpeak" checked></div>
- <div class="switchline"><span>Сохранять историю</span><input type="checkbox" id="keepHistory" checked></div>
- <div class="note" id="iosNote"><b>Важно для iPhone:</b> сначала нажми «Разблокировать голос». Без этого iOS часто блокирует автоматическую озвучку. Если авто не сработает — появится большая кнопка «Озвучить сейчас».</div>
- <div class="note" id="androidNote" style="display:none"><b>Android:</b> системный TTS часто идёт через разговорный динамик (ограничение Chrome, не бага приложения). Решение: подключи Bluetooth/проводные наушники или выбери вывод «Динамик телефона» в шторке уведомлений во время озвучки. Кнопка «Остановить речь» мгновенно прерывает фразу.</div>
+<div id="screen-workouts" class="screen">
+    <div class="top-bar">
+        <button class="back-btn" onclick="showScreen('screen-home')" aria-label="Назад">←</button>
+        <h1>Мои тренировки</h1>
+        <button class="back-btn" onclick="openWorkoutsActions()" aria-label="Действия" style="font-size:1.2rem;">⋮</button>
+    </div>
+    <div class="workout-search-row">
+        <input type="text" id="workout-search" class="input" placeholder="🔍 Поиск..." oninput="renderWorkoutsList()">
+        <select id="workout-sort" class="select" onchange="renderWorkoutsList()">
+            <option value="custom">↕ Свои</option>
+            <option value="name">📝 По имени</option>
+            <option value="duration">⏱ По длит.</option>
+            <option value="exercises">🏋️ По упр.</option>
+        </select>
+    </div>
+    <div id="workouts-list"></div>
+    <div id="workouts-bottom-actions">
+        <button class="btn accent" onclick="openEditor(null, false)">+ Создать тренировку</button>
+        <button class="btn ghost" onclick="openImportPicker('workout')" style="margin-top:8px;">📥 Импорт тренировки</button>
+    </div>
 </div>
-</section>
 
-<section class="card collapsed">
- <div class="section-title">3 · НАСТРОЙКИ<span class="chev">▸</span></div>
- <div class="card-body">
- <div class="mini">Быстрые профили</div>
- <div class="chips" id="modeChips">
-  <button type="button" class="chip" data-mode="fast">Быстрый</button>
-  <button type="button" class="chip active" data-mode="balanced">Баланс</button>
-  <button type="button" class="chip" data-mode="stable">Стабильный</button>
- </div>
- <label for="interval">Интервал проверки</label>
- <select id="interval">
-  <option value="250">0,25 сек · эксперимент</option><option value="400" selected>0,4 сек</option><option value="700">0,7 сек · очень быстро</option>
-  <option value="1000">1 сек · рекомендовано для GTA</option>
-  <option value="1400">1,4 сек</option>
-  <option value="2000">2 сек</option>
-  <option value="2800">2,8 сек</option>
- </select>
- <div class="settings-grid">
-  <div>
-   <label for="voiceRate">Скорость речи <span class="value" id="rateValue">1,0×</span></label>
-   <input id="voiceRate" type="range" min=".75" max="1.4" step=".05" value="1">
-  </div>
-  <div>
-   <label for="voiceVol">Громкость <span class="value" id="volValue">1,0</span></label>
-   <input id="voiceVol" type="range" min=".3" max="1" step=".05" value="1">
-  </div>
- </div>
- <div class="settings-grid">
-  <div>
-   <label for="confidence">Устойчивость</label>
-   <select id="confidence">
-    <option value="1" selected>1 — быстро (GTA)</option>
-    <option value="2">2 — баланс</option>
-    <option value="3">3 — стабильно</option>
-   </select>
-  </div>
-  <div>
-   <label for="ocrLang">Язык OCR</label>
-   <select id="ocrLang">
-    <option value="rus" selected>Только русский</option>
-    <option value="rus+eng">Русский + английский</option>
-    <option value="eng">Только английский</option>
-   </select>
-  </div>
- </div>
- <div class="settings-grid"><div><label for="instant">Мгновенное чтение, %</label><input id="instant" type="number" min="70" max="100" value="78"></div><div><label for="repeatGap">Повтор после исчезновения, сек.</label><input id="repeatGap" type="number" min="0.5" max="10" step="0.5" value="1.5"></div></div><label><input type="checkbox" id="ignoreCaps" checked> Игнорировать подсказки ЗАГЛАВНЫМИ</label><label><input type="checkbox" id="smartRate" checked> Умный темп речи</label><div class="settings-grid"><div><label for="minLetters">Букв для мгновенного чтения</label><input id="minLetters" type="number" min="3" max="40" value="8"></div><div><label for="minConf">Минимум уверенности OCR, %</label><input id="minConf" type="number" min="30" max="95" value="45"></div></div><label><input id="onlyLocal" type="checkbox" checked> Только локальные голоса</label><label><input id="adaptiveCenter" type="checkbox" checked> Учитывать центр субтитров</label><label for="contrast">Контраст OCR <span class="value" id="contrastValue">норма</span></label>
- <input id="contrast" type="range" min="0" max="2" step="1" value="1">
- <label for="voiceSelect">Голос по умолчанию</label>
- <select id="voiceSelect"><option value="">Авто</option></select>
- <div class="mini">Пресеты рамки</div>
- <div class="chips">
-  <button type="button" class="chip" id="frameBottom">Низ экрана</button>
-  <button type="button" class="chip" id="frameWide">Широкая</button>
-  <button type="button" class="chip" id="frameCenter">Центр</button>
- </div>
- <div class="note">На iPhone часто только «Милена». Персонажей различаем <b>тембром</b>. Контраст OCR — если буквы бледные. Начните с узкой рамки вокруг субтитров. Настройки ниже позволяют подобрать баланс скорости и точности.</div>
+<div id="screen-templates" class="screen">
+    <div class="top-bar">
+        <button class="back-btn" onclick="showScreen('screen-home')" aria-label="Назад">←</button>
+        <h1>Шаблоны</h1>
+        <button class="back-btn" onclick="openTemplatesActions()" aria-label="Действия" style="font-size:1.2rem;">⋮</button>
+    </div>
+    <button class="btn accent" onclick="openEditor(null, true)">+ Создать шаблон</button>
+    <div class="template-section-title" id="user-templates-title" style="display:none;">Мои шаблоны</div>
+    <div id="user-templates-list"></div>
+    <div id="builtin-templates-title-row" style="display:flex; align-items:center; justify-content:space-between; margin:16px 0 8px;">
+        <div class="template-section-title" id="builtin-templates-title" style="display:none; margin:0;">Готовые</div>
+        <button class="icon-toggle-btn" id="toggle-builtin-btn" onclick="toggleBuiltinTemplates()" aria-label="Свернуть готовые" style="display:none;">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+        </button>
+    </div>
+    <div id="builtin-templates-list"></div>
+    <div id="templates-empty" class="empty-state" style="display:none;"><span class="icon">📭</span><div class="title">Шаблоны скрыты</div>Восстановите их в настройках.</div>
 </div>
-</section>
 
-<section class="card collapsed">
- <div class="section-title">4 · ТЕСТ ГОЛОСА<span class="chev">▸</span></div>
- <div class="card-body">
- <label for="manualText">Фраза для проверки</label>
- <textarea id="manualText" placeholder="Например: Привет, это проверка озвучки субтитров!"></textarea>
- <button class="wide primary" id="manualSpeak" style="margin-top:9px">Озвучить тест</button>
- <div class="status" id="manualStatus"></div>
+<div id="screen-programs" class="screen">
+    <div class="top-bar">
+        <button class="back-btn" onclick="showScreen('screen-home')" aria-label="Назад">←</button>
+        <h1>Программы</h1>
+        <button class="back-btn" onclick="openProgramsActions()" aria-label="Действия" style="font-size:1.2rem;">⋮</button>
+    </div>
+    <div id="programs-calendar-wrap">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div style="font-weight:700; font-size:1.05rem;">📅 Календарь</div>
+            <button class="icon-toggle-btn" onclick="toggleProgramsCalendar()" id="toggle-calendar-btn" aria-label="Свернуть календарь">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+        </div>
+        <div id="programs-calendar"></div>
+    </div>
+    <hr style="border: none; border-top: 1px solid var(--border-soft); margin: 16px 0;">
+    <div id="programs-bottom-actions">
+        <button class="btn accent" onclick="openProgramEditor(null)">+ Создать программу</button>
+    </div>
+    <div id="programs-list"></div>
 </div>
-</section>
 
-<section class="card collapsed">
- <div class="section-title">5 · ГОЛОСА ПЕРСОНАЖЕЙ<span class="chev">▸</span></div>
- <div class="card-body">
- <div class="switchline"><span>Разные голоса / тембр по имени</span><input type="checkbox" id="useSpeakers" checked></div>
- <div class="switchline"><span>Не произносить имя вслух</span><input type="checkbox" id="skipName" checked></div>
- <div class="switchline"><span>Не перебивать: ждать конца фразы</span><input type="checkbox" id="waitSpeech" checked></div>
- <div id="speakerList" class="history" style="max-height:200px;margin-top:8px"><div class="empty">Пока нет персонажей. Появятся из субтитров «Имя: текст».</div></div>
- <div class="grid2" style="margin-top:8px">
-  <button class="secondary" id="resetSpeakers">Сбросить персонажей</button>
-  <button class="secondary" id="replayLast">↻ Повторить последнюю</button>
- </div>
- <div class="note"><b>iPhone:</b> Safari часто показывает только «Милена», даже если в настройках установлено больше голосов — это ограничение WebKit, не бага приложения. Поэтому для каждого персонажа задаём <b>тембр (pitch)</b>: ниже = мужской, выше = женский. Можно вручную выбрать пресет у каждого имени.</div>
+<div id="screen-program-editor" class="screen">
+    <div class="top-bar">
+        <button class="back-btn" onclick="cancelProgramEditor()" aria-label="Назад">←</button>
+        <h1 id="program-editor-title" style="margin:0;">Программа</h1>
+        <div class="spacer"></div>
+    </div>
+    <div class="card">
+        <label style="color:var(--muted); font-size:0.85rem;">Название программы</label>
+        <input type="text" id="program-name" class="input" placeholder="Например: Неделя силы">
+    </div>
+    <h2>Недели</h2>
+    <div id="program-weeks-list"></div>
+    <button class="btn ghost" onclick="addWeekToEditor()">+ Добавить неделю</button>
+    <button class="btn accent" onclick="saveProgram()" style="margin-top:14px;">💾 Сохранить</button>
+    <button type="button" class="btn danger" id="program-delete-btn" style="display:none;" onclick="event.preventDefault(); deleteProgram()">🗑 Удалить</button>
 </div>
-</section>
 
-<section class="card collapsed">
- <div class="section-title">6 · ИСТОРИЯ<span class="chev">▸</span></div>
- <div class="card-body">
- <div class="history" id="history"><div class="empty">История пуста.</div></div>
- <div class="grid2" style="margin-top:10px">
-  <button class="secondary" id="exportHistory">⬇ Экспорт</button>
-  <button class="danger" id="clearHistory">Очистить</button>
- </div>
+<div id="screen-editor" class="screen">
+    <div class="top-bar">
+        <button class="back-btn" onclick="cancelEditor()" aria-label="Назад">←</button>
+        <h1 id="editor-title" style="margin:0;">Новая тренировка</h1>
+        <div class="spacer"></div>
+    </div>
+    <div class="card">
+        <label style="color:var(--muted); font-size:0.85rem;">Название</label>
+        <input type="text" id="workout-name" class="input" placeholder="Например: Пресс">
+    </div>
+
+    <details class="settings-group" open id="editor-settings-group">
+        <summary>⚙️ Настройки тренировки</summary>
+        <div class="group-body">
+            <div id="workout-settings-global-note"
+                 style="display:none;text-align:center;color:var(--muted);font-size:.8rem;line-height:1.45;font-weight:500;letter-spacing:.1px;padding:12px;margin:0 0 10px;background:var(--card-2);border:1px solid var(--border-soft);border-radius:12px;">
+                <div style="margin-bottom:10px;">У этой тренировки — <b style="color:var(--text);">общие параметры</b>.<br>Персональные параметры скрыты.</div>
+                <button type="button" class="btn accent small" style="width:100%;margin:0 0 8px;min-height:44px;" onclick="enablePersonalSettingsForThisWorkout()">✨ Настроить только эту тренировку</button>
+                <button type="button" class="btn ghost small" style="width:100%;margin:0;min-height:40px;" onclick="openGlobalWorkoutSettingsFromEditor()">⚙️ Изменить общие параметры</button>
+            </div>
+            <div id="workout-settings-personal-note"
+                 style="display:none;text-align:center;color:var(--muted);font-size:.78rem;line-height:1.4;padding:10px 12px;margin:0 0 10px;background:var(--primary-soft);border:1px solid rgba(167,139,250,0.25);border-radius:12px;">
+                Параметры <b style="color:var(--text);">только для этой тренировки</b>. Остальные используют общие настройки.
+            </div>
+
+            <div id="editor-personal-fields">
+            <div class="sound-section">
+                <div class="sound-section-title">Запуск</div>
+                <div class="editor-settings-card" style="margin:0; box-shadow:none;">
+                    <div class="checkbox-row"><input type="checkbox" id="auto-start"><label for="auto-start">🔄 Автозапуск упражнения</label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-countdown"><label for="workout-countdown">⏱ Обратный отсчёт перед упражнением</label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-reset-countdown"><label for="workout-reset-countdown">⏱ Обратный отсчёт при сбросе<span class="hint">После подтверждения сброса запустить отсчёт и снова начать таймер или секундомер</span></label></div>
+<div class="checkbox-row"><input type="checkbox" id="workout-smart-progression"><label for="workout-smart-progression">📈 Умная прогрессия нагрузки</label></div>
+<div id="workout-countdown-interval-row" class="editor-subrow" style="display:none;">
+                        <label>Длительность:</label>
+                        <select id="workout-countdown-duration" class="select">
+                            <option value="3">3 сек</option><option value="5">5 сек</option><option value="10">10 сек</option><option value="15">15 сек</option><option value="20">20 сек</option>
+                        </select>
+                    </div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-skip-warmup"><label for="workout-skip-warmup">⏭ Пропускать разминку при автозапуске</label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-show-start-time"><label for="workout-show-start-time">🕐 Показывать время старта</label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-overtime-stopwatch"><label for="workout-overtime-stopwatch">⏱ Секундомер после «время вышло»<span class="hint">Если выкл — на экране остаётся 0:00; если вкл — идёт счёт вверх</span></label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-final-warn"><label for="workout-final-warn">⚠️ Предупреждение до конца<span class="hint">Подсветка таймера и сигнал за несколько секунд до окончания</span></label></div>
+                    <div id="workout-final-warn-row" class="editor-subrow" style="display:none;">
+                        <label>За сколько:</label>
+                        <select id="workout-final-warn-seconds" class="select">
+                            <option value="5">5 сек</option>
+                            <option value="10">10 сек</option>
+                            <option value="15">15 сек</option>
+                            <option value="20">20 сек</option>
+                            <option value="30">30 сек</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sound-section">
+                <div class="sound-section-title">Звук</div>
+                <div class="editor-settings-card" style="margin:0; box-shadow:none;">
+                    <div class="editor-subrow" id="workout-sound-mode-row" style="display:flex; border-top:0;">
+                        <label style="min-width:auto;">Режим:</label>
+                        <select id="workout-sound-mode" class="select">
+                            <option value="beep">🔔 Пикать</option>
+                            <option value="voice">🗣 Озвучивать</option>
+                        </select>
+                    </div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-minute-beep"><label for="workout-minute-beep">⏱ Пикать каждую минуту</label></div>
+                    <div id="workout-minute-beep-interval-row" class="editor-subrow" style="display:none;">
+                        <label>Интервал:</label>
+                        <select id="workout-minute-beep-interval" class="select">
+                            <option value="60">Каждую минуту</option><option value="120">Каждые 2 мин</option><option value="300">Каждые 5 мин</option><option value="600">Каждые 10 мин</option>
+                        </select>
+                    </div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-continuous-beep"><label for="workout-continuous-beep">🔁 Непрерывно повторять звук окончания отдыха</label></div>
+                </div>
+            </div>
+
+            <div class="sound-section">
+                <div class="sound-section-title">Озвучка</div>
+                <div id="workout-announce-voice-hint" style="display:none; margin:0 0 10px; padding:10px 12px; border-radius:12px; background:var(--warn-soft); color:var(--warn); font-size:0.78rem; line-height:1.4;">
+                    Озвучка работает только в режиме «🗣 Озвучивать». Сейчас выбран «Пикать» — переключите режим в блоке «Звук».
+                </div>
+                <div class="editor-settings-card" style="margin:0; box-shadow:none;">
+                    <div class="checkbox-row"><input type="checkbox" id="workout-announce-numbers"><label for="workout-announce-numbers">🔢 Озвучивать номер упражнения</label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-announce-workout-name"><label for="workout-announce-workout-name">🔊 Озвучивать название тренировки</label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-announce-exercise-name"><label for="workout-announce-exercise-name">🏋️ Озвучивать название упражнения</label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-announce-exercise-goal"><label for="workout-announce-exercise-goal">🎯 Озвучивать цель и время упражнения</label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-announce-rest-name"><label for="workout-announce-rest-name">🛌 Озвучивать название отдыха</label></div>
+                </div>
+            </div>
+
+                        <div class="sound-section">
+                <div class="sound-section-title">Повторы и вес</div>
+                <div class="editor-settings-card" style="margin:0; box-shadow:none;">
+                    <div class="checkbox-row"><input type="checkbox" id="workout-ask-reps"><label for="workout-ask-reps">🔢 Спрашивать количество повторов<span class="hint">После подхода спросить, сколько повторов сделано</span></label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-auto-fill-reps"><label for="workout-auto-fill-reps">🔢 Автоподстановка повторов<span class="hint">Подставить число с прошлого раза (например 22 вместо цели 18)</span></label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-ask-weight"><label for="workout-ask-weight">📏 Спрашивать вес<span class="hint">После подхода спросить рабочий вес</span></label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-auto-fill-weight"><label for="workout-auto-fill-weight">🎯 Автоподстановка веса<span class="hint">Подставить последний вес этого упражнения</span></label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-show-last-exercise"><label for="workout-show-last-exercise">📈 «Прошлый раз» на экране подхода<span class="hint">Показать прошлые повторы и вес во время упражнения</span></label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-track-prs"><label for="workout-track-prs">🏆 Личные рекорды (PR)<span class="hint">Рекорды по повторам, весу и объёму на экране итогов</span></label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-show-volume-stats"><label for="workout-show-volume-stats">📦 Объём нагрузки (тоннаж)<span class="hint">На итогах — сумма повторы × вес</span></label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-large-run-controls"><label for="workout-large-run-controls">🖐️ Крупные кнопки на тренировке<span class="hint">Крупнее кнопки «Готово» / «Пауза»</span></label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="workout-confirm-skip"><label for="workout-confirm-skip">⏭ Подтверждать пропуск упражнения<span class="hint">Спросить перед пропуском</span></label></div>
+                </div>
+            </div>
+
+            <button type="button" class="btn ghost small" id="editor-reset-to-global-btn" onclick="resetWorkoutSettingsToGlobal()" style="width:100%; margin-top:4px;">↺ Использовать общие параметры</button>
+            </div>
+        </div>
+    </details>
+
+    <div style="display:flex; gap:8px; align-items:center; margin: 22px 0 12px;">
+        <h2 style="margin:0; flex:1;">Содержание</h2>
+        <button class="icon-toggle-btn" onclick="toggleAllExercisesCollapsed()" id="collapse-all-btn" aria-label="Свернуть все">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+        </button>
+    </div>
+    <div id="live-editor-note" class="card" style="display:none;color:var(--muted);font-size:.85rem;"></div>
+    <div id="exercises-list"></div>
+    <button class="btn ghost" onclick="addExercise()">+ Добавить упражнение</button>
+    <button class="btn ghost" onclick="addWarmup()" style="margin-top:6px; border:1px solid var(--warn); color:var(--warn);">🔥 Добавить разминку</button>
+    <button class="btn ghost" onclick="addRest()" style="margin-top:6px; border:1px solid var(--rest); color:var(--muted);">🛌 Добавить отдых / 💧 Воду</button>
+    <div style="margin-top: 16px;">
+        <button class="btn accent" onclick="saveWorkout()">💾 Сохранить</button>
+        <button class="btn ghost" id="export-btn" style="display:none;" onclick="exportCurrentWorkout()">📤 Экспорт</button>
+        <button class="btn danger" id="delete-btn" style="display:none;" onclick="deleteWorkout()">🗑 Удалить</button>
+    </div>
 </div>
-</section>
-
-<div class="foot">Live Reader 3.0.4 · Экран PC / Remote Play · Быстрый OCR · Android/iOS/PC</div>
-</main>
-<canvas id="workCanvas" hidden></canvas>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script>
-(()=> {
-'use strict';
-const $=id=>document.getElementById(id);
-const video=$('video'), preview=$('preview'), selection=$('selection');
-const canvas=$('workCanvas'), ctx=canvas.getContext('2d',{willReadFrequently:true});
-
-const state={
- stream:null, worker:null, loop:false, busy:false, captureMode:null, // 'camera' | 'screen'
- voices:[], allVoices:[],
- // Stabilization
- candidate:'', candidateCount:0, candidateBest:'',
- stableText:'',          // last confirmed text shown in UI
- lastSpoken:'', lastSpokenAt:0,
- recentTexts:[],         // short buffer for majority / best pick
- lastFrameSig:0,         // pixel signature — skip OCR if frame almost unchanged
- consecutiveSame:0,
- history:[],
- speechUnlocked:false, scanTimer:null,
- wakeLock:null, pendingText:'', speaking:false, paused:false,
- speakers:{}, // name -> {voiceIndex, pitch, rate}
- speakerOrder:[]
-};
-
-const extraIds=['instant','repeatGap','ignoreCaps','smartRate','minLetters','minConf','onlyLocal','adaptiveCenter'];
-const metrics={scans:0,rejected:0,duplicates:0,accepted:0,ms:0};
-let cal=null, centers=[], speechEpoch=0;
-const speechQueue=[]; let lastArrival=0, cadence=3500;
-function pruneQueue(now){while(speechQueue.length && now-speechQueue[0].at>6500)speechQueue.shift();}
-function enqueueSpeech(raw,now){pruneQueue(now);speechQueue.push({raw,at:now});while(speechQueue.length>3)speechQueue.shift();}
-function drainSpeech(){pruneQueue(Date.now());if(state.loop && $("autoSpeak").checked && speechQueue.length) playLine(speechQueue.shift().raw);else speechQueue.length=0;}
-const defaults={x:.05,y:.68,w:.90,h:.25};
-let rect={...defaults};
-
-const setStatus=(msg,type='')=>{$('status').textContent=msg;$('status').className='status'+(type?' '+type:'');};
-const setBadge=(msg,type='')=>{$('badge').textContent=msg;$('badge').className='pill'+(type?' '+type:'');};
-const progress=on=>$('progress').style.display=on?'block':'none';
-const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-
-function renderRect(){
- selection.style.left=(rect.x*100)+'%';
- selection.style.top=(rect.y*100)+'%';
- selection.style.width=(rect.w*100)+'%';
- selection.style.height=(rect.h*100)+'%';
-}
-function saveRect(){try{localStorage.setItem('ReaderRect',JSON.stringify(rect));}catch{}}
-try{
- const saved=JSON.parse(localStorage.getItem('ReaderRect')||'null');
- if(saved&&['x','y','w','h'].every(k=>Number.isFinite(saved[k])))rect=saved;
-}catch{}
-renderRect();
-
-function loadSettings(){
- try{
-  const s=JSON.parse(localStorage.getItem('ReaderSettings')||'{}');
-  if(s.autoSpeak!=null)$('autoSpeak').checked=!!s.autoSpeak;
-  if(s.keepHistory!=null)$('keepHistory').checked=!!s.keepHistory;
-  if(s.interval)$('interval').value=s.interval;
-  if(s.confidence)$('confidence').value=s.confidence;
-  if(s.ocrLang)$('ocrLang').value=s.ocrLang;
-  if(s.voiceRate){
-   $('voiceRate').value=s.voiceRate;
-   $('rateValue').textContent=Number(s.voiceRate).toFixed(2).replace('.',',')+'×';
-  }
-  if(Array.isArray(s.history)){state.history=s.history;renderHistory();}
-  if(s.speakers&&typeof s.speakers==='object')state.speakers=s.speakers;
-  if(Array.isArray(s.speakerOrder))state.speakerOrder=s.speakerOrder;
-  if(s.useSpeakers!=null)$('useSpeakers').checked=!!s.useSpeakers;
-  if(s.skipName!=null)$('skipName').checked=!!s.skipName;
-  if(s.waitSpeech!=null&&$('waitSpeech'))$('waitSpeech').checked=!!s.waitSpeech;
-  renderSpeakers();
- }catch{}
-}
-function saveSettings(){
- try{
-  localStorage.setItem('ReaderSettings',JSON.stringify({
-   autoSpeak:$('autoSpeak').checked,
-   keepHistory:$('keepHistory').checked,
-   interval:$('interval').value,
-   confidence:$('confidence').value,
-   ocrLang:$('ocrLang').value,
-   voiceRate:$('voiceRate').value,
-   history:$('keepHistory').checked?state.history:[],
-   speakers:state.speakers,
-   speakerOrder:state.speakerOrder,
-   useSpeakers:$('useSpeakers').checked,
-   skipName:$('skipName').checked,
-   waitSpeech:$('waitSpeech')?$('waitSpeech').checked:true
-  }));
- }catch{}
-}
-['autoSpeak','keepHistory','interval','confidence','ocrLang','useSpeakers','skipName','waitSpeech'].forEach(id=>$(id).addEventListener('change',saveSettings));
-$('voiceRate').addEventListener('input',()=>{
- $('rateValue').textContent=Number($('voiceRate').value).toFixed(2).replace('.',',')+'×';
- saveSettings();
-});
-
-// Frame drag
-function bindDrag(){
- let mode='',sx=0,sy=0,sr=null;
- const down=(e,m)=>{if(!state.stream)return;e.preventDefault();mode=m;sx=e.clientX;sy=e.clientY;sr={...rect};try{e.target.setPointerCapture(e.pointerId)}catch{}};
- selection.addEventListener('pointerdown',e=>{if(e.target===$('resizeHandle'))down(e,'resize');else down(e,'move');});
- selection.addEventListener('pointermove',e=>{
-  if(!mode)return;e.preventDefault();
-  const b=preview.getBoundingClientRect(),dx=(e.clientX-sx)/b.width,dy=(e.clientY-sy)/b.height;
-  if(mode==='move'){rect.x=clamp(sr.x+dx,0,1-rect.w);rect.y=clamp(sr.y+dy,0,1-rect.h);}
-  else{rect.w=clamp(sr.w+dx,.18,1-rect.x);rect.h=clamp(sr.h+dy,.08,1-rect.y);}
-  renderRect();
- });
- const up=()=>{if(mode){mode='';saveRect();}};
- selection.addEventListener('pointerup',up);selection.addEventListener('pointercancel',up);
-}
-bindDrag();
-$('resetFrame').onclick=()=>{rect={...defaults};renderRect();saveRect();setStatus('Рамка сброшена.');};
-
-// ========== SPEECH — aggressive iOS unlock ==========
-function loadVoices(){
- if(!('speechSynthesis'in window))return;
- const all=speechSynthesis.getVoices();
- state.allVoices=all;
- state.voices=all.filter(v=>/^ru/i.test(v.lang)||/russian/i.test(v.name));
- if(!state.voices.length)state.voices=all.filter(v=>/^en/i.test(v.lang)).slice(0,12);
- if(!state.voices.length)state.voices=all.slice(0,12);
- const sel=$('voiceSelect'),old=sel.value;
- sel.innerHTML='<option value="">Авто (русский приоритет)</option>';
- state.voices.forEach((v,i)=>{
-  const o=document.createElement('option');
-  o.value=String(i);o.textContent=v.name+' · '+v.lang;sel.append(o);
- });
- if(old)sel.value=old;
- renderSpeakers();
-}
-if('speechSynthesis'in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
-
-
-// ——— Speakers / character voices ———
-function parseSpeaker(text){
-  // "Люсия: привет", "Lucia — hello", "ДЖЕКСОН:"
-  const m=String(text||'').match(/^\s*([\p{L}][\p{L}\p{N}'’\-]{0,28})\s*[:—–-]\s*(.+)$/u);
-  if(!m)return {name:null, line:String(text||'').trim()};
-  const name=m[1].trim();
-  const line=m[2].trim();
-  if(name.length<2||line.length<1)return {name:null, line:String(text||'').trim()};
-  return {name, line};
-}
-
-// Noticeable pitch steps so characters differ even with one iOS voice (Milena)
-const TIMBRE_PRESETS=[
-  {label:'Нейтральный', pitch:1.00, rateMul:1.00},
-  {label:'Женский выше', pitch:1.22, rateMul:1.04},
-  {label:'Мужской ниже', pitch:0.78, rateMul:0.96},
-  {label:'Выше и быстрее', pitch:1.30, rateMul:1.10},
-  {label:'Ниже и медленнее', pitch:0.72, rateMul:0.90},
-  {label:'Мягкий', pitch:1.12, rateMul:0.94},
-  {label:'Жёсткий', pitch:0.85, rateMul:1.06}
-];
-
-function ensureSpeaker(name){
-  const key=name.toLowerCase();
-  if(state.speakers[key])return state.speakers[key];
-  const idx=state.speakerOrder.length;
-  const preset=TIMBRE_PRESETS[idx % TIMBRE_PRESETS.length];
-  const conf={
-    display:name,
-    voiceIndex: state.voices.length>1 ? (idx % state.voices.length) : -1,
-    pitch: preset.pitch,
-    rateMul: preset.rateMul,
-    timbre: idx % TIMBRE_PRESETS.length
-  };
-  state.speakers[key]=conf;
-  state.speakerOrder.push(key);
-  saveSettings();
-  renderSpeakers();
-  return conf;
-}
-
-function renderSpeakers(){
-  const el=$('speakerList');
-  if(!el)return;
-  el.innerHTML='';
-  if(!state.speakerOrder.length){
-    el.innerHTML='<div class="empty">Пока нет персонажей. Появятся из субтитров «Имя: текст».</div>';
-    return;
-  }
-  state.speakerOrder.forEach(key=>{
-    const conf=state.speakers[key];
-    if(!conf)return;
-    const wrap=document.createElement('div');
-    wrap.className='history-item';
-    const top=document.createElement('div');
-    top.style.display='flex';
-    top.style.justifyContent='space-between';
-    top.style.alignItems='center';
-    top.style.gap='8px';
-    top.style.marginBottom='6px';
-    const nameEl=document.createElement('div');
-    nameEl.style.fontWeight='750';
-    nameEl.style.color='#8af0b9';
-    nameEl.textContent=conf.display;
-    const testBtn=document.createElement('button');
-    testBtn.className='secondary';
-    testBtn.style.minHeight='34px';
-    testBtn.style.padding='6px 12px';
-    testBtn.textContent='▶ Тест';
-    testBtn.onclick=()=>{
-      primeSpeech();
-      doSpeak('Это голос персонажа '+conf.display, true, conf);
-    };
-    top.append(nameEl, testBtn);
-
-    const timbreSel=document.createElement('select');
-    TIMBRE_PRESETS.forEach((pr,i)=>{
-      const o=document.createElement('option');
-      o.value=String(i);
-      o.textContent=pr.label+' (pitch '+pr.pitch.toFixed(2)+')';
-      if(Number(conf.timbre)===i || (conf.timbre==null && Math.abs(conf.pitch-pr.pitch)<0.02))o.selected=true;
-      timbreSel.append(o);
-    });
-    timbreSel.onchange=()=>{
-      const pr=TIMBRE_PRESETS[Number(timbreSel.value)]||TIMBRE_PRESETS[0];
-      conf.timbre=Number(timbreSel.value);
-      conf.pitch=pr.pitch;
-      conf.rateMul=pr.rateMul;
-      saveSettings();
-    };
-
-    const voiceSel=document.createElement('select');
-    voiceSel.style.marginTop='6px';
-    const autoO=document.createElement('option');
-    autoO.value='-1';
-    autoO.textContent=state.voices.length<=1 ? 'Системный голос (Милена и т.п.)' : 'Авто из списка';
-    voiceSel.append(autoO);
-    state.voices.forEach((v,i)=>{
-      const o=document.createElement('option');
-      o.value=String(i);
-      o.textContent=v.name+' · '+v.lang;
-      if(Number(conf.voiceIndex)===i)o.selected=true;
-      voiceSel.append(o);
-    });
-    voiceSel.onchange=()=>{conf.voiceIndex=Number(voiceSel.value);saveSettings();};
-
-    wrap.append(top, timbreSel, voiceSel);
-    el.append(wrap);
-  });
-}
-
-if($('resetSpeakers')){
-  $('resetSpeakers').onclick=()=>{
-    state.speakers={};state.speakerOrder=[];
-    saveSettings();renderSpeakers();
-    if($('speakerBadge'))$('speakerBadge').textContent='—';
-    setStatus('Список персонажей очищен.');
-  };
-}
-if($('replayLast')){
-  $('replayLast').onclick=()=>{
-    const t=state.lastSpoken||$('recognized').textContent;
-    if(!t||t==='Ожидаю субтитры…'){setStatus('Нечего повторять.');return;}
-    primeSpeech();
-    speakRecognized(t);
-  };
-}
-
-
-const isAndroid=/Android/i.test(navigator.userAgent||'');
-const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-
-function stopSpeech(reason){
- speechEpoch++;
- try{speechSynthesis.cancel();}catch{}
- state.speaking=false;
- state.pendingText='';speechQueue.length=0;lastArrival=0;cadence=3500;
- if($('speakNow'))$('speakNow').style.display='none';
- if(reason!==false)setStatus(reason||'Озвучка остановлена.','ok');
-}
-
-function primeSpeech(){
- if(!('speechSynthesis'in window))return;
- try{
-  speechSynthesis.cancel();
-  // Several silent primes help on stubborn iOS versions
-  for(let i=0;i<2;i++){
-   const u=new SpeechSynthesisUtterance(' ');
-   u.volume=0;u.rate=10;u.lang='ru-RU';
-   speechSynthesis.speak(u);
-  }
-  // Mild AudioContext unlock — sometimes helps volume category on Android
-  try{
-   const AC=window.AudioContext||window.webkitAudioContext;
-   if(AC){
-    const ctx=new AC();
-    const o=ctx.createOscillator();
-    const g=ctx.createGain();
-    g.gain.value=0.0001;
-    o.connect(g);g.connect(ctx.destination);
-    o.start(0);o.stop(ctx.currentTime+0.03);
-    setTimeout(()=>{try{ctx.close();}catch{}},80);
-   }
-  }catch{}
-  try{speechSynthesis.resume();}catch{}
-  state.speechUnlocked=true;
- }catch{}
-}
-
-function doSpeak(text,forceUser=false,speakerConf=null){
- if(!('speechSynthesis'in window)){
-  setStatus('Синтез речи не поддерживается.','error');
-  return false;
- }
- text=String(text||'').trim();
- if(!text)return false;
-
- const epoch=++speechEpoch;
- if(forceUser){try{speechSynthesis.cancel();}catch{}}
- if(!isAndroid){try{if(speechSynthesis.paused)speechSynthesis.resume();}catch{}}
-
- const u=new SpeechSynthesisUtterance(text);
- u.lang='ru-RU';
- const baseRate=Number($('voiceRate').value)||1;
- const estimate=text.length*65;
- const adaptive=$("smartRate").checked && !forceUser ? Math.min(1.5,Math.max(1,estimate/Math.max(1200,cadence),1+speechQueue.length*.15)) : 1;
- u.rate=Math.min($("smartRate").checked&&!forceUser?1.65:2,baseRate*adaptive*(speakerConf?.rateMul||1));
- u.pitch=speakerConf && speakerConf.pitch ? speakerConf.pitch : 1;
- u.volume=Number(($('voiceVol')&&$('voiceVol').value)||1);
- if(speakerConf && Number(speakerConf.voiceIndex)>=0 && state.voices[speakerConf.voiceIndex]){
-  u.voice=state.voices[speakerConf.voiceIndex];
- }else{
-  const ix=$('voiceSelect').value;
-  if(ix!==''&&state.voices[Number(ix)])u.voice=state.voices[Number(ix)];
-  else if(state.voices.length)u.voice=state.voices[0];
- }
- if($('onlyLocal').checked && (!u.voice || !u.voice.localService)){
-  const local=state.allVoices.find(v=>v.localService&&/^ru/i.test(v.lang));
-  if(!local){setStatus('Нет локального русского голоса. Установите его в системе или отключите ограничение.','error');return false;}u.voice=local;
- }
- // Help Android pick the correct locale (underscore vs hyphen)
- if(u.voice&&u.voice.lang)u.lang=String(u.voice.lang).replace('_','-');
- else u.lang='ru-RU';
-
- let started=false;
- state.activeUtterance=u;
- let watchdog;
- u.onstart=()=>{
- if(epoch!==speechEpoch)return;
-  started=true;
- clearTimeout(watchdog);
- watchdog=setTimeout(()=>{if(epoch===speechEpoch&&state.speaking){stopSpeech(false);setStatus("Синтез речи завис; продолжаю OCR.","error");}},Math.max(8000,text.length*180));
-  state.speaking=true;
-    $('speakNow').style.display='none';
-  setStatus('Озвучиваю…','ok');
- };
- u.onend=()=>{
- if(epoch!==speechEpoch)return;
-  clearTimeout(watchdog);state.activeUtterance=null;
-  state.speaking=false;
-  if(state.loop)setStatus('Слушаю субтитры…','ok');
-  drainSpeech();
- };
- u.onerror=e=>{
- if(epoch!==speechEpoch)return;
-  clearTimeout(watchdog);state.activeUtterance=null;
-  state.speaking=false;
-  const err=e&&e.error?e.error:'ошибка';
-  // If blocked — show the big button so user can force with gesture
-  if(state.pendingText||text){
-   state.pendingText=text;
-   $('speakNow').style.display='block';
-   setStatus('iOS заблокировал авто-озвучку. Нажми большую кнопку «Озвучить сейчас».','error');
-  }else{
-   setStatus('Ошибка озвучки: '+err,'error');
-  }
- };
-
- try{
-  state.speaking=true;
-  speechSynthesis.speak(u);
-  // Extra resumes — critical on iOS
-  setTimeout(()=>{try{speechSynthesis.resume();}catch{}},30);
-  setTimeout(()=>{try{speechSynthesis.resume();}catch{}},150);
-  setTimeout(()=>{
-   // If onstart never fired — treat as blocked
-   if(!started && epoch===speechEpoch){
-    try{speechSynthesis.cancel();}catch{}
-    state.speaking=false;
-    state.pendingText=text;
-    $('speakNow').style.display='block';
-    setStatus('Авто-озвучка не стартовала. Нажми «Озвучить сейчас».','error');
-   }
-  },4000);
-  return true;
- }catch(err){
-  state.pendingText=text;
-  $('speakNow').style.display='block';
-  setStatus('Не удалось озвучить. Нажми «Озвучить сейчас».','error');
-  return false;
- }
-}
-
-function speakRecognized(rawText){
- if(!$('autoSpeak').checked)return;
- const now=Date.now();
- if(lastArrival && now-lastArrival<15000)cadence=.65*cadence+.35*Math.max(700,now-lastArrival);
- else cadence=3500;
- lastArrival=now;
- if(state.speaking){enqueueSpeech(rawText,now);return;}
- if(speechQueue.length){enqueueSpeech(rawText,now);drainSpeech();return;}
- playLine(rawText);
-}
-function playLine(rawText){
- let speakText=rawText;
- let conf=null;
- let badge='—';
- if($('useSpeakers').checked){
-  const {name, line}=parseSpeaker(rawText);
-  if(name){
-   conf=ensureSpeaker(name);
-   badge=name;
-   speakText=$('skipName').checked ? line : (name+'. '+line);
-  }
- }
- if($('speakerBadge'))$('speakerBadge').textContent=badge;
- state.pendingText='';
- doSpeak(speakText, false, conf);
-}
-
-// Big fallback button — always works because it is a direct user gesture
-$('speakNow').onclick=()=>{
- const raw=state.pendingText||$('recognized').textContent;
- if(!raw||raw==='Ожидаю субтитры…')return;
- primeSpeech();
- let speakText=raw, conf=null;
- if($('useSpeakers')&&$('useSpeakers').checked){
-  const {name, line}=parseSpeaker(raw);
-  if(name){
-   conf=ensureSpeaker(name);
-   speakText=$('skipName').checked ? line : (name+'. '+line);
-  }
- }
- doSpeak(speakText,true,conf);
-};
-
-$('voiceTest').onclick=()=>{
- primeSpeech();
- const ok=doSpeak('Голос разблокирован. Теперь автоматическая озвучка должна работать.',true);
- if(ok)setStatus('Голос разблокирован. Можно запускать камеру.','ok');
-};
-
-// Keep synth alive while scanning (skip on Android — pause() there acts as cancel)
-setInterval(()=>{
- if(state.loop&&!isAndroid&&('speechSynthesis'in window)){
-  try{if(speechSynthesis.paused)speechSynthesis.resume();}catch{}
- }
-},4000);
-
-// Stop speech button
-if($('stopSpeech'))$('stopSpeech').onclick=()=>stopSpeech('Озвучка остановлена.');
-
-// Platform notes
-if(isAndroid){
- const an=$('androidNote'); if(an)an.style.display='block';
- const inn=$('iosNote'); if(inn)inn.style.display='none';
-}
-
-// ========== TEXT ==========
-function cleanText(s){
- // OCR noise + common confusions on game subtitles
- return (s||'')
-  .replace(/\r/g,' ').replace(/\n+/g,' ')
-  // pipe / broken bars often read as letter I or l
-  .replace(/[|¦]/g,'I')
-  // digits that look like letters in small fonts
-  .replace(/\b0\b/g,'О')
-  .replace(/(?<=[А-Яа-яA-Za-z])0(?=[А-Яа-яA-Za-z])/g,'о')
-  .replace(/(?<=[А-Яа-яA-Za-z])1(?=[А-Яа-яA-Za-z])/g,'l')
-  // keep only letters, numbers and basic punctuation used in dialogue
-  .replace(/[^\p{L}\p{N}'’«»„“.!,?;:\-—–… ]/gu,' ')
-  .replace(/\s+/g,' ')
-  .trim();
-}
-
-function looksLikeSubtitle(s){
- if(!s||s.length<2||s.length>450)return false;
- const letters=(s.match(/\p{L}/gu)||[]).length;
- const words=s.split(/\s+/).filter(Boolean);
- if(letters<2||words.length<1)return false;
- const compact=s.replace(/\s/g,'');
- if(letters/Math.max(1,compact.length)<0.28)return false;
-
- // Reject pure garbage / random OCR mash (common on shaky frames)
- const ruVowels=(s.match(/[аеёиоуыэюяАЕЁИОУЫЭЮЯaeiouyAEIOUY]/g)||[]).length;
- const letterRatio=ruVowels/Math.max(1,letters);
- // Real Russian/English dialogue almost always has vowels
- if(letters>5&&letterRatio<0.12)return false;
-
- // Too many consecutive consonants → usually noise
- if(/[бвгджзйклмнпрстфхцчшщъьБВГДЖЗЙКЛМНПРСТФХЦЧШЩЪЬbcdfghjklmnpqrstvwxzBCDFGHJKLMNPQRSTVWXZ]{7,}/.test(s))return false;
-
- // Single very long "word" of random letters
- if(words.length===1&&words[0].length>18&&letterRatio<0.25)return false;
-
- // High proportion of rare/unusual character runs
- const weird=(s.match(/[qwxyzQWXYZйЙъЪ]/g)||[]).length;
- if(weird>letters*0.35&&letters>8)return false;
-
- return true;
-}
-// Soft normalize for comparison (ignore case, quotes, extra spaces, OCR noise)
-function normKey(s){
- return String(s||'').toLowerCase()
-  .replace(/[«»„“"'`']/g,'')
-  .replace(/ё/g,'е')
-  .replace(/[^\p{L}\p{N}]+/gu,' ')
-  .replace(/\s+/g,' ')
-  .trim();
-}
-
-// Fast Levenshtein (fine for short subtitle lines)
-function levenshtein(a,b){
- if(a===b)return 0;
- let al=a.length,bl=b.length;
- if(!al)return bl;if(!bl)return al;
- if(al>bl){const t=a;a=b;b=t;const tl=al;al=bl;bl=tl;}
- const row=new Array(al+1);
- for(let i=0;i<=al;i++)row[i]=i;
- for(let j=1;j<=bl;j++){
-  let prev=row[0];row[0]=j;
-  for(let i=1;i<=al;i++){
-   const tmp=row[i];
-   const cost=a[i-1]===b[j-1]?0:1;
-   row[i]=Math.min(row[i]+1,row[i-1]+1,prev+cost);
-   prev=tmp;
-  }
- }
- return row[al];
-}
-
-/** Similarity 0..1 after normalize */
-function textSimilarity(a,b){
- a=normKey(a);b=normKey(b);
- if(!a||!b)return 0;
- if(a===b)return 1;
- const maxLen=Math.max(a.length,b.length);
- if(!maxLen)return 1;
- return 1 - levenshtein(a,b)/maxLen;
-}
-
-/**
- * Same subtitle line under camera shake / partial OCR.
- * Longer lines get a slightly more lenient absolute budget.
- */
-function similarText(a,b){
- if(textSimilarity(a,b)>=0.88)return true;
- const na=normKey(a),nb=normKey(b);
- if(!na||!nb)return false;
- const maxLen=Math.max(na.length,nb.length);
- if(maxLen<8)return false;
- const maxDist=Math.min(5,Math.floor(maxLen*0.13));
- return levenshtein(na,nb)<=maxDist;
-}
-
-/** Prefer longer / more complete candidate when similar */
-function betterText(a,b){
- if(!a)return b||'';
- if(!b)return a;
- if(similarText(a,b)){
-  const score=t=>{
-   const letters=(String(t).match(/\p{L}/gu)||[]).length;
-   const words=String(t).split(/\s+/).filter(Boolean).length;
-   return letters*2+words;
-  };
-  return score(a)>=score(b)?a:b;
- }
- return b;
-}
-
-// Exact word boundaries distinguish extensions from OCR fragments.
-function relation(oldText,newText){
- const a=normKey(oldText),b=normKey(newText);
- if(!a||!b)return 'new';
- if(a===b)return 'same';
- if(b.startsWith(a+' '))return 'extension';
- if(a.startsWith(b+' ')||a.endsWith(' '+b)||a.includes(' '+b+' '))return 'fragment';
- if(similarText(a,b))return 'same';
- return 'new';
-}
-function extensionTail(oldText,newText){
- const n=normKey(oldText).split(' ').length;
- const words=[...newText.matchAll(/[\p{L}\p{N}]+/gu)];
- return words[n]?newText.slice(words[n].index).trim():'';
-}
-function showAndSpeak(text, spoken=text){
- state.stableText=text;
- $('recognized').textContent=text;
- if($('keepHistory').checked){
-  state.history.unshift({text,time:new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})});
-  state.history=state.history.slice(0,40);
-  renderHistory();
-  saveSettings();
- }
- if(spoken)speakRecognized(spoken);
-}
-function renderHistory(){
- const el=$('history');el.innerHTML='';
- if(!state.history.length){el.innerHTML='<div class="empty">История пуста.</div>';return;}
- state.history.forEach(item=>{
-  const w=document.createElement('div');w.className='history-item';
-  const sm=document.createElement('small');sm.textContent=item.time;
-  const d=document.createElement('div');d.textContent=item.text;
-  w.append(sm,d);el.append(w);
- });
-}
-$('clearHistory').onclick=()=>{state.history=[];renderHistory();saveSettings();};
-
-$('manualSpeak').onclick=()=>{
- primeSpeech();
- const t=cleanText($('manualText').value);
- if(!t){$('manualStatus').textContent='Введи фразу.';return;}
- $('manualStatus').textContent='Озвучиваю…';
- doSpeak(t,true);
- $('manualStatus').textContent='Отправлено в озвучку.';
-};
-
-// ========== OCR rus+eng ==========
-function getOcrLangs(){
- const v=$('ocrLang').value||'rus';
- if(v==='eng')return ['eng'];
- if(v==='rus+eng')return ['rus','eng'];
- return ['rus'];
-}
-
-async function ensureWorker(forceReload=false){
- const langs=getOcrLangs();
- const key=langs.join('+');
- if(state.worker && state.workerLangKey===key && !forceReload)return;
- if(state.worker){
-  try{await state.worker.terminate();}catch{}
-  state.worker=null;
- }
- if(!window.Tesseract)throw new Error('OCR библиотека не загрузилась. Проверь интернет.');
- const label=langs.join(' + ');
- setStatus('Загружаю OCR-модель ('+label+')…');progress(true);
- state.worker=await Tesseract.createWorker(langs,1,{
-  logger:m=>{
-   if(m.status==='loading tesseract core')setStatus('Загружаю движок OCR…');
-   else if(m.status==='loading language traineddata')setStatus('Загружаю модель '+label+'…');
-   else if(m.status==='initializing tesseract')setStatus('Инициализация…');
-  }
- });
- await state.worker.setParameters({
-  tessedit_pageseg_mode:Tesseract.PSM.SPARSE_TEXT,
-  preserve_interword_spaces:'1',
-  // Limit alphabet to dialogue characters — less confusion, slightly faster
-  tessedit_char_whitelist:'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,!?;:—–-…«»()[]'
- });
- state.workerLangKey=key;
- progress(false);
-}
-
-// Recreate worker when user changes OCR language (if camera already running)
-$('ocrLang').addEventListener('change',async()=>{
- saveSettings();
- if(!state.loop)return;
- try{
-  setStatus('Меняю язык OCR…');
-  await ensureWorker(true);
-  state.candidate='';state.candidateBest='';state.candidateCount=0;state.recentTexts=[];
-  setStatus('Язык OCR обновлён. Продолжаю.','ok');
- }catch(e){setStatus('Не удалось сменить язык OCR: '+(e.message||e),'error');}
-});
-
-function drawCrop(){
- const vw=video.videoWidth,vh=video.videoHeight;
- if(!vw||!vh)return 0;
- const sx=Math.round(rect.x*vw),sy=Math.round(rect.y*vh);
- const sw=Math.max(1,Math.round(rect.w*vw)),sh=Math.max(1,Math.round(rect.h*vh));
- // Smaller canvas = much faster Tesseract on mobile (target ~900–1100 px wide)
- const scale=Math.min(1.5, 960/sw, 240/sh);
- canvas.width=Math.round(sw*scale);canvas.height=Math.round(sh*scale);
- ctx.drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
- const level=Number($('contrast').value);
- const hi=[160,148,135][level]||148, lo=[75,60,45][level]||60, mul=[2.1,2.6,3.2][level]||2.6;
- const img=ctx.getImageData(0,0,canvas.width,canvas.height),d=img.data;
- // Binarize + cheap frame signature (sample every 32nd pixel)
- let sig=0, samples=0;
- for(let i=0;i<d.length;i+=4){
-  const g=.299*d[i]+.587*d[i+1]+.114*d[i+2];
-  const v=g>hi?255:(g<lo?0:Math.max(0,Math.min(255,(g-(lo-12))*mul)));
-  d[i]=d[i+1]=d[i+2]=v;
-  if((i&127)===0){sig=(sig*31+v)|0;samples++;}
- }
- ctx.putImageData(img,0,0);
- return sig;
-}
-
-async function scanOnce(){
- if(!state.loop||state.paused||state.busy||!state.worker||!state.stream||video.readyState<2)return;
- state.busy=true; const t0=performance.now(), stream=state.stream;
- try{
-  drawCrop();
-  const {data}=await state.worker.recognize(canvas);
-  if(!state.loop||state.paused||state.stream!==stream)return;
-  const text=cleanText(data.text), now=Date.now(), letters=text.match(/\p{L}/gu)||[];
-  const conf=Number(data.confidence)||0;
-  metrics.scans++;metrics.ms=Math.round(performance.now()-t0);
-  $('diagnostics').textContent=`Текст: ${text.slice(0,160)||'—'} · OCR ${metrics.ms} мс · ${Math.round(conf)}% · кадров ${metrics.scans} · принято ${metrics.accepted} · шум ${metrics.rejected} · повторы ${metrics.duplicates}`;
-  const named=parseSpeaker(text).name;
-  const lines=(data.lines||[]).filter(l=>l.bbox&&l.confidence>=60);
-  const bounds=lines.length?{x0:Math.min(...lines.map(l=>l.bbox.x0))/canvas.width,x1:Math.max(...lines.map(l=>l.bbox.x1))/canvas.width,y0:Math.min(...lines.map(l=>l.bbox.y0))/canvas.height,y1:Math.max(...lines.map(l=>l.bbox.y1))/canvas.height}:null;
-  const center=bounds?rect.x+rect.w*(bounds.x0+bounds.x1)/2:null;
-  if(cal){
-   if(bounds&&looksLikeSubtitle(text)&&conf>=55&&!cal.samples.some(a=>similarText(a.text,text))){cal.samples.push({text,x0:rect.x+rect.w*bounds.x0,x1:rect.x+rect.w*bounds.x1,y0:rect.y+rect.h*bounds.y0,y1:rect.y+rect.h*bounds.y1});$('calInfo').textContent=`Калибровка: ${cal.samples.length}/5 · ${text}`;$('applyCal').disabled=cal.samples.length<5;}
-   return;
-  }
-  const offCenter=$('adaptiveCenter').checked&&!named&&center!==null&&centers.length>=9&&Math.abs(center-[...centers].sort((a,b)=>a-b)[Math.floor(centers.length/2)])>.28;
-  const caps=letters.length>=4 && text===text.toUpperCase() && !parseSpeaker(text).name && /^(ВЗЯТЬ|ОТКРЫТЬ|НАЖМИТЕ|ПРОПУСТИТЬ|ПРОДОЛЖИТЬ|TAKE|OPEN|PRESS|SKIP)(?:\s|$)/iu.test(text);
-  const valid=looksLikeSubtitle(text)&&conf>=Number($('minConf').value||45)&&!offCenter&&!($('ignoreCaps').checked&&caps);
-  if(!valid){
-   metrics.rejected++;
-   state.candidate='';state.candidateCount=0;state.candidateBest='';
-   // Only empty OCR frames count as disappearance; rejected noise is not proof.
-   if(!letters.length){if(!state.absentSince)state.absentSince=now;}
-   else state.absentSince=0;
-   setStatus('Жду субтитры · '+Math.round(conf)+'%');return;
-  }
-  if(state.absentSince && now-state.absentSince>=Number($('repeatGap').value||1.5)*1000){state.stableText='';state.lastSpoken='';}
-  state.absentSince=0;
-  const rel=relation(state.stableText,text);
-  if(rel==='same'||rel==='fragment'){metrics.duplicates++;state.candidate='';state.candidateCount=0;return;}
-  if(state.candidate&&similarText(text,state.candidate)){state.candidateCount++;if(conf>=state.candidateConf){state.candidateBest=text;state.candidateConf=conf;}}
-  else{state.candidate=text;state.candidateBest=text;state.candidateCount=1;state.candidateConf=conf;}
-  const need=conf>=Number($('instant').value||78)&&(letters.length>=Number($('minLetters').value||8)||conf>=88)?1:Math.max(conf>=65?1:2,Number($('confidence').value)||1);
-  if(state.candidateCount<need){setStatus('Проверка '+state.candidateCount+'/'+need+' · '+Math.round(conf)+'%');return;}
-  const line=state.candidateBest;
-  const finalRel=relation(state.stableText,line);
-  const spoken=finalRel==='extension'?extensionTail(state.stableText,line):line;
-  state.lastSpoken=line;state.lastSpokenAt=now;
-  state.candidate='';state.candidateCount=0;metrics.accepted++;if(center!==null&&conf>=75){centers.push(center);centers=centers.slice(-25);}showAndSpeak(line,spoken);
-  setStatus('OCR '+Math.round(conf)+'% · '+Math.round(performance.now()-t0)+' мс','ok');
- }catch(e){setStatus('Ошибка OCR: '+(e.message||e),'error');}finally{state.busy=false;}
-}
-async function scanLoop(){
- if(!state.loop)return;const stream=state.stream,t=performance.now();await scanOnce();
- if(!state.loop||state.stream!==stream)return;
- state.scanTimer=setTimeout(scanLoop,Math.max(60,Number($('interval').value||700)-(performance.now()-t)));
-}
-
-async function requestWakeLock(){
- try{
-  if('wakeLock'in navigator&&!state.wakeLock){
-   state.wakeLock=await navigator.wakeLock.request('screen');
-   state.wakeLock.addEventListener('release',()=>{state.wakeLock=null;});
-  }
- }catch{}
-}
-
-async function beginFromStream(stream, mode){
-  state.stream=stream;
-  state.captureMode=mode;
-  video.srcObject=stream;
-  await video.play();
-  $('placeholder').classList.add('hidden');
-  video.style.display='block';
-  selection.style.display='block';
-  await ensureWorker();
-  await requestWakeLock();
-  state.loop=true;
-  state.paused=false;
-  if($('start'))$('start').disabled=true;
-  if($('startScreen'))$('startScreen').disabled=true;
-  $('stop').disabled=false;
-  $('testFrame').disabled=false;
-  if($('pauseScan')){$('pauseScan').disabled=false;$('pauseScan').textContent='⏸ Пауза распознавания';}
-  // Screen capture is rock-stable → prefer faster cadence
-  if(mode==='screen'){
-    if(Number($('interval').value)>1000)$('interval').value='700';
-    if(Number($('confidence').value)>1)$('confidence').value='1';
-    saveSettings();
-  }
-  const label=mode==='screen'?'ЭКРАН / REMOTE PLAY':'КАМЕРА АКТИВНА';
-  setBadge(label,'live');
-  setStatus(mode==='screen'
-    ? 'Экран захвачен. Рамку — только на субтитры Remote Play.'
-    : 'Работаю. Наведи рамку на субтитры.','ok');
-  // If the user stops sharing from the browser UI
-  stream.getVideoTracks().forEach(t=>{
-    t.addEventListener('ended',()=>{
-      if(state.loop){setStatus('Захват экрана остановлен системой.','error');stopCapture();}
-    });
-  });
-  scanLoop();
-}
-
-async function startCamera(){
- if(state.loop)return;
- try{
-  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Нужен HTTPS и поддержка камеры.');
-  primeSpeech();
-  setStatus('Запрашиваю камеру…');
-  const stream=await navigator.mediaDevices.getUserMedia({
-   audio:false,
-   video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}
-  });
-  await beginFromStream(stream,'camera');
- }catch(e){
-  stopCapture();
-  setStatus('Ошибка камеры: '+(e.message||e.name),'error');
- }
-}
-
-async function startScreen(){
- if(state.loop)return;
- try{
-  if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('Захват экрана не поддерживается. Нужен Chrome или Edge на ПК.');
-  primeSpeech();
-  setStatus('Выбери окно PS Remote Play…');
-  // Prefer a specific window; browser UI lets user pick Remote Play
-  const stream=await navigator.mediaDevices.getDisplayMedia({
-   audio:false,
-   video:{
-     // Hint high quality for crisp subtitles
-     width:{ideal:1920},
-     height:{ideal:1080},
-     frameRate:{ideal:15,max:30}
-   },
-   // Chrome: prefer surface detail when available
-   preferCurrentTab:false
-  });
-  await beginFromStream(stream,'screen');
- }catch(e){
-  stopCapture();
-  const msg=e&&e.name==='NotAllowedError'
-    ? 'Доступ к экрану отклонён. Нажми «Экран» ещё раз и выбери окно Remote Play.'
-    : ('Ошибка захвата: '+(e.message||e.name));
-  setStatus(msg,'error');
- }
-}
-
-function stopCapture(){
- state.loop=false;
- if(state.scanTimer)clearTimeout(state.scanTimer);
- state.scanTimer=null;
- if(state.stream){state.stream.getTracks().forEach(t=>t.stop());state.stream=null;}
- if(state.wakeLock){try{state.wakeLock.release();}catch{}state.wakeLock=null;}
- video.pause();video.srcObject=null;video.style.display='none';selection.style.display='none';
- $('placeholder').classList.remove('hidden');
- if($('start'))$('start').disabled=false;
- if($('startScreen'))$('startScreen').disabled=false;
- $('stop').disabled=true;$('testFrame').disabled=true;
- if($('pauseScan'))$('pauseScan').disabled=true;
- state.paused=false;
- state.captureMode=null;cal=null;centers=[];$('applyCal').disabled=true;
- state.candidate='';state.candidateBest='';state.candidateCount=0;
- state.recentTexts=[];state.stableText='';state.lastSpoken='';state.lastSpokenAt=0;
- state.lastFrameSig=0;state.consecutiveSame=0;state.absentSince=0;
- setBadge('ОСТАНОВЛЕНО');
- stopSpeech(false);
- setStatus('Остановлено.');
-}
-// aliases for older handlers
-const stopCamera=stopCapture;
-
-$('start').onclick=startCamera;
-if($('startScreen'))$('startScreen').onclick=startScreen;
-$('stop').onclick=stopCapture;
-$('testFrame').onclick=async()=>{if(!state.stream)return;await scanOnce();};
-
-// Show PC tip on desktop browsers
-(function(){
-  const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  if(!isMobile && $('pcNote'))$('pcNote').style.display='block';
-  if(!isMobile && !navigator.mediaDevices?.getDisplayMedia && $('startScreen')){
-    $('startScreen').disabled=true;
-    $('startScreen').title='Нужен Chrome или Edge';
-  }
-})();
-
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden&&state.loop)setStatus('Свёрнуто — система может остановить камеру.','error');
- else if(!document.hidden&&state.loop){
-  requestWakeLock();
-  if(!isAndroid){try{if(speechSynthesis.paused)speechSynthesis.resume();}catch{}}
- }
-});
-window.addEventListener('pagehide',stopCamera);
-
-// Any touch while there is pending text also tries to speak (extra unlock chance)
-document.addEventListener('touchstart',()=>{
- if(state.pendingText&&$('autoSpeak').checked&&!state.speaking){
-  // soft attempt — real force is the big button
-  try{speechSynthesis.resume();}catch{}
- }
-},{passive:true});
-
-if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
- window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-}
-
-
-// —— UI extras 1.8 ——
-if($('voiceVol'))$('voiceVol').addEventListener('input',()=>{if($('volValue'))$('volValue').textContent=Number($('voiceVol').value).toFixed(2);saveSettings();});
-if($('contrast'))$('contrast').addEventListener('input',()=>{const L=['мягкий','норма','жёсткий'];if($('contrastValue'))$('contrastValue').textContent=L[Number($('contrast').value)]||'норма';saveSettings();});
-document.querySelectorAll('#modeChips .chip').forEach(chip=>{
- chip.addEventListener('click',()=>{
-  document.querySelectorAll('#modeChips .chip').forEach(c=>c.classList.remove('active'));
-  chip.classList.add('active');
-  const mode=chip.getAttribute('data-mode');
-  if(mode==='fast'){$('interval').value='700';$('confidence').value='1';}
-  if(mode==='balanced'){$('interval').value='1000';$('confidence').value='1';}
-  if(mode==='stable'){$('interval').value='1400';$('confidence').value='2';}
-  saveSettings();setStatus('Профиль: '+chip.textContent,'ok');
- });
-});
-if($('frameBottom'))$('frameBottom').onclick=()=>{rect={x:.04,y:.72,w:.92,h:.22};renderRect();saveRect();setStatus('Рамка: низ экрана');};
-if($('frameWide'))$('frameWide').onclick=()=>{rect={x:.02,y:.62,w:.96,h:.30};renderRect();saveRect();setStatus('Рамка: широкая');};
-if($('frameCenter'))$('frameCenter').onclick=()=>{rect={x:.1,y:.4,w:.8,h:.25};renderRect();saveRect();setStatus('Рамка: центр');};
-if($('pauseScan'))$('pauseScan').onclick=()=>{
- if(!state.loop)return;
- state.paused=!state.paused;
- $('pauseScan').textContent=state.paused?'▶ Продолжить':'⏸ Пауза распознавания';
- setBadge(state.paused?'ПАУЗА':'КАМЕРА АКТИВНА',state.paused?'':'live');
- setStatus(state.paused?'Распознавание на паузе.':'Распознавание продолжено.','ok');
-};
-if($('copyText'))$('copyText').onclick=async()=>{
- const t=$('recognized').textContent||'';
- if(!t||t==='Ожидаю субтитры…'){setStatus('Нечего копировать.');return;}
- try{await navigator.clipboard.writeText(t);setStatus('Скопировано.','ok');}catch{setStatus('Не удалось скопировать.','error');}
-};
-if($('exportHistory'))$('exportHistory').onclick=()=>{
- if(!state.history.length){setStatus('История пуста.');return;}
- const lines=state.history.map(h=>'['+h.time+'] '+h.text).join('\n');
- const blob=new Blob([lines],{type:'text/plain;charset=utf-8'});
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='-reader-history.txt';a.click();URL.revokeObjectURL(a.href);
- setStatus('История экспортирована.','ok');
-};
-document.querySelectorAll('.card .section-title').forEach(title=>{
- title.addEventListener('click',e=>{
-  if(e.target.closest('input,select,button,a'))return;
-  const card=title.closest('.card');if(!card)return;
-  card.classList.toggle('collapsed');
-  try{const map=JSON.parse(localStorage.getItem('ReaderCollapse')||'{}');const key=title.childNodes[0].textContent.trim();map[key]=card.classList.contains('collapsed');localStorage.setItem('ReaderCollapse',JSON.stringify(map));}catch{}
- });
-});
-try{
- const map=JSON.parse(localStorage.getItem('ReaderCollapse')||'{}');
- document.querySelectorAll('.card .section-title').forEach(title=>{
-  const key=title.childNodes[0].textContent.trim();
-  if(key in map){const card=title.closest('.card');if(card)card.classList.toggle('collapsed',!!map[key]);}
- });
-}catch{}
-const __save=saveSettings;
-saveSettings=function(){__save();try{const s=JSON.parse(localStorage.getItem('ReaderSettings')||'{}');s.voiceVol=$('voiceVol')?$('voiceVol').value:1;s.contrast=$('contrast')?$('contrast').value:1;localStorage.setItem('ReaderSettings',JSON.stringify(s));}catch{}};
-const __load=loadSettings;
-loadSettings=function(){__load();try{const s=JSON.parse(localStorage.getItem('ReaderSettings')||'{}');if(s.voiceVol&&$('voiceVol')){$('voiceVol').value=s.voiceVol;if($('volValue'))$('volValue').textContent=Number(s.voiceVol).toFixed(2);}if(s.contrast!=null&&$('contrast')){$('contrast').value=s.contrast;const L=['мягкий','норма','жёсткий'];if($('contrastValue'))$('contrastValue').textContent=L[Number(s.contrast)]||'норма';}}catch{}};
-
-
-const oldSave=saveSettings,oldLoad=loadSettings;
-saveSettings=function(){oldSave();try{const v=JSON.parse(localStorage.getItem('ReaderSettings')||'{}');for(const id of extraIds)v[id]=$(id).type==='checkbox'?$(id).checked:$(id).value;localStorage.setItem('ReaderSettings',JSON.stringify(v));}catch{}};
-loadSettings=function(){oldLoad();try{const v=JSON.parse(localStorage.getItem('ReaderSettings')||'{}');for(const id of extraIds)if(v[id]!=null){if($(id).type==='checkbox')$(id).checked=!!v[id];else $(id).value=v[id];}}catch{}};
-for(const id of extraIds)$(id).addEventListener('change',()=>saveSettings());
-$('calibrate').onclick=()=>{if(!state.loop){setStatus('Сначала запустите камеру или экран.');return;}stopSpeech(false);cal={samples:[]};$('applyCal').disabled=true;$('calInfo').textContent='Калибровка: 0/5. Дождитесь обычных реплик; имена необязательны.';};
-$('cancelCal').onclick=()=>{cal=null;$('applyCal').disabled=true;$('calInfo').textContent='Калибровка отменена.';};
-$('applyCal').onclick=()=>{if(!cal||cal.samples.length<5)return;const a=cal.samples;const x=clamp(Math.min(...a.map(v=>v.x0))-.05,0,.95),y=clamp(Math.min(...a.map(v=>v.y0))-.025,0,.95);rect={x,y,w:Math.min(1-x,Math.max(.15,Math.max(...a.map(v=>v.x1))+.05-x)),h:Math.min(1-y,Math.max(.08,Math.max(...a.map(v=>v.y1))+.025-y))};renderRect();saveRect();cal=null;centers=[];$('applyCal').disabled=true;$('calInfo').textContent='Область сохранена. При необходимости расширьте рамку вручную.';};
-$('dim').onclick=()=>{document.body.classList.toggle('dim');$('dim').textContent=document.body.classList.contains('dim')?'Вернуть яркость':'Затемнить экран';};
-loadSettings();
-try{if(!localStorage.getItem('LR302migration')){ $('interval').value='400';$('confidence').value='1';$('instant').value='78';$('minConf').value='45';$('adaptiveCenter').checked=false;saveSettings();localStorage.setItem('LR302migration','1');}}catch{}
-})();
-</script>
+
+<div id="screen-preview" class="screen">
+    <div class="top-bar">
+        <button class="back-btn" id="preview-back-btn" onclick="showScreen('screen-workouts')" aria-label="Назад">←</button>
+        <h1 id="preview-title" style="margin:0;">Предпросмотр</h1>
+        <div class="spacer"></div>
+    </div>
+    <div id="preview-content"></div>
+    <div id="preview-actions"></div>
+</div>
+
+<div id="screen-run" class="screen">
+    <div class="top-bar">
+        <button class="back-btn" onclick="confirmExit()" aria-label="Назад">←</button>
+        <div class="run-heading">
+            <h1 id="run-title" style="margin:0;">Тренировка</h1>
+            <div class="start-time-display" id="start-time-display" style="display:none;">
+                <span id="start-time-label">Старт</span>
+                <span id="start-time-value">--:--</span>
+            </div>
+        </div>
+        <button class="back-btn" onclick="openRunMenu()" aria-label="Действия" style="font-size:1.2rem;">⋮</button>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="phase-header" id="phase-header-el"><div class="phase-label" id="phase-label">УПРАЖНЕНИЕ</div></div>
+    <div class="current-exercise" id="current-exercise">—</div>
+    <div id="set-badge" class="set-badge" style="display:none;"></div>
+    <div id="phase-ready" style="display:none;"></div>
+    <div id="phase-countdown" style="display:none;">
+        <div class="timer-ring-wrap countdown-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><circle class="stage-count-ring" cx="60" cy="60" r="54" fill="none" stroke="currentColor" stroke-width="4"/></svg><div class="big-timer countdown" id="countdown-timer">3</div></div>
+        <p style="text-align:center; color:var(--muted); margin-top:8px;">Приготовься...</p>
+        <button id="resume-countdown-btn" class="btn accent" style="display:none" onclick="resumeSavedCountdown()">▶ Продолжить отсчёт</button>
+    </div>
+    <div id="phase-warmup" style="display:none;">
+        <div class="timer-ring-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><circle class="stage-halo" cx="60" cy="60" r="46"/><path class="stage-symbol flame" d="M61 13 C76 29 73 43 60 43 C45 43 43 30 51 24 C32 44 47 54 60 54 C82 54 85 32 61 13Z"/><path fill="#ffe1a0" d="M60 35 Q73 49 60 51 Q49 48 60 35Z"/></svg>
+            <svg class="timer-ring" viewBox="0 0 120 120">
+                <circle class="timer-ring-bg" cx="60" cy="60" r="54"></circle>
+                <circle class="timer-ring-fg warmup" id="ring-warmup" cx="60" cy="60" r="54"></circle>
+                <circle class="timer-ring-dot warmup" id="dot-warmup" cx="60" cy="6" r="5"></circle>
+            </svg>
+            <div class="big-timer warmup" id="warmup-timer">00:00</div>
+        </div>
+        <button class="btn warn" id="warmup-pause-btn" onclick="toggleWarmupPause()">❚❚ Пауза</button>
+        <button class="btn accent" id="warmup-finish-early-btn" onclick="finishWarmupEarly()">✓ Закончить разминку</button>
+        <button class="btn ghost" id="warmup-skip-btn" onclick="skipWarmupElement()" style="color:var(--muted);">→ Пропустить разминку</button>
+        <button class="btn accent" id="warmup-confirm-btn" onclick="confirmWarmupFinished()" style="display:none;">✓ Завершить разминку</button>
+    </div>
+    <div id="phase-work" style="display:none;">
+        <div class="timer-ring-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><circle class="stage-ticks" cx="60" cy="60" r="46" pathLength="120"/><g class="stage-symbol" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M47 36 H73 M49 31 V41 M53 28 V44 M67 28 V44 M71 31 V41"/></g></svg>
+            <svg class="timer-ring" viewBox="0 0 120 120">
+                <circle class="timer-ring-bg" cx="60" cy="60" r="54"></circle>
+                <circle class="timer-ring-fg work" id="ring-work" cx="60" cy="60" r="54"></circle>
+                <circle class="timer-ring-dot work" id="dot-work" cx="60" cy="6" r="5"></circle>
+            </svg>
+            <svg class="expired-art" viewBox="0 0 120 120" aria-hidden="true"><circle class="expired-halo" cx="60" cy="60" r="47"/><circle class="expired-inner" cx="60" cy="60" r="46"/><g class="expired-clock" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="33" r="11"/><path d="M60 26 V33 L65 36 M49 20 L43 26 M71 20 L77 26 M53 42 L50 46 M67 42 L70 46"/></g></svg><div class="big-timer" id="work-timer">00:00</div>
+        </div>
+        <div id="work-reps-info" style="text-align:center; color:var(--blue); font-size:1.1rem; font-weight:700; margin-bottom:12px; display:none;">Цель: <span id="work-reps-target">10 повторений</span></div>
+        <div id="work-last-perf" style="display:none; text-align:center; margin:0 0 12px; padding:10px 12px; background:var(--card-2); border:1px solid var(--border-soft); border-radius:var(--r-sm);">
+            <div style="font-size:0.7rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; font-weight:600; margin-bottom:4px;">Прошлый раз</div>
+            <div id="work-last-perf-main" style="font-size:0.95rem; font-weight:700; color: var(--blue); line-height:1.35;"></div>
+            <div id="work-last-perf-meta" style="font-size:0.75rem; color:var(--muted); margin-top:4px;"></div>
+        </div>
+        <div id="work-set-timeline" class="set-timeline" style="display:none;"></div>
+        <button class="btn accent" id="work-finish-btn" onclick="finishExercise()">✓ Завершить упражнение</button>
+        <button class="btn warn" id="work-pause-btn" onclick="toggleWorkPause()" style="margin-top:8px;">❚❚ Пауза</button>
+        <button class="btn ghost" id="work-skip-btn" onclick="skipExercise()" style="margin-top:8px; color:var(--muted);">→ Пропустить упражнение</button>
+    </div>
+    <div id="phase-rest" style="display:none;">
+        <div id="rest-middle-icon" class="rest-icon-display" style="display:none;">💧</div>
+        <div class="timer-ring-wrap" id="rest-ring-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><g class="breath-rings" fill="none" stroke="currentColor"><circle cx="60" cy="60" r="30"/><circle cx="60" cy="60" r="39"/><circle cx="60" cy="60" r="46"/></g><path class="stage-symbol" d="M45 33 Q52 25 60 33 T75 33 M45 39 Q52 31 60 39 T75 39" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <svg class="water-timer-art" viewBox="0 0 120 120" aria-hidden="true">
+                <defs><clipPath id="water-timer-clip"><circle cx="60" cy="60" r="47"/></clipPath><linearGradient id="water-drop-gradient" x2="0" y2="1"><stop stop-color="#d5f7ff"/><stop offset="1" stop-color="#4099ed"/></linearGradient></defs>
+                <g clip-path="url(#water-timer-clip)"><g id="water-timer-level"><path class="water-wave back" d="M-120 0 Q-90 -7 -60 0 T0 0 T60 0 T120 0 T180 0 T240 0 V130 H-120Z"/><path class="water-wave front" d="M-120 4 Q-90 11 -60 4 T0 4 T60 4 T120 4 T180 4 T240 4 V130 H-120Z"/></g></g>
+                <path class="water-timer-drop" d="M60 19 C57 27 51 31 51 37 A9 9 0 0 0 69 37 C69 31 63 27 60 19Z" fill="url(#water-drop-gradient)" stroke="#bceaff" stroke-width=".7"/>
+            </svg>
+            <svg class="timer-ring" viewBox="0 0 120 120">
+                <circle class="timer-ring-bg" cx="60" cy="60" r="54"></circle>
+                <circle class="timer-ring-fg rest" id="ring-rest" cx="60" cy="60" r="54"></circle>
+            </svg>
+            <svg class="expired-art" viewBox="0 0 120 120" aria-hidden="true"><circle class="expired-halo" cx="60" cy="60" r="47"/><circle class="expired-inner" cx="60" cy="60" r="46"/><g class="expired-clock" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="33" r="11"/><path d="M60 26 V33 L65 36 M49 20 L43 26 M71 20 L77 26 M53 42 L50 46 M67 42 L70 46"/></g></svg><div class="big-timer" id="rest-timer">00:00</div>
+        </div>
+        <div class="rest-adjust" id="rest-adjust">
+            <button class="btn small ghost" onclick="adjustRest(-30)">-30с</button>
+            <button class="btn small ghost" onclick="adjustRest(-10)">-10с</button>
+            <button class="btn small ghost" onclick="adjustRest(+10)">+10с</button>
+            <button class="btn small ghost" onclick="adjustRest(+30)">+30с</button>
+        </div>
+        <div class="next-exercise-block" id="next-exercise-block">
+            <div class="next-exercise-info"><div class="next-exercise-label" id="next-exercise-label">Далее</div>
+            <div class="next-exercise-name" id="next-exercise-name">—</div></div>
+            <button id="rest-note-toggle" class="btn ghost small rest-note-icon" onclick="toggleRestNote()" aria-label="Добавить заметку">📝
+Заметка</button>
+        </div>
+        <div id="rest-note-block" style="display:none; margin:12px 0;">
+            <textarea id="rest-note-textarea" class="input" placeholder="Например: отжался 55 раз" style="display:none; margin-top:8px; min-height:70px;"></textarea>
+        </div>
+        <div class="rest-buttons">
+            <button class="btn accent" id="rest-skip-btn" onclick="skipRest()">→ Пропустить</button>
+            <button class="btn warn" id="rest-pause-btn" onclick="toggleRestPause()">❚❚ Пауза</button>
+            <button class="btn accent" id="rest-confirm-btn" onclick="confirmRestFinished()" style="display:none;">✓ Завершить отдых</button>
+            <button class="btn blue" id="rest-undo-btn" onclick="undoLastElement()">↩ Предыдущее упражнение</button>
+            <button class="btn accent" id="rest-banner-btn" onclick="confirmBanner()" style="display:none;">▶ Продолжить</button>
+        </div>
+    </div>
+    <div id="phase-finish" style="display:none;"></div>
+    <button id="timer-reset-btn" class="timer-mute-btn timer-reset-btn" onclick="resetRunTimer()" aria-label="Сбросить время" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 4v8h8"/></svg></button>
+    <button id="timer-mute-btn" class="timer-mute-btn" onclick="toggleTimerMute()" aria-label="Выключить звук">
+        <span id="timer-mute-icon" aria-hidden="true">🔊</span>
+        <svg class="themed-sound-icon" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-on" d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/></svg>
+    </button>
+</div>
+
+<div id="screen-activity" class="screen">
+    <div class="top-bar">
+        <button class="back-btn" onclick="showScreen('screen-home')" aria-label="Назад">←</button>
+        <h1>Активность</h1>
+        <button class="back-btn" onclick="openActivityMenu()" aria-label="Действия" style="font-size:1.2rem;">⋮</button>
+    </div>
+    <div id="activity-content"></div>
+</div>
+
+<div id="screen-history" class="screen">
+    <div class="top-bar">
+        <button class="back-btn" onclick="showScreen('screen-home')" aria-label="Назад">←</button>
+        <h1>История</h1>
+        <button class="back-btn" onclick="openHistoryActions()" aria-label="Действия" style="font-size:1.2rem;">⋮</button>
+    </div>
+    <div class="workout-search-row">
+        <input type="text" id="history-search" class="input" placeholder="🔍 Поиск..." oninput="renderHistory()">
+        <select id="history-period" class="select" onchange="renderHistory()">
+            <option value="all">Всё время</option>
+            <option value="7">7 дней</option>
+            <option value="30">30 дней</option>
+            <option value="90">90 дней</option>
+        </select>
+    </div>
+    <div class="tabs">
+        <div class="tab active" onclick="switchHistoryTab('list', this)">Записи</div>
+        <div class="tab" onclick="switchHistoryTab('stats', this)">Статистика</div>
+        <div class="tab" onclick="switchHistoryTab('records', this)">Рекорды</div>
+        <div class="tab" onclick="switchHistoryTab('programs', this)">Программы</div>
+    </div>
+    <div id="history-tab-list"></div>
+    <div id="history-tab-stats" style="display:none;"></div>
+    <div id="history-tab-records" style="display:none;"></div>
+    <div id="history-tab-programs" style="display:none;"></div>
+</div>
+
+<div id="screen-measurements" class="screen">
+    <div class="top-bar">
+        <button class="back-btn" onclick="showScreen('screen-home')" aria-label="Назад">←</button>
+        <h1>Замеры тела</h1>
+        <button class="back-btn" onclick="openMeasurementsActions()" aria-label="Действия" style="font-size:1.2rem;">⋮</button>
+    </div>
+    <div id="measurements-content"></div>
+</div>
+
+<div class="screen" id="screen-settings">
+<div class="top-bar">
+<button aria-label="Назад" class="back-btn" onclick="closeSettings()">←</button>
+<h1>Настройки</h1>
+<button aria-label="Действия" class="back-btn" onclick="openSettingsActions()" style="font-size:1.2rem;" title="Действия">⋮</button>
+</div>
+<input class="input" id="settings-search" oninput="filterSettings(this.value)" placeholder="🔍 Поиск по настройкам..." style="margin-bottom:16px;" type="text"/>
+
+
+
+
+
+
+
+
+
+
+
+<details class="settings-group" data-group="appearance" open="">
+<summary>🎨 Внешний вид</summary>
+<div class="group-body">
+<div class="sound-section"><div class="sound-section-title">Цветовой режим</div><div class="sound-options" id="theme-mode-options"></div></div>
+<div class="sound-section"><label class="sound-section-title" for="appearance-style-options">Стиль оформления</label><select class="select" id="appearance-style-options" onchange="selectAppearanceStyle(this.value)"><option value="original">Оригинальный</option><option value="glass">iOS Glass</option><option value="native">iOS Native</option><option value="fitness">Apple Fitness</option></select><div style="color:var(--muted);font-size:0.8rem;">Меняет только внешний вид. Цветовой режим выбирается отдельно.</div></div>
+<div class="sound-section"><label><input type="checkbox" id="stage-motion-option" onchange="selectStageMotion(this.checked)"> Анимации тренировок</label></div><div class="sound-section"><div class="sound-section-title">Размер шрифта</div><div class="sound-options" id="font-size-options"></div></div>
+
+</div>
+</details><details class="settings-group" data-group="home" open="">
+<summary>🏠 Главный экран</summary>
+<div class="group-body">
+<div class="checkbox-row"><input id="set-show-activity" type="checkbox"/><label for="set-show-activity">🔥 Календарь активностей</label></div>
+<div style="color:var(--muted); font-size:0.8rem; padding:0 4px 10px;">Скройте ненужные пункты с главного экрана. «Мои тренировки» и «Настройки» скрыть нельзя.</div>
+<div class="checkbox-row"><input id="set-hide-templates" type="checkbox"/><label for="set-hide-templates">📋 Скрыть «Шаблоны»</label></div>
+<div class="checkbox-row"><input id="set-hide-programs" type="checkbox"/><label for="set-hide-programs">📅 Скрыть «Программы»</label></div>
+<div class="checkbox-row"><input id="set-hide-activity" type="checkbox"/><label for="set-hide-activity">🔥 Скрыть «Активность»</label></div>
+<div class="checkbox-row"><input id="set-hide-history" type="checkbox"/><label for="set-hide-history">📜 Скрыть «История»</label></div>
+<div class="checkbox-row"><input id="set-hide-measurements" type="checkbox"/><label for="set-hide-measurements">📏 Скрыть «Замеры»</label></div>
+<div class="checkbox-row"><input id="set-compact-workouts" type="checkbox"/><label for="set-compact-workouts">📋 Компактный список тренировок</label></div></div>
+</details><details class="settings-group" data-group="bottomnav" open="">
+<summary>📱 Навигация и нижнее меню</summary>
+<div class="group-body">
+<div class="checkbox-row"><input id="set-swipe-navigation" type="checkbox"/><label for="set-swipe-navigation">Свайпы назад и вперёд<span class="hint">От левого края вправо — назад, от правого края влево — вперёд</span></label></div>
+<div class="checkbox-row"><input id="set-show-bottom-nav" type="checkbox"/><label for="set-show-bottom-nav">📱 Показывать нижнее меню<span class="hint">Панель навигации внизу экрана</span></label></div>
+<div style="color:var(--muted); font-size:0.8rem; padding:0 4px 10px;">Выберите, какие пункты показывать в нижнем меню. «Тренировки» и «Настройки» скрыть нельзя.</div>
+<div class="checkbox-row"><input id="set-hide-nav-templates" type="checkbox"/><label for="set-hide-nav-templates">📋 Скрыть «Шаблоны»</label></div>
+<div class="checkbox-row"><input id="set-hide-nav-programs" type="checkbox"/><label for="set-hide-nav-programs">📅 Скрыть «Программы»</label></div>
+<div class="checkbox-row"><input id="set-hide-nav-history" type="checkbox"/><label for="set-hide-nav-history">📜 Скрыть «История»</label></div>
+<div class="checkbox-row"><input id="set-hide-nav-activity" type="checkbox"/><label for="set-hide-nav-activity">🔥 Скрыть «Активность»</label></div>
+<div class="checkbox-row"><input id="set-hide-nav-measurements" type="checkbox"/><label for="set-hide-nav-measurements">📏 Скрыть «Замеры»</label></div>
+</div>
+</details><details class="settings-group" data-group="workout-preferences" open="">
+<summary>⚙️ Общие и личные параметры</summary>
+<div class="group-body">
+<div style="padding:10px 12px;background:var(--card-2);border:1px solid var(--border-soft);border-radius:12px;font-size:.82rem;line-height:1.45;color:var(--muted);">
+            По умолчанию все тренировки используют <b style="color:var(--text);">общие параметры</b> (звук, таймеры, повторы/вес).<br/><br/>
+            Если для одной тренировки нужны другие правила — откройте её в редакторе и нажмите <b style="color:var(--text);">«Настроить только эту тренировку»</b>. Остальные не изменятся.<br/><br/>
+            Быстрый старт всегда использует свои параметры отдельно.
+        </div>
+</div>
+</details><details class="settings-group" data-group="behavior" open="">
+<summary>🏋️ Управление тренировкой</summary>
+<div class="group-body">
+<div class="checkbox-row"><input id="set-wakelock" type="checkbox"/><label for="set-wakelock">🔒 Не гасить экран<span class="hint">Экран не тухнет во время тренировки</span></label></div>
+
+<div class="checkbox-row"><input id="set-large-run-controls" type="checkbox"/><label for="set-large-run-controls">🖐️ Крупные кнопки<span class="hint">Удобнее нажимать в зале</span></label></div><div class="checkbox-row"><input id="set-confirm-skip" type="checkbox"/><label for="set-confirm-skip">→ Подтверждать пропуск<span class="hint">Спросить перед пропуском упражнения</span></label></div><div class="checkbox-row"><input id="set-show-start-time" type="checkbox"/><label for="set-show-start-time">🕐 Показывать время старта</label></div></div>
+</details><details class="settings-group" data-group="timers" open="">
+<summary>⏱ Таймеры и автозапуск</summary>
+<div class="group-body">
+<div class="checkbox-row"><input id="set-countdown" type="checkbox"/><label for="set-countdown">⏱ Обратный отсчёт</label></div>
+<div class="checkbox-row"><input type="checkbox" id="set-reset-countdown"><label for="set-reset-countdown">⏱ Обратный отсчёт при сбросе<span class="hint">После подтверждения сброса запустить отсчёт и снова начать таймер или секундомер</span></label></div>
+<div class="checkbox-row"><input type="checkbox" id="set-smart-progression"><label for="set-smart-progression">📈 Умная прогрессия нагрузки</label></div>
+<div id="countdown-interval-options" style="display:none;"><div class="sound-section"><div class="sound-section-title">Интервал отсчёта</div><div class="sound-options" id="countdown-interval-list"></div></div></div>
+<div class="checkbox-row"><input id="set-default-auto" type="checkbox"/><label for="set-default-auto">🔄 Автозапуск упражнений</label></div>
+
+<div class="checkbox-row"><input id="set-overtime-stopwatch" type="checkbox"/><label for="set-overtime-stopwatch">⏱ Секундомер после «время вышло»<span class="hint">Если выкл — на экране остаётся 0:00; если вкл — идёт счёт вверх</span></label></div>
+<div class="checkbox-row"><input id="set-final-warn" type="checkbox"/><label for="set-final-warn">⚠️ Предупреждение до конца<span class="hint">Подсветка таймера и сигнал за несколько секунд до окончания</span></label></div>
+<div id="final-warn-options" style="display:none;">
+<div class="sound-section">
+<div class="sound-section-title">За сколько секунд</div>
+<div class="sound-options" id="final-warn-seconds-list"></div>
+</div>
+</div>
+</div>
+</details><details class="settings-group" data-group="sound" open="">
+<summary>🔊 Звук и голос</summary>
+<div class="group-body">
+<div class="sound-section"><div class="sound-section-title">Режим звука</div><div class="sound-options" id="sound-mode-options"></div></div>
+<div class="sound-section"><div class="sound-section-title">Голос</div><div class="sound-options" id="voice-options"></div></div>
+<div class="sound-section"><div class="sound-section-title">Скорость речи</div><div class="sound-options" id="voice-rate-options"></div></div>
+<div id="settings-announce-voice-hint" style="display:none; margin:0 0 10px; padding:10px 12px; border-radius:12px; background:var(--warn-soft); color:var(--warn); font-size:0.78rem; line-height:1.4;">
+                Галочки озвучки работают только в режиме «🗣 Озвучивать». Сейчас выбран «Пикать» — голосовые объявления отключены.
+            </div>
+<div class="checkbox-row" id="announce-buttons-row"><input id="set-announce-buttons" type="checkbox"/><label for="set-announce-buttons">👆 Озвучивать кнопки</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-numbers" type="checkbox"/><label for="set-announce-numbers">🔢 Озвучивать номер упражнения</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-workout-name" type="checkbox"/><label for="set-announce-workout-name">🔊 Озвучивать название тренировки</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-exercise-name" type="checkbox"/><label for="set-announce-exercise-name">🏋️ Озвучивать название упражнения</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-exercise-goal" type="checkbox"/><label for="set-announce-exercise-goal">🎯 Озвучивать цель и время упражнения</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-rest-name" type="checkbox"/><label for="set-announce-rest-name">🛌 Озвучивать название отдыха</label></div>
+<div class="checkbox-row"><input id="set-minute-beep" type="checkbox"/><label for="set-minute-beep">⏱ Пикать каждую минуту</label></div>
+<div id="minute-beep-options" style="display:none;"><div class="sound-section"><div class="sound-section-title">Интервал пиканья</div><div class="sound-options" id="minute-beep-interval-options"></div></div></div>
+<div class="sound-section"><div class="sound-section-title">Звук окончания отдыха</div><div class="sound-options" id="sound-options"></div></div>
+<div class="checkbox-row"><input id="set-continuous-beep" type="checkbox"/><label for="set-continuous-beep">🔁 Непрерывно повторять</label></div>
+<div class="checkbox-row disabled" id="vibration-warning" style="display:none;"><label>📳 Вибро не поддерживается</label></div></div>
+</details><details class="settings-group" data-group="strength" open="">
+<summary>⚖️ Повторы и вес</summary>
+<div class="group-body">
+<div class="settings-section-label">Запрос после подхода</div>
+<div class="checkbox-row"><input id="set-ask-reps" type="checkbox"/><label for="set-ask-reps">🔢 Спрашивать количество повторов<span class="hint">После подхода спросить, сколько повторов сделано</span></label></div>
+<div class="checkbox-row"><input id="set-auto-fill-reps" type="checkbox"/><label for="set-auto-fill-reps">🔢 Автоподстановка повторов<span class="hint">Подставить число с прошлого раза</span></label></div>
+<div class="checkbox-row"><input id="set-ask-weight" type="checkbox"/><label for="set-ask-weight">📏 Спрашивать вес после подхода<span class="hint">После подхода спросить рабочий вес</span></label></div>
+<div class="checkbox-row"><input id="set-auto-fill-weight" type="checkbox"/><label for="set-auto-fill-weight">🎯 Автоподстановка веса<span class="hint">Подставить последний вес этого упражнения</span></label></div>
+<div class="settings-section-label">Вес</div>
+<div class="checkbox-row"><input id="set-round-weight" type="checkbox"/><label for="set-round-weight">⚖️ Округлять вес<span class="hint">Вкл — до 0,1 (72.2). Выкл — до 0,001 (71.150)</span></label></div>
+
+
+
+
+
+
+
+
+</div>
+</details><details class="settings-group" data-group="statistics" open=""><summary>📊 Статистика и результаты</summary><div class="group-body"><div class="checkbox-row"><input id="set-show-last-exercise" type="checkbox"/><label for="set-show-last-exercise">📈 Показывать «Прошлый раз»<span class="hint">Прошлые повторы и вес на экране подхода</span></label></div><div class="checkbox-row"><input id="set-track-prs" type="checkbox"/><label for="set-track-prs">🏆 Личные рекорды (PR)<span class="hint">Рекорды по повторам, весу и объёму</span></label></div><div class="checkbox-row"><input id="set-show-volume-stats" type="checkbox"/><label for="set-show-volume-stats">📦 Объём нагрузки (тоннаж)<span class="hint">Сумма повторы × вес на итогах</span></label></div></div></details><details class="settings-group" data-group="sharing" open=""><summary>📤 Поделиться результатами</summary><div class="group-body"><div class="checkbox-row"><input id="set-share-image-card" type="checkbox"/><label for="set-share-image-card">🖼️ Карточка при «Поделиться»<span class="hint">Изображение результата, не только текст</span></label></div></div></details><details class="settings-group" data-group="notify" open="">
+<summary>🔔 Уведомления</summary>
+<div class="group-body">
+<div class="checkbox-row"><input id="set-notify-scheduled" type="checkbox"/><label for="set-notify-scheduled">📅 Напоминать о тренировках<span class="hint">Уведомления в боковой шторке справа</span></label></div>
+<div class="settings-row-with-sub"><div class="checkbox-row"><input id="set-measure-reminder" type="checkbox"/><label for="set-measure-reminder">📏 Напомнить сделать замер<span class="hint">Если сегодня ещё не записан вес</span></label></div><div class="sub-row notif-time-row"><label for="set-measure-time">Время:</label><input class="select" id="set-measure-time" type="time" value="12:00"/></div></div><div class="checkbox-row"><input id="set-notify-show-completed" type="checkbox"/><label for="set-notify-show-completed">✅ Показывать выполненные</label></div>
+<div class="settings-row-with-sub">
+<div class="checkbox-row" style="margin-bottom: 0; border-radius: 0;">
+<input id="set-streak-guard" type="checkbox"/>
+<label for="set-streak-guard">🔥 Стрик-гард<span class="hint">Напомним вечером, если серия под угрозой</span></label>
+</div>
+<div class="sub-row notif-time-row" id="streak-guard-hour-row" style="display:none;">
+<label for="set-streak-guard-hour">Время:</label>
+<select class="select" id="set-streak-guard-hour">
+<option value="16">16:00</option><option value="17">17:00</option><option value="18">18:00</option><option value="19">19:00</option><option value="20">20:00</option>
+</select>
+</div>
+</div>
+<div class="checkbox-row"><input id="set-weekly-digest" type="checkbox"/><label for="set-weekly-digest">📈 Итоги недели<span class="hint">По воскресеньям вечером</span></label></div>
+<div class="settings-row-with-sub">
+<div class="checkbox-row" style="margin-bottom: 0; border-radius: 0;">
+<input id="set-quiet-hours" type="checkbox"/>
+<label for="set-quiet-hours">🌙 Тихие часы<span class="hint">Не беспокоить в заданное время</span></label>
+</div>
+<div class="sub-row notif-time-row" id="quiet-hours-row" style="display:none;">
+<label for="set-quiet-start">С:</label>
+<select class="select" id="set-quiet-start">
+<option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option><option value="23">23:00</option><option value="0">00:00</option>
+</select>
+<label for="set-quiet-end">До:</label>
+<select class="select" id="set-quiet-end">
+<option value="6">06:00</option><option value="7">07:00</option><option value="8">08:00</option><option value="9">09:00</option><option value="10">10:00</option>
+</select>
+</div>
+</div>
+<div class="sound-section"><div class="sound-section-title">Время отсрочки («Позже»)</div><div class="sound-options" id="snooze-duration-options"></div></div>
+<button class="btn ghost" onclick="showNotifHistory()" style="margin-top:10px;">📋 История уведомлений</button>
+<div style="color:var(--muted); font-size:0.78rem; margin-top:6px; text-align:center;">Хранятся последние 7 дней, затем удаляются автоматически</div>
+</div>
+</details><details class="settings-group" data-group="data" open="">
+<summary>💾 Данные</summary>
+<div class="group-body">
+<div class="checkbox-row"><input id="set-auto-backup" type="checkbox"/><label for="set-auto-backup">💾 Напоминать о бэкапе<span class="hint">Раз в 20 тренировок или 7 дней · <span id="last-backup-info">—</span></span></label></div>
+<button class="btn accent" onclick="exportData()" style="margin-top:4px;">💾 Сделать бэкап</button>
+<button class="btn ghost" onclick="exportDataPlain()" style="margin-top:8px;">📄 Бэкап без пароля (JSON)</button>
+<button class="btn ghost" onclick="exportCSV()">📥 Экспорт истории (CSV)</button>
+<button class="btn ghost" onclick="openImportPicker('data')">📥 Импорт данных</button>
+<button class="btn ghost" onclick="runDataIntegrityCheck(true)">🩺 Проверить данные</button>
+<button class="btn danger" onclick="clearHistory()">🗑 Очистить историю</button>
+<button class="btn ghost" onclick="restoreBuiltins()">🔄 Восстановить шаблоны</button>
+</div>
+</details><details class="settings-group" data-group="about">
+<summary>ℹ️ О приложении</summary>
+<div class="group-body">
+<div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.102</strong><br/>
+                Данные хранятся локально.<br/>
+<span id="error-log-info" style="display:block; margin-top:8px;"></span>
+</div>
+</div>
+</details></div>
+
+</div>
+
+<nav id="bottom-nav" class="bottom-nav">
+    <button class="nav-btn" data-screen="screen-workouts" onclick="showScreen('screen-workouts')">
+        <span class="nav-icon">🏋️</span><span>Трен.</span>
+    </button>
+    <button class="nav-btn" data-screen="screen-templates" data-hideable="templates" onclick="showScreen('screen-templates')">
+        <span class="nav-icon">📋</span><span>Шаблоны</span>
+    </button>
+    <button class="nav-btn" data-screen="screen-programs" data-hideable="programs" onclick="showScreen('screen-programs')">
+        <span class="nav-icon">📅</span><span>Прогр.</span>
+    </button>
+    <button class="nav-btn" data-screen="screen-history" data-hideable="history" onclick="showScreen('screen-history')">
+        <span class="nav-icon">📜</span><span>История</span>
+    </button>
+    <button class="nav-btn" data-screen="screen-activity" data-hideable="activity" onclick="showScreen('screen-activity')">
+        <span class="nav-icon">🔥</span><span>Актив.</span>
+    </button>
+    <button class="nav-btn" data-screen="screen-measurements" data-hideable="measurements" onclick="showScreen('screen-measurements')">
+        <span class="nav-icon">📏</span><span>Замеры</span>
+    </button>
+    <button class="nav-btn" data-screen="screen-settings" onclick="showScreen('screen-settings')">
+        <span class="nav-icon">⚙️</span><span>Настр.</span>
+    </button>
+</nav>
+
+<div id="notif-grabber" class="notif-grabber" style="display:none;">
+    <div class="notif-grabber-bar"></div>
+    <div class="notif-grabber-badge" style="display:none;"></div>
+</div>
+
+<div id="toast-container"></div>
+
+  <script src="js/core.js" defer></script>
+  <script src="js/analytics.js" defer></script>
+  <script src="js/run-journal.js" defer></script>
+  <script src="js/history-store.js" defer></script>
+  <script src="js/formatters.js" defer></script>
+  <script src="js/migration.js" defer></script>
+  <script src="js/import.js" defer></script>
+  <script src="js/app.js" defer></script>
 </body>
 </html>
