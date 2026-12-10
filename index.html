@@ -33,7 +33,7 @@ input[type=number]{width:100%;padding:10px;border:1px solid var(--line);border-r
 <body>
 <main>
 <header class="top">
- <div class="brand"><div class="logo">🔊</div><div>LIVE<div class="subbrand">READER · 3.0.2</div></div></div>
+ <div class="brand"><div class="logo">🔊</div><div>LIVE<div class="subbrand">READER · 3.0.4</div></div></div>
  <span class="pill" id="badge">ГОТОВ</span>
 </header>
 
@@ -182,7 +182,7 @@ input[type=number]{width:100%;padding:10px;border:1px solid var(--line);border-r
 </div>
 </section>
 
-<div class="foot">Live Reader 3.0.2 · Экран PC / Remote Play · Быстрый OCR · Android/iOS/PC</div>
+<div class="foot">Live Reader 3.0.4 · Экран PC / Remote Play · Быстрый OCR · Android/iOS/PC</div>
 </main>
 <canvas id="workCanvas" hidden></canvas>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
@@ -213,6 +213,10 @@ const state={
 const extraIds=['instant','repeatGap','ignoreCaps','smartRate','minLetters','minConf','onlyLocal','adaptiveCenter'];
 const metrics={scans:0,rejected:0,duplicates:0,accepted:0,ms:0};
 let cal=null, centers=[], speechEpoch=0;
+const speechQueue=[]; let lastArrival=0, cadence=3500;
+function pruneQueue(now){while(speechQueue.length && now-speechQueue[0].at>6500)speechQueue.shift();}
+function enqueueSpeech(raw,now){pruneQueue(now);speechQueue.push({raw,at:now});while(speechQueue.length>3)speechQueue.shift();}
+function drainSpeech(){pruneQueue(Date.now());if(state.loop && $("autoSpeak").checked && speechQueue.length) playLine(speechQueue.shift().raw);else speechQueue.length=0;}
 const defaults={x:.05,y:.68,w:.90,h:.25};
 let rect={...defaults};
 
@@ -453,7 +457,7 @@ function stopSpeech(reason){
  speechEpoch++;
  try{speechSynthesis.cancel();}catch{}
  state.speaking=false;
- state.pendingText='';
+ state.pendingText='';speechQueue.length=0;lastArrival=0;cadence=3500;
  if($('speakNow'))$('speakNow').style.display='none';
  if(reason!==false)setStatus(reason||'Озвучка остановлена.','ok');
 }
@@ -466,8 +470,7 @@ function primeSpeech(){
   for(let i=0;i<2;i++){
    const u=new SpeechSynthesisUtterance(' ');
    u.volume=0;u.rate=10;u.lang='ru-RU';
-   state.speaking=true;
-  speechSynthesis.speak(u);
+   speechSynthesis.speak(u);
   }
   // Mild AudioContext unlock — sometimes helps volume category on Android
   try{
@@ -502,7 +505,9 @@ function doSpeak(text,forceUser=false,speakerConf=null){
  const u=new SpeechSynthesisUtterance(text);
  u.lang='ru-RU';
  const baseRate=Number($('voiceRate').value)||1;
- u.rate=baseRate * ($("smartRate").checked && text.length>85?1.15:1) * (speakerConf && speakerConf.rateMul ? speakerConf.rateMul : 1);
+ const estimate=text.length*65;
+ const adaptive=$("smartRate").checked && !forceUser ? Math.min(1.5,Math.max(1,estimate/Math.max(1200,cadence),1+speechQueue.length*.15)) : 1;
+ u.rate=Math.min($("smartRate").checked&&!forceUser?1.65:2,baseRate*adaptive*(speakerConf?.rateMul||1));
  u.pitch=speakerConf && speakerConf.pitch ? speakerConf.pitch : 1;
  u.volume=Number(($('voiceVol')&&$('voiceVol').value)||1);
  if(speakerConf && Number(speakerConf.voiceIndex)>=0 && state.voices[speakerConf.voiceIndex]){
@@ -537,12 +542,7 @@ function doSpeak(text,forceUser=false,speakerConf=null){
   clearTimeout(watchdog);state.activeUtterance=null;
   state.speaking=false;
   if(state.loop)setStatus('Слушаю субтитры…','ok');
-  // play queued line after current finishes
-  if(state.pendingText&&state.pendingText!==text){
-    const queued=state.pendingText;
-    state.pendingText='';
-    if(state.loop && Date.now()-(state.pendingAt||0)<3500) speakRecognized(queued);
-  }
+  drainSpeech();
  };
  u.onerror=e=>{
  if(epoch!==speechEpoch)return;
@@ -586,11 +586,15 @@ function doSpeak(text,forceUser=false,speakerConf=null){
 
 function speakRecognized(rawText){
  if(!$('autoSpeak').checked)return;
- // Don't overlap if user asked to wait
- if(state.speaking){
-  state.pendingText=rawText;state.pendingAt=Date.now();
-  return;
- }
+ const now=Date.now();
+ if(lastArrival && now-lastArrival<15000)cadence=.65*cadence+.35*Math.max(700,now-lastArrival);
+ else cadence=3500;
+ lastArrival=now;
+ if(state.speaking){enqueueSpeech(rawText,now);return;}
+ if(speechQueue.length){enqueueSpeech(rawText,now);drainSpeech();return;}
+ playLine(rawText);
+}
+function playLine(rawText){
  let speakText=rawText;
  let conf=null;
  let badge='—';
@@ -614,7 +618,7 @@ $('speakNow').onclick=()=>{
  primeSpeech();
  let speakText=raw, conf=null;
  if($('useSpeakers')&&$('useSpeakers').checked){
-  const {name, line}=parseSpeaker($('recognized').textContent);
+  const {name, line}=parseSpeaker(raw);
   if(name){
    conf=ensureSpeaker(name);
    speakText=$('skipName').checked ? line : (name+'. '+line);
@@ -757,7 +761,22 @@ function betterText(a,b){
  return b;
 }
 
-function showAndSpeak(text){
+// Exact word boundaries distinguish extensions from OCR fragments.
+function relation(oldText,newText){
+ const a=normKey(oldText),b=normKey(newText);
+ if(!a||!b)return 'new';
+ if(a===b)return 'same';
+ if(b.startsWith(a+' '))return 'extension';
+ if(a.startsWith(b+' ')||a.endsWith(' '+b)||a.includes(' '+b+' '))return 'fragment';
+ if(similarText(a,b))return 'same';
+ return 'new';
+}
+function extensionTail(oldText,newText){
+ const n=normKey(oldText).split(' ').length;
+ const words=[...newText.matchAll(/[\p{L}\p{N}]+/gu)];
+ return words[n]?newText.slice(words[n].index).trim():'';
+}
+function showAndSpeak(text, spoken=text){
  state.stableText=text;
  $('recognized').textContent=text;
  if($('keepHistory').checked){
@@ -766,7 +785,7 @@ function showAndSpeak(text){
   renderHistory();
   saveSettings();
  }
- speakRecognized(text);
+ if(spoken)speakRecognized(spoken);
 }
 function renderHistory(){
  const el=$('history');el.innerHTML='';
@@ -886,18 +905,24 @@ async function scanOnce(){
   if(!valid){
    metrics.rejected++;
    state.candidate='';state.candidateCount=0;state.candidateBest='';
-   if(!state.absentSince)state.absentSince=now;
-   if(now-state.absentSince>=Number($('repeatGap').value||1.5)*1000){state.stableText='';state.lastSpoken='';}
+   // Only empty OCR frames count as disappearance; rejected noise is not proof.
+   if(!letters.length){if(!state.absentSince)state.absentSince=now;}
+   else state.absentSince=0;
    setStatus('Жду субтитры · '+Math.round(conf)+'%');return;
   }
+  if(state.absentSince && now-state.absentSince>=Number($('repeatGap').value||1.5)*1000){state.stableText='';state.lastSpoken='';}
   state.absentSince=0;
-  if(state.stableText&&similarText(text,state.stableText)){metrics.duplicates++;state.candidate='';state.candidateCount=0;return;}
+  const rel=relation(state.stableText,text);
+  if(rel==='same'||rel==='fragment'){metrics.duplicates++;state.candidate='';state.candidateCount=0;return;}
   if(state.candidate&&similarText(text,state.candidate)){state.candidateCount++;if(conf>=state.candidateConf){state.candidateBest=text;state.candidateConf=conf;}}
   else{state.candidate=text;state.candidateBest=text;state.candidateCount=1;state.candidateConf=conf;}
   const need=conf>=Number($('instant').value||78)&&(letters.length>=Number($('minLetters').value||8)||conf>=88)?1:Math.max(conf>=65?1:2,Number($('confidence').value)||1);
   if(state.candidateCount<need){setStatus('Проверка '+state.candidateCount+'/'+need+' · '+Math.round(conf)+'%');return;}
-  const line=state.candidateBest;state.lastSpoken=line;state.lastSpokenAt=now;
-  state.candidate='';state.candidateCount=0;metrics.accepted++;if(center!==null&&conf>=75){centers.push(center);centers=centers.slice(-25);}showAndSpeak(line);
+  const line=state.candidateBest;
+  const finalRel=relation(state.stableText,line);
+  const spoken=finalRel==='extension'?extensionTail(state.stableText,line):line;
+  state.lastSpoken=line;state.lastSpokenAt=now;
+  state.candidate='';state.candidateCount=0;metrics.accepted++;if(center!==null&&conf>=75){centers.push(center);centers=centers.slice(-25);}showAndSpeak(line,spoken);
   setStatus('OCR '+Math.round(conf)+'% · '+Math.round(performance.now()-t0)+' мс','ok');
  }catch(e){setStatus('Ошибка OCR: '+(e.message||e),'error');}finally{state.busy=false;}
 }
