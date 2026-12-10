@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.130';
+const APP_VERSION = '1.2.132';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -2241,7 +2241,6 @@ let runStateSaveQuotaRetryDone = false;
 
 function saveRunState() {
     if (!runState || runState.phase === 'finish') return;
-    if (runNavigationUndo?.session === runState && runState.index >= runState.workout.exercises.length) return;
     const savedAtTs = Date.now();
     const timerNow = nowMs();
     const countdownMs = runState.phase === 'countdown' ? FTRunJournal.countdownRemaining(runState, savedAtTs, performance.now(), document.hidden || !!runState.countdownWasHidden) : null;
@@ -6378,7 +6377,6 @@ function showStartNewConfirm(saved, age) {
     });
 }
 function scheduleReadyFlow(delay, fromAuto = true) {
-    if (runNavigationUndo?.session === runState) { runNavigationUndo.readyFlow = [delay, fromAuto]; return; }
     const session = runState, index = session?.index, element = session?.workout.exercises[index];
     setTimeout(() => {
         if (FTRunJournal.readyTargetMatches(runState, session, index, element)) beginCurrentElementFlow(fromAuto);
@@ -6387,7 +6385,7 @@ function scheduleReadyFlow(delay, fromAuto = true) {
 function beginCurrentElementFlow(fromAuto = false) {
     if (!runState) return;
     if (runState.phase !== 'ready') return;
-    if (runNavigationUndo?.session === runState) return;
+    if (runNavigationUndo?.session === runState) { runNavigationUndo.readyFlow = [0, fromAuto]; return; }
     if (runState._flowStarting) return;
     if (runState._queueEditing || runState._menuOpen) return;
     unlockAudio(); saveRunState();
@@ -6429,8 +6427,9 @@ async function proceedWithElement(fromAuto) {
         session.progressionSeen ||= [];
         const key = el.exerciseId || String(index);
         if (!session.progressionSeen.includes(key) && getEffectiveSetting('smartProgression') !== false) {
-            session.progressionSeen.push(key);
             const hint = progressionHint(el, session.workout.id, session.isDeload);
+            if (hint && runNavigationUndo?.session === session) { runNavigationUndo.readyFlow = [0, fromAuto]; return; }
+            session.progressionSeen.push(key);
             if (hint) {
                 session._flowStarting = true; saveRunState();
                 try { const answer = await askSetResult({defaultReps: hint.next, goalPrompt: {...hint, name: el.name || ''}});
@@ -6526,7 +6525,7 @@ function startCountdown(remaining) {
     runState.countdownRestored = false;
     runState.countdownRemainingMs = null;
     runState.countdownValue = Math.max(1, Math.ceil(total));
-    if (total <= 0) { startExerciseNow(); return; }
+    if (total <= 0) { runState.countdownRemainingMs = 0; startExerciseNow(); return; }
     // Дедлайн по wall-clock — не плывёт из‑за setInterval / фона
     runState.countdownTotalMs = total * 1000;
     runState.countdownLastRemainingMs = runState.countdownTotalMs;
@@ -6551,6 +6550,7 @@ function startCountdown(remaining) {
         runState.countdownLastRemainingMs = leftMs;
         const left = Math.max(1, Math.ceil(leftMs / 1000));
         if (leftMs <= 0) {
+            if (runNavigationUndo?.session === session) return;
             runState.countdownRemainingMs = 0;
             clearInterval(runState.countdownInterval);
             runState.countdownInterval = null;
@@ -6797,30 +6797,43 @@ function commitRunNavigation() {
         saveRunState(); ensureTicker(); updateTimersUI();
     }
 }
+function showRunUndoToast(label, onUndo) {
+    document.getElementById('run-navigation-undo')?.remove();
+    const toast = document.createElement('div');
+    toast.id = 'run-navigation-undo'; toast.className = 'ft-toast';
+    toast.setAttribute('role', 'status');
+    const text = document.createElement('span'); text.textContent = label;
+    const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Отменить';
+    button.addEventListener('click', event => { event.stopPropagation(); onUndo(); });
+    toast.append(text, button); document.body.appendChild(toast);
+    return toast;
+}
 function beginRunNavigationUndo(label) {
     commitRunNavigation();
     const session = runState;
     if (!session || session.phase === 'finish') return;
     saveRunState();
     const snapshot = {...session};
-    for (const key of ['setResults','setWeights','exerciseNotes','exerciseTimes','_removedExercises']) {
+    for (const key of ['setResults','setWeights','exerciseNotes','exerciseTimes','_removedExercises','progressionSeen']) {
         if (session[key] !== undefined) snapshot[key] = JSON.parse(JSON.stringify(session[key]));
     }
     for (const type of ['work','rest','warmup']) {
         snapshot[`${type}ElapsedBeforePause`] = FTRunJournal.elapsed(session, type, nowMs());
+        snapshot[`${type}WasRunning`] = Number.isFinite(session[`${type}StartTime`]) && session[`${type}StartTime`] > 0;
         snapshot[`${type}StartTime`] = null;
     }
     const countdown = session.phase === 'countdown' ? FTRunJournal.countdownRemaining(session, Date.now(), performance.now(), document.hidden || !!session.countdownWasHidden) : null;
     const pending = {session, snapshot, countdown, deadline: Date.now()+5000};
     runNavigationUndo = pending;
-    pending.toast = showUndoToast(label, () => {
+    pending.toast = showRunUndoToast(label, () => {
         if (runNavigationUndo !== pending || runState !== session || Date.now() >= pending.deadline) { if (runNavigationUndo === pending) commitRunNavigation(); return; }
-        runNavigationUndo = null; clearTimeout(pending.timeout);
+        runNavigationUndo = null; clearTimeout(pending.timeout); pending.toast?.remove();
         stopTickInterval(); clearInterval(session.countdownInterval); stopRestAlarm(); stopExerciseAlarm();
         try { speechSynthesis.cancel(); } catch(e) {}
         runState = {...snapshot, tickInterval:null, countdownInterval:null, restOvertimeInterval:null, _flowStarting:false};
         for (const type of ['work','rest','warmup']) {
-            if (session !== runState && snapshot.phase === type && !snapshot[`${type}Paused`] && !(type === 'rest' && snapshot.restBannerMode)) runState[`${type}StartTime`] = nowMs();
+            if (snapshot.phase === type && snapshot[`${type}WasRunning`] && !snapshot[`${type}Paused`]) runState[`${type}StartTime`] = nowMs();
+            delete runState[`${type}WasRunning`];
         }
         if (countdown !== null && !snapshot.countdownRestored) startCountdown(countdown/1000);
         else { saveRunState(); renderRun(); ensureTicker(); updateTimersUI(); }
@@ -6833,7 +6846,8 @@ function beginRunNavigationUndo(label) {
 // A subsequent deliberate interaction commits the previous navigation, not a stale snapshot.
 document.addEventListener('click', e => {
     const pending = runNavigationUndo;
-    if (!pending || pending.toast?.contains(e.target)) return;
+    if (!pending || e.target.closest?.('#run-navigation-undo')) return;
+    if (!e.target.closest?.('#screen-run button, .bottom-sheet-overlay button, .notif-side-overlay button')) return;
     if (pending.finish) { e.preventDefault(); e.stopImmediatePropagation(); }
     commitRunNavigation();
 }, true);
@@ -6989,9 +7003,10 @@ function undoLastElement() {
     const prev = findPrevExerciseIndex(runState.workout.exercises, runState.index);
     if (prev < 0) { showToast('Нечего отменять'); return; }
     stopTimer('rest');
-    const elapsed = runState.lastFinishedWorkElapsed || 0;
+    const elapsed = Math.max(0, Number(runState.exerciseTimes.at(-1)) || 0);
     runState.totalWorkTime = Math.max(0, runState.totalWorkTime - elapsed);
     if (runState.exerciseTimes.length > 0) runState.exerciseTimes.pop();
+    runState.lastFinishedWorkElapsed = Math.max(0, Number(runState.exerciseTimes.at(-1)) || 0);
     runState.setResults[prev] = [];
     if (runState.setWeights) runState.setWeights[prev] = [];
     runState.currentExerciseWorkTime = 0; runState.lastSetElapsed = 0;
@@ -7589,6 +7604,7 @@ function isWorkoutActive() {
     return ['ready','work','rest','countdown','warmup'].includes(runState.phase);
 }
 function forceClearRunState(preserve = false) {
+    if (runNavigationUndo) { clearTimeout(runNavigationUndo.timeout); runNavigationUndo.toast?.remove(); runNavigationUndo = null; }
     if (runState?._finishSaving) return;
     if (preserve && isWorkoutActive()) saveRunState();
     if (runState?.countdownInterval) clearInterval(runState.countdownInterval);
