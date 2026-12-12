@@ -3047,3 +3047,12 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 .individual-group { margin-top:8px; padding:8px 0; border-top:1px solid var(--border-soft); }
 .individual-setting { display:flex; flex-direction:column; gap:5px; margin:10px 0; font-size:.88rem; color:var(--muted); }
 .individual-setting select { width:100%; min-width:0; margin:0; }
+
+/* 1.2.138: flat history and result editing rows */
+.history-rest-line { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--border-soft); color:var(--blue); font-size:.9rem; }
+.history-rest-line > span:last-child { font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.history-result-edit-row { padding:12px 0; border-bottom:1px solid var(--border-soft); display:flex; flex-direction:column; gap:8px; }
+.history-result-edit-row:last-child { border-bottom:0; }
+.history-result-edit-title { font-weight:600; overflow-wrap:anywhere; }
+.history-result-edit-row label { display:flex; flex-direction:column; gap:5px; color:var(--muted); font-size:.85rem; }
+.history-result-edit-row .input { width:100%; box-sizing:border-box; }
