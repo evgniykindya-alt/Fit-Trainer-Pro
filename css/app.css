@@ -3028,3 +3028,22 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 #run-navigation-undo button {background:none;border:0;color:var(--accent);font:inherit;font-weight:700;min-height:44px;padding:4px 8px;white-space:nowrap;touch-action:manipulation;}
 #run-navigation-undo::after {content:'';position:absolute;bottom:0;left:0;height:3px;width:100%;background:var(--accent);transform-origin:left;animation:runUndoTime 5s linear forwards;pointer-events:none;}
 @keyframes runUndoTime {to {transform:scaleX(0)}}
+
+/* 1.2.133: only workout progress and contextual result labels. */
+.run-progress[hidden] {display:none!important}
+.run-progress-head,.ask-reps-context {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:.82rem}
+.run-progress-head strong,.ask-reps-context strong {color:var(--accent);font-variant-numeric:tabular-nums}
+.run-progress .progress-bar {margin:5px 0;background:none;overflow:visible}
+#screen-run .run-progress .progress-fill {display:flex;gap:3px;width:100%;background:none;transition:none}
+.run-progress-segment {flex:1;min-width:0;height:100%;border-radius:999px;background:var(--card-2);overflow:hidden}
+.run-progress-segment i {display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.run-progress-time {text-align:center;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
+.next-exercise-details {font-size:.82rem;color:var(--muted);margin-top:5px;line-height:1.35}
+.next-exercise-details:empty {display:none}
+.ask-reps-context {margin:0 0 8px;line-height:1.35}
+.ask-reps-context span {white-space:nowrap}
+.individual-settings { margin-top:12px; padding:12px; border:1px solid var(--border-soft); border-radius:14px; min-width:0; }
+.individual-settings summary { cursor:pointer; font-weight:600; padding:5px 0; color:var(--text); }
+.individual-group { margin-top:8px; padding:8px 0; border-top:1px solid var(--border-soft); }
+.individual-setting { display:flex; flex-direction:column; gap:5px; margin:10px 0; font-size:.88rem; color:var(--muted); }
+.individual-setting select { width:100%; min-width:0; margin:0; }
