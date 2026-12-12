@@ -8,6 +8,10 @@ const FTCore = (() => {
   const quickEnums = {profile:['standard','automatic','custom'],countdownDuration:[3,5,10,15,20],soundMode:['beep','voice'],voiceRate:[0.8,1,1.3],alarmSound:['classic','alarm','soft','siren'],finalWarnSeconds:[0,5,10,15,20,30],minuteBeepInterval:[30,60,120,300,600]};
   const quickValueValid = (k,v) => k === 'voiceURI' ? v === null || typeof v === 'string' : Object.hasOwn(quickEnums,k) ? quickEnums[k].includes(v) : typeof quickDefaults[k] === 'boolean' && typeof v === 'boolean';
   const quickPrefs = p => ({...quickDefaults,...Object.fromEntries(Object.entries(object(p)?p:{}).filter(([k,v])=>Object.hasOwn(quickDefaults,k) && quickValueValid(k,v)))});
+  const elementEnums={soundMode:['voice','beep','off'],countdownDuration:[3,5,10,15,20],minuteBeepInterval:[15,30,60,120,300,600],finalWarnSeconds:[0,5,10,15,20,30]};
+  const elementBools=['countdown','resetCountdown','autoStart','minuteBeep','continuousBeep','announceExerciseName','announceExerciseGoal','announceNumbers','confirmSkipExercise','confirmFinish','smartProgression'];
+  const validElementSetting=(k,v)=>Object.hasOwn(elementEnums,k)?elementEnums[k].includes(v):elementBools.includes(k)&&typeof v==='boolean';
+  const elementSetting=(el,k,fallback)=>validElementSetting(k,el?.individualSettings?.[k])?el.individualSettings[k]:fallback;
   const spokenName = name => String(name ?? '').replace(/[0-9#*]\uFE0F?\u20E3/gu,' ').replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F]/gu,' ').replace(/[^\p{L}\p{N}\p{M}\s/+:.,%−-]/gu,' ').replace(/\s+/g,' ').trim();
   function validateSettings(s) {
     if (!object(s)) throw Error('Некорректные настройки');
@@ -26,6 +30,7 @@ const FTCore = (() => {
     if (d.history && !d.history.every(r=>Number.isFinite(new Date(r.startTime).getTime()) && r.startTime && ['exerciseNames','exerciseTimes','exerciseTypes','exerciseOriginalIndices'].every(k=>r[k]==null || Array.isArray(r[k])) && ['setResults','setWeights'].every(k=>r[k]==null || object(r[k]) || Array.isArray(r[k])) && Object.values(r.setResults||{}).every(v=>v==='skipped'||(typeof v==='number'&&Number.isFinite(v)&&v>=0)||Array.isArray(v)&&v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0)) && Object.values(r.setWeights||{}).every(v=>Array.isArray(v)&&v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0)))) throw Error('Некорректная история');
     if (d.history && !d.history.every(r => (r.exerciseNames || []).every(n => typeof n === 'string') && (r.exerciseTimes || []).every(n => n === null || typeof n === 'number' && Number.isFinite(n)) && (r.exerciseOriginalIndices || []).every(n => Number.isInteger(n) && n >= 0))) throw Error('Некорректные данные упражнений в истории');
     if (d.history && !d.history.every(r => ['exerciseIds','exerciseTargets'].every(k => r[k] == null || Array.isArray(r[k]) && (!r.exerciseNames || r[k].length === r.exerciseNames.length) && r[k].every(v => v === null || (k === 'exerciseIds' ? typeof v === 'string' && !!v : Number.isInteger(v) && v > 0))))) throw Error('Некорректные цели или идентификаторы истории');
+    if (d.history && !d.history.every(r=>r.restLog == null || ((v)=>Array.isArray(v) && v.every(e=>e && Number.isSafeInteger(e.index) && e.index>=0 && Number.isSafeInteger(e.set) && e.set>=1 && ['rest','water'].includes(e.kind) && typeof e.name==='string' && Number.isFinite(e.seconds) && e.seconds>=0))(r.restLog))) throw Error('Некорректная история отдыха');
     if (d.type != null && d.type !== 'fit-trainer-backup') throw Error('Неверный тип резервной копии');
     if (d.history && !d.history.every(r => ['totalDuration','workTime','warmupSeconds','totalVolume'].every(k => r[k] == null || typeof r[k] === 'number' && Number.isFinite(r[k]) && r[k] >= 0))) throw Error('Некорректные итоги тренировки');
     if (d.settings != null) validateSettings(d.settings);
@@ -57,6 +62,6 @@ const FTCore = (() => {
     }
     return list;
   }
-  return {quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
+  return {elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
 })();
 if(typeof module !== 'undefined') module.exports=FTCore;
