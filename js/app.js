@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.136';
+const APP_VERSION = '1.2.137';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -3108,7 +3108,6 @@ function showScreen(id) {
     if (prevId === 'screen-measurements' && id !== 'screen-measurements') exitMeasurementsBulkMode();
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     targetScreen.classList.add('active');
-    if (id === 'screen-run') refreshRunProgressTime();
     document.querySelector('.app-container').scrollTop = 0;
     applyNavVisibility();
     if (id !== 'screen-settings' && previewCtx) { try { previewCtx.close(); } catch(e) {} previewCtx = null; }
@@ -6344,13 +6343,6 @@ function runProgressTime(session, previous, now = Date.now(), elapsedStage = 0) 
     return remaining > 0 ? 'Осталось ≈ ' + formatTime(remaining) : 'Оценка времени исчерпана';
 }
 let runProgressHistoryCache = null;
-function refreshRunProgressTime() {
-    const node = document.getElementById('run-progress-time');
-    if (!node || !runState?.startTime || runState.phase === 'finish' || !document.getElementById('screen-run')?.classList.contains('active')) return;
-    if (runProgressHistoryCache?.session !== runState) runProgressHistoryCache = {session:runState, record:previousRunRecord(runState, DB.history)};
-    const text = runProgressTime(runState, runProgressHistoryCache.record, Date.now(), ['work','rest','warmup'].includes(runState.phase) ? getCurrentElapsed(runState.phase) : 0);
-    if (node.textContent !== text) node.textContent = text;
-}
 function renderRunProgress() {
     const info = runProgressInfo(runState);
     const wrap = document.getElementById('run-progress');
@@ -6359,7 +6351,6 @@ function renderRunProgress() {
     document.getElementById('run-progress-percent').textContent = info.percent + '%';
     const track = document.getElementById('progress-fill');
     track.innerHTML = info.fractions.map(f => `<span class="run-progress-segment"><i style="width:${f*100}%"></i></span>`).join('');
-    refreshRunProgressTime();
 }
 function restNextDetails(el, setNo = 1) {
     if (el?.kind !== 'exercise') return [];
@@ -7287,8 +7278,7 @@ function updateTimersUI() {
             if (trigger) {
                 if (isVoiceMode() && !runState.isMuted) {
                     const seconds = Math.max(0, Math.round(tt));
-                    const phrase = [Math.floor(seconds/60)?Math.floor(seconds/60)+' мин.':'',seconds%60?seconds%60+' сек.':''].filter(Boolean).join(' ');
-                    speakCritical((isCountdown?'осталось ':'прошло ')+phrase);
+                    speakCritical(formatSpokenElapsed(seconds, isCountdown));
                 } else if (!runState.isMuted) playBeep(1000, 0.15);
             }
             runState.lastBeepTargetTime = tt;
@@ -7386,7 +7376,7 @@ function refreshRunStartElapsed() {
     const next = formatRunStartWithElapsed(runState.startTime);
     if (value.innerText !== next) value.innerText = next;
 }
-setInterval(() => { refreshRunStartElapsed(); refreshRunProgressTime(); }, 1000);
+setInterval(() => { refreshRunStartElapsed(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshRunStartElapsed(); });
 window.addEventListener('pageshow', refreshRunStartElapsed);
 

@@ -82,3 +82,21 @@ function estimateWorkoutDuration(w) {
     return total;
 }
 
+
+// Full words prevent speech engines from pronouncing abbreviation punctuation.
+function formatSpokenElapsed(seconds, countdown = false) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const minutes = Math.floor(total / 60), secs = total % 60;
+    const unit = (n, forms) => {
+        const last = n % 10, lastTwo = n % 100;
+        const form = last === 1 && lastTwo !== 11 ? 0 : last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? 1 : 2;
+        const number = n === 1 ? 'одна' : n === 2 ? 'две' : n;
+        return number + ' ' + forms[form];
+    };
+    const first = minutes || secs;
+    const singular = first % 10 === 1 && first % 100 !== 11;
+    const parts = [];
+    if (minutes) parts.push(unit(minutes, ['минута','минуты','минут']));
+    if (secs || !minutes) parts.push(unit(secs, ['секунда','секунды','секунд']));
+    return (countdown ? (singular ? 'осталась ' : 'осталось ') : (singular ? 'прошла ' : 'прошло ')) + parts.join(' ');
+}
