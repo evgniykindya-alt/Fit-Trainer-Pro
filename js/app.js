@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.137';
+const APP_VERSION = '1.2.138';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -6188,6 +6188,20 @@ function hideRingDot(dotId, ringId) {
 function structuredRestLog(value) {
     return Array.isArray(value) ? value.filter(e => e && Number.isSafeInteger(e.index) && e.index >= 0 && Number.isSafeInteger(e.set) && e.set >= 1 && ['rest','water'].includes(e.kind) && typeof e.name === 'string' && Number.isFinite(e.seconds) && e.seconds >= 0).map(e => ({...e})) : [];
 }
+// Rest records use original workout indices; between-set rests share the exercise index.
+function restListRows(log, finish = false) {
+    const entries = structuredRestLog(log).sort((a,b)=>a.index-b.index || a.set-b.set);
+    let cursor = 0;
+    return (index, inclusive = false) => {
+        let html = '';
+        while (cursor < entries.length && (entries[cursor].index < index || inclusive && entries[cursor].index === index)) {
+            const e = entries[cursor++];
+            const label = e.kind === 'water' ? 'Вода' : e.name ? `Отдых · перед подходом ${e.set}` : 'Отдых';
+            html += `<div class="${finish?'finish-ex-row':''} history-rest-line"><span>${label}</span><span>${formatTime(e.seconds)}</span></div>`;
+        }
+        return html;
+    };
+}
 function restSummary(log) {
     const entries = structuredRestLog(log).filter(e => e.kind === 'rest');
     const total = entries.reduce((sum,e)=>sum+e.seconds,0);
@@ -8278,12 +8292,14 @@ async function showFinishScreen() {
     });
 
     let exListHtml = '';
+    const takeRest = restListRows(runState.restLog, true);
     if ((runState.warmupSeconds || 0) > 0) {
         exListHtml += `<div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border-soft);"><span style="color:var(--warn); font-size:1rem; font-weight:600;">🔥 Разминка</span><span style="color:var(--warn); font-weight:700;">${formatTime(runState.warmupSeconds)}</span></div>`;
     }
     let exCounter = 0;
     runState.workout.exercises.forEach((el, i) => {
         if (el.kind !== 'exercise') return;
+        exListHtml += takeRest(i);
         exCounter++;
         const t = runState.exerciseTimes[exCounter - 1];
         const sets = runState.setResults[i];
@@ -8301,7 +8317,9 @@ async function showFinishScreen() {
             ${hasSets ? `<div class="finish-ex-meta" style="color:var(--blue)">Подходы: ${sets.join(' / ')}</div>` : ''}
             ${hasWeight ? `<div class="finish-ex-meta" style="color:var(--warn)">Вес: ${weights.map(w => formatWeightVal(w || 0)).join(' / ')}</div>` : ''}
         </div>`;
-		});
+        exListHtml += takeRest(i, true);
+    });
+    exListHtml += takeRest(Infinity);
 
     // Личные рекорды (сравниваем с историей без только что добавленной записи)
     let prHtml = '';
@@ -8650,12 +8668,14 @@ function openHistoryItemDetail(id) {
     const setResults = r.setResults || {};
     const origIdxs = getExerciseOriginalIndices(r);
     let exListHtml = '';
+    const takeRest = restListRows(r.restLog);
     if (warmupSeconds > 0) {
         exListHtml += `<div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border-soft);"><span style="color:var(--warn); font-size:0.9rem;">🔥 Разминка</span><span style="color:var(--warn); font-weight:700;">${formatTime(warmupSeconds)}</span></div>`;
     }
     exNames.forEach((name, i) => {
         const t = exTimes[i];
         const origIdx = origIdxs[i] !== undefined ? origIdxs[i] : i;
+        exListHtml += takeRest(origIdx);
         const sets = setResults[origIdx];
         const weights = ((r.setWeights || {})[origIdx]) || [];
         const isSkipped = t !== undefined && t !== null && t < 0;
@@ -8688,10 +8708,9 @@ function openHistoryItemDetail(id) {
                 </div>
             </div>`;
         }
-		});
-    const restStats = restSummary(r.restLog);
-    const restRows = structuredRestLog(r.restLog).map(e=>`<div class="stat-row"><div class="stat-label">${e.kind==='water'?'Вода':e.name?escapeHtml(e.name)+' · перед подходом '+e.set:(origIdxs.some(i=>i<e.index)?'Отдых после упражнения '+origIdxs.filter(i=>i<e.index).length:'Отдых перед первым упражнением')}</div><div class="stat-value">${formatTime(e.seconds)}</div></div>`).join('');
-    const restHtml = Array.isArray(r.restLog) ? `<div class="card"><div style="font-weight:700">Отдых и вода</div>${r.restLogPartial?'<div class="muted">Частичные данные: учёт начат после обновления.</div>':''}<div class="stat-row"><div class="stat-label">Общий отдых</div><div class="stat-value">${formatTime(restStats.total)}</div></div>${restStats.count?`<div class="stat-row"><div class="stat-label">Средний отдых</div><div class="stat-value">${formatTime(restStats.average)}</div></div>`:''}${restRows}</div>` : '';
+        exListHtml += takeRest(origIdx, true);
+    });
+    exListHtml += takeRest(Infinity);
     let notesHtml = '';
     if (r.exerciseNotes && Object.keys(r.exerciseNotes).length > 0) {
         const items = Object.entries(r.exerciseNotes).map(([idx, note]) => {
@@ -8720,7 +8739,6 @@ function openHistoryItemDetail(id) {
             </div>
             <div style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px;">Упражнения</div>
             ${exListHtml}
-            ${restHtml}
             <button class="btn ghost" onclick="editHistorySets(${r.id})">✏️ Изменить результаты подходов</button>
             ${notesHtml}
             ${r.workoutNote ? `<div style="background:var(--primary-soft); border-left:3px solid var(--primary); border-radius:10px; padding:10px 12px; font-size:0.85rem;">📝 ${escapeHtml(r.workoutNote)}</div>` : ''}
@@ -8767,11 +8785,6 @@ function renderHistoryStats() {
         top3Html += `</div>`;
     }
     c.innerHTML = `<div class="card"><div class="stat-row"><div class="stat-label">📅 Эта неделя</div><div class="stat-value">${week.length} трен.</div></div><div class="stat-row"><div class="stat-label">📅 Этот месяц</div><div class="stat-value">${month.length} трен.</div></div><div class="stat-row"><div class="stat-label">🏆 Найдено</div><div class="stat-value highlight">${items.length}</div></div><div class="stat-row"><div class="stat-label">⏱ Общее время</div><div class="stat-value">${formatTime(Math.floor(totalTime))}</div></div><div class="stat-row"><div class="stat-label">💪 Чистое время</div><div class="stat-value">${formatTime(Math.floor(totalWork))}</div></div>${totalWarmup > 0 ? `<div class="stat-row"><div class="stat-label">🔥 Разминка</div><div class="stat-value">${formatTime(Math.floor(totalWarmup))}</div></div>` : ''}</div><div class="card" style="margin-top:12px;"><div style="font-weight:700; margin-bottom:8px;">📈 В среднем</div><div class="stat-row"><div class="stat-label">⏱ Длительность</div><div class="stat-value">${formatTime(avgDuration)}</div></div><div class="stat-row"><div class="stat-label">💪 Работа</div><div class="stat-value">${formatTime(avgWork)}</div></div></div>${top3Html}`;
-    const measuredRest = items.filter(r=>Array.isArray(r.restLog) && !r.restLogPartial);
-    if (measuredRest.length) {
-        const stats = restSummary(measuredRest.flatMap(r=>r.restLog));
-        c.innerHTML += `<div class="card" style="margin-top:12px"><div style="font-weight:700">Отдых</div><div class="stat-row"><div class="stat-label">Общее время</div><div class="stat-value">${formatTime(stats.total)}</div></div><div class="stat-row"><div class="stat-label">Средний отдых</div><div class="stat-value">${stats.count?formatTime(stats.average):'—'}</div></div><div class="stat-row"><div class="stat-label">Тренировок с данными</div><div class="stat-value">${measuredRest.length} / ${items.length}</div></div></div>`;
-    }
     let reps=0, seconds=0, volume=0;
     items.forEach(r=>{volume+=Number(r.totalVolume)||0;const types=ensureExerciseTypesForRecord(r)||[];const indices=getExerciseOriginalIndices(r);(r.exerciseNames||[]).forEach((_,i)=>{if(types[i]!=='reps')return;const sets=r.setResults?.[indices[i]??i];if(!Array.isArray(sets))return;const t=Number(r.exerciseTimes?.[i]);if(t>0){reps+=sets.reduce((a,b)=>a+(Number(b)||0),0);seconds+=t;}});});
     c.innerHTML+=`<div class="card" style="margin-top:12px"><div style="font-weight:700;margin-bottom:8px">📊 Дополнительная статистика</div><div class="stat-row"><div class="stat-label">Повторы (с учётом времени)</div><div class="stat-value">${Math.round(reps)}</div></div><div class="stat-row"><div class="stat-label">Повторов / мин</div><div class="stat-value">${seconds>0?(reps*60/seconds).toFixed(1):'—'}</div></div><div class="stat-row"><div class="stat-label">Тоннаж, кг</div><div class="stat-value">${Math.round(volume)}</div></div></div>`;
@@ -10441,7 +10454,7 @@ async function editHistorySets(id) {
     const rows=[];
     (r.exerciseNames||[]).forEach((name,i)=>{const k=indices[i]??i;const sets=r.setResults?.[k];if(!Array.isArray(sets))return;sets.forEach((v,j)=>rows.push({name,k,j,v,time:types[i]==='time',weight:r.setWeights?.[k]?.[j]}));});
     if(!rows.length){showToast('Нет подходов для редактирования');return;}
-    ov.innerHTML=`<div class="notif-side-sheet" style="max-height:85vh"><h2 class="sheet-title">Результаты подходов</h2><div class="sheet-scroll-area" style="overflow:auto;flex:1">${rows.map((x,i)=>`<div class="card"><div>${escapeHtml(x.name)} · ${x.j+1}</div><label>${x.time?'Секунды':'Повторы'}<input class="input" type="number" min="0" step="${x.time?'0.1':'1'}" data-result="${i}" value="${Number(x.v)||0}"></label>${x.weight!=null?`<label>Вес, кг<input class="input" type="number" min="0" step="0.1" data-weight="${i}" value="${Number(x.weight)||0}"></label>`:''}</div>`).join('')}</div><button class="btn accent" data-save>Сохранить</button><button class="btn ghost" data-cancel>Отмена</button></div>`;
+    ov.innerHTML=`<div class="notif-side-sheet" style="max-height:85vh"><h2 class="sheet-title">Результаты подходов</h2><div class="sheet-scroll-area" style="overflow:auto;flex:1">${rows.map((x,i)=>`<div class="history-result-edit-row"><div class="history-result-edit-title">${escapeHtml(x.name)} · ${x.j+1}</div><label>${x.time?'Секунды':'Повторы'}<input class="input" type="number" min="0" step="${x.time?'0.1':'1'}" data-result="${i}" value="${Number(x.v)||0}"></label>${x.weight!=null?`<label>Вес, кг<input class="input" type="number" min="0" step="0.1" data-weight="${i}" value="${Number(x.weight)||0}"></label>`:''}</div>`).join('')}</div><button class="btn accent" data-save>Сохранить</button><button class="btn ghost" data-cancel>Отмена</button></div>`;
     document.body.appendChild(ov); ov.querySelector('[data-cancel]').onclick=()=>ov.remove();
     ov.querySelector('[data-save]').onclick=()=>{const vals=rows.map((x,i)=>({v:ov.querySelector(`[data-result="${i}"]`).valueAsNumber,w:ov.querySelector(`[data-weight="${i}"]`)?.valueAsNumber}));if(vals.some((x,i)=>!Number.isFinite(x.v)||x.v<0||(!rows[i].time&&!Number.isInteger(x.v))||(x.w!==undefined&&(!Number.isFinite(x.w)||x.w<0)))){showToast('Проверьте значения');return;} rows.forEach((x,i)=>{r.setResults[x.k][x.j]=vals[i].v;if(vals[i].w!==undefined)r.setWeights[x.k][x.j]=vals[i].w;});r.totalVolume=calcSessionVolume(r.setResults,r.setWeights);saveDB('history');ov.remove();closeTopSheet();renderHistory();openHistoryItemDetail(id);showToast('Результаты обновлены');};
 }
