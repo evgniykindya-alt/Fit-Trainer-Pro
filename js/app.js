@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.138';
+const APP_VERSION = '1.2.139';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -5528,7 +5528,7 @@ function renderPreviewElements(exercises) {
     return exercises.map((e, i) => {
         if (!e) return '';
         if (e.kind === 'warmup') { const mode = e.mode === 'free' ? 'free' : 'timer'; const durText = mode === 'timer' ? formatTime(e.duration || 180) : 'свободно'; return `<div class="preview-exercise warmup"><div class="num">🔥</div><div class="info"><div class="name">Разминка${mode === 'free' ? ' (свободно)' : ''}</div><div class="rest-info">${durText}</div></div></div>`; }
-        if (e.kind === 'rest') { const isWater = e.restType === 'water'; const num = isWater ? '💧' : '🛌'; const dur = e.duration === null ? 'без таймера' : formatTime(e.duration || 0); const name = isWater ? 'Необходимо попить воды' : 'Отдых'; return `<div class="preview-exercise ${isWater ? 'water' : 'rest'}"><div class="num">${num}</div><div class="info"><div class="name">${escapeHtml(name)}</div><div class="rest-info">${dur}</div></div></div>`; }
+        if (e.kind === 'rest') { const isWater = e.restType === 'water'; const num = isWater ? '💧' : '🌊'; const dur = e.duration === null ? 'без таймера' : formatTime(e.duration || 0); const name = isWater ? 'Необходимо попить воды' : 'Отдых'; return `<div class="preview-exercise ${isWater ? 'water' : 'rest'}"><div class="num">${num}</div><div class="info"><div class="name">${escapeHtml(name)}</div><div class="rest-info">${dur}</div></div></div>`; }
         const exNum = getExerciseNumber(exercises, i);
         let info = '';
         if (e.type === 'sets') { const sets = e.setsCount || 3; const perSet = e.setMode === 'reps' ? (e.targetReps || 10) + ' повторений' : formatTime(e.setDuration || 45); info = `${sets}×${perSet}`; if (e.restBetweenSets) info += ` · отдых ${formatTime(e.restBetweenSets)}`; }
@@ -5875,8 +5875,8 @@ function renderEditorExercises() {
         } else if (el.kind === 'rest') {
             const isWater = el.restType === 'water';
             extraClass = 'rest-block' + (isWater ? ' water-type' : '');
-            header = `<div class="exercise-header"><div class="exercise-number">${isWater ? '💧' : '🛌'}</div><input type="text" class="exercise-name-input" value="${escapeHtml(isWater ? 'Необходимо попить воды' : 'Отдых')}" onchange="updateElement(${i}, 'name', this.value)" placeholder="Название"><div class="exercise-controls"><button class="icon-btn" onclick="moveElement(${i},-1)" ${i===0?'disabled':''} aria-label="Вверх"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg></button><button class="icon-btn" onclick="moveElement(${i},1)" ${i===editorExercises.length-1?'disabled':''} aria-label="Вниз"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>${dupBtn}<button class="icon-btn delete-btn" onclick="removeElement(${i})" aria-label="Удалить"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div></div>`;
-            body = `<div class="exercise-body"><div class="type-row"><label>Тип:</label><select class="select" onchange="updateElement(${i}, 'restType', this.value); renderEditorExercises();"><option value="rest" ${!isWater ? 'selected' : ''}>🛌 Обычный отдых</option><option value="water" ${isWater ? 'selected' : ''}>💧 Необходимо попить воды</option></select></div>${renderDurationRow(i, el, REST_PRESETS, 'Длительность:')}</div>`;
+            header = `<div class="exercise-header"><div class="exercise-number">${isWater ? '💧' : '🌊'}</div><input type="text" class="exercise-name-input" value="${escapeHtml(isWater ? 'Необходимо попить воды' : 'Отдых')}" onchange="updateElement(${i}, 'name', this.value)" placeholder="Название"><div class="exercise-controls"><button class="icon-btn" onclick="moveElement(${i},-1)" ${i===0?'disabled':''} aria-label="Вверх"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg></button><button class="icon-btn" onclick="moveElement(${i},1)" ${i===editorExercises.length-1?'disabled':''} aria-label="Вниз"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>${dupBtn}<button class="icon-btn delete-btn" onclick="removeElement(${i})" aria-label="Удалить"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div></div>`;
+            body = `<div class="exercise-body"><div class="type-row"><label>Тип:</label><select class="select" onchange="updateElement(${i}, 'restType', this.value); renderEditorExercises();"><option value="rest" ${!isWater ? 'selected' : ''}>🌊 Обычный отдых</option><option value="water" ${isWater ? 'selected' : ''}>💧 Необходимо попить воды</option></select></div>${renderDurationRow(i, el, REST_PRESETS, 'Длительность:')}</div>`;
         } else {
             const num = getExerciseNumber(editorExercises, i);
             const exType = el.type || 'time';
@@ -6197,7 +6197,7 @@ function restListRows(log, finish = false) {
         while (cursor < entries.length && (entries[cursor].index < index || inclusive && entries[cursor].index === index)) {
             const e = entries[cursor++];
             const label = e.kind === 'water' ? 'Вода' : e.name ? `Отдых · перед подходом ${e.set}` : 'Отдых';
-            html += `<div class="${finish?'finish-ex-row':''} history-rest-line"><span>${label}</span><span>${formatTime(e.seconds)}</span></div>`;
+            html += `<div class="${finish?'finish-ex-row':''} history-rest-line"><span>${e.kind === 'water' ? '💧' : '🌊'} ${label}</span><span>${formatTime(e.seconds)}</span></div>`;
         }
         return html;
     };
@@ -7646,7 +7646,7 @@ function renderRestElement(el) {
                     detailsEl.textContent = restNextDetails(nx).join(' · ');
                     nameEl.innerText = (getEffectiveSetting('announceNumbers') ? `${num}. ` : '') + (nx.name || 'Упражнение') + info;
                 } else if (nx.kind === 'warmup') { nameEl.innerText = '🔥 Разминка'; }
-                else { const isW = nx.restType === 'water'; nameEl.innerText = isW ? '💧 Необходимо попить воды' : '🛌 Отдых'; if (isW) nameEl.classList.add('water'); }
+                else { const isW = nx.restType === 'water'; nameEl.innerText = isW ? '💧 Необходимо попить воды' : '🌊 Отдых'; if (isW) nameEl.classList.add('water'); }
             }
         }
     }
@@ -8314,7 +8314,7 @@ async function showFinishScreen() {
                 <span class="finish-ex-name">${exCounter}. ${escapeHtml(el.name || 'Упражнение')}</span>
                 <span class="finish-ex-time" style="color:${timeColor}">${timeStr}</span>
             </div>
-            ${hasSets ? `<div class="finish-ex-meta" style="color:var(--blue)">Подходы: ${sets.join(' / ')}</div>` : ''}
+            ${hasSets ? `<div class="finish-ex-meta" style="color:var(--result-reps)">Подходы: ${sets.join(' / ')}</div>` : ''}
             ${hasWeight ? `<div class="finish-ex-meta" style="color:var(--warn)">Вес: ${weights.map(w => formatWeightVal(w || 0)).join(' / ')}</div>` : ''}
         </div>`;
         exListHtml += takeRest(i, true);
@@ -8367,6 +8367,7 @@ async function showFinishScreen() {
                 <div class="stat-row"><div class="stat-label">🏁 Конец</div><div class="stat-value">${formatClock(endTime)}</div></div>
                 <div class="stat-row"><div class="stat-label">⏱ Длительность</div><div class="stat-value">${formatTime(totalDuration)}</div></div>
                 <div class="stat-row"><div class="stat-label">💪 Работа</div><div class="stat-value highlight">${formatTime(runState.totalWorkTime)}</div></div>
+                ${Array.isArray(record.restLog) && !record.restLogPartial ? `<div class="stat-row"><div class="stat-label">🌊 Отдых</div><div class="stat-value" style="color:var(--blue)">${formatTime(restSummary(record.restLog).total)}</div></div>` : ''}
                 ${(runState.warmupSeconds || 0) > 0 ? `<div class="stat-row"><div class="stat-label">🔥 Разминка</div><div class="stat-value">${formatTime(runState.warmupSeconds)}</div></div>` : ''}
             </div>
             <details class="finish-ex-stats">
@@ -8690,7 +8691,7 @@ function openHistoryItemDetail(id) {
                     <span style="color:${timeColor}; font-weight:700; white-space:nowrap;">${timeStr}</span>
                 </div>
                 <div style="display:flex; justify-content:flex-end; margin-top:4px;">
-                    <span style="color:var(--blue); font-size:0.85rem; font-weight:600; white-space:nowrap;">подходы: ${sets.join('/')}</span>
+                    <span style="color:var(--result-reps); font-size:0.85rem; font-weight:600; white-space:nowrap;">подходы: ${sets.join('/')}</span>
                 </div>
                 <div style="display:flex; justify-content:flex-end; margin-top:2px;">
                     <span style="color:var(--warn); font-size:0.85rem; font-weight:600; white-space:nowrap;">вес: ${weights.map(w => formatWeightVal(w || 0)).join('/')}</span>
@@ -8698,7 +8699,7 @@ function openHistoryItemDetail(id) {
             </div>`;
         } else {
             let rightMeta = '';
-            if (hasSets) rightMeta = `<span style="color:var(--blue); font-size:0.85rem; font-weight:600; white-space:nowrap;">подходы: ${sets.join('/')}</span>`;
+            if (hasSets) rightMeta = `<span style="color:var(--result-reps); font-size:0.85rem; font-weight:600; white-space:nowrap;">подходы: ${sets.join('/')}</span>`;
             else if (hasWeight) rightMeta = `<span style="color:var(--warn); font-size:0.85rem; font-weight:600; white-space:nowrap;">вес: ${weights.map(w => formatWeightVal(w || 0)).join('/')}</span>`;
             exListHtml += `<div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border-soft); gap:8px;">
                 <span style="color:var(--muted); font-size:0.9rem; flex:1; min-width:0; word-break:break-word;">${i + 1}. ${escapeHtml(name || 'Упражнение')}</span>
@@ -8734,12 +8735,13 @@ function openHistoryItemDetail(id) {
                     <div class="history-summary-item"><div class="val">${formatClock(endT)}</div><div class="lbl">🏁 Конец</div></div>
                     <div class="history-summary-item"><div class="val">${formatTime(totalDuration)}</div><div class="lbl">⏱ Длит.</div></div>
                     <div class="history-summary-item"><div class="val" style="color:var(--accent);">${formatTime(workTime)}</div><div class="lbl">💪 Работа</div></div>
+                    ${Array.isArray(r.restLog) && !r.restLogPartial ? `<div class="history-summary-item"><div class="val" style="color:var(--blue)">${formatTime(restSummary(r.restLog).total)}</div><div class="lbl">🌊 Отдых</div></div>` : ''}
                     ${warmupSeconds > 0 ? `<div class="history-summary-item"><div class="val" style="color:var(--warn);">${formatTime(warmupSeconds)}</div><div class="lbl">🔥 Разминка</div></div>` : ''}
                 </div>
             </div>
             <div style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px;">Упражнения</div>
             ${exListHtml}
-            <button class="btn ghost" onclick="editHistorySets(${r.id})">✏️ Изменить результаты подходов</button>
+            <button class="btn ghost history-edit-results" onclick="editHistorySets(${r.id})">✏️ Изменить результаты подходов</button>
             ${notesHtml}
             ${r.workoutNote ? `<div style="background:var(--primary-soft); border-left:3px solid var(--primary); border-radius:10px; padding:10px 12px; font-size:0.85rem;">📝 ${escapeHtml(r.workoutNote)}</div>` : ''}
         </div>
@@ -10144,7 +10146,7 @@ function openRunQueueEditor() {
                 icon = '🔥'; name = 'Разминка'; sub = el.mode === 'free' ? 'свободно' : formatTime(el.duration || 180);
             } else if (el.kind === 'rest') {
                 const isW = el.restType === 'water';
-                icon = isW ? '💧' : '🛌';
+                icon = isW ? '💧' : '🌊';
                 name = isW ? 'Вода' : 'Отдых';
                 sub = el.duration === null ? 'без таймера' : formatTime(el.duration || 60);
             }
