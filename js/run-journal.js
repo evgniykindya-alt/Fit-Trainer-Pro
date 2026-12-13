@@ -59,6 +59,9 @@ const FTRunJournal = (() => {
             (saved.warmupMode == null || ['timer','free'].includes(saved.warmupMode)) &&
             (saved.restPhase == null || ['normal','between-sets'].includes(saved.restPhase)) &&
             (saved.returnOrigin == null || (typeof saved.returnOrigin === 'object' && !Array.isArray(saved.returnOrigin) && typeof saved.returnOrigin.screen === 'string' && (saved.returnOrigin.calendar == null || Array.isArray(saved.returnOrigin.calendar) && saved.returnOrigin.calendar.length === 3 && saved.returnOrigin.calendar.every(Number.isInteger)))) &&
+            (saved.smartSeen == null || Array.isArray(saved.smartSeen) && saved.smartSeen.every(v=>typeof v==='string')) &&
+            map(saved.smartMeasured, v=>typeof v==='boolean') &&
+            (saved.smartRestOffer == null || (typeof saved.smartRestOffer==='object' && !Array.isArray(saved.smartRestOffer) && Number.isSafeInteger(saved.smartRestOffer.index) && saved.smartRestOffer.index>=0 && Number.isSafeInteger(saved.smartRestOffer.set) && saved.smartRestOffer.set>=2 && nonnegative(saved.smartRestOffer.previous) && nonnegative(saved.smartRestOffer.actual) && nonnegative(saved.smartRestOffer.percent) && saved.smartRestOffer.percent<=100)) &&
             (saved.progressionSeen == null || Array.isArray(saved.progressionSeen) && saved.progressionSeen.every(v => typeof v === 'string')) &&
             (saved.removedExercises == null || Array.isArray(saved.removedExercises) && saved.removedExercises.every(v => v && typeof v === 'object' && !Array.isArray(v))) &&
             (saved.workoutNoteDraft == null || typeof saved.workoutNoteDraft === 'string') && numeric.every(k => saved[k] == null || Number.isFinite(saved[k]) && saved[k] >= 0) &&

@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.141';
+const APP_VERSION = '1.2.144';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -375,7 +375,7 @@ function showUndoToast(text, onUndo, duration = 8000) {
         getToastContainer().appendChild(t);
         let removed = false;
         const remove = () => { if (removed) return; removed = true; try { t.remove(); } catch(e) {} };
-        btn.onclick = () => { remove(); try { onUndo(); } catch(e) { console.error(e); } };
+        btn.onclick = () => { if (removed) return; remove(); try { onUndo(); } catch(e) { console.error(e); } };
         setTimeout(remove, duration);
         return t;
     } catch(e) {}
@@ -445,7 +445,7 @@ const DB = {
     settings: Storage.get('ft_settings', {})
 };
 DB.settings = Object.assign({
-    wakeLock: false, voice: false, countdown: false, resetCountdown: false, smartProgression: true,
+    wakeLock: false, voice: false, countdown: false, resetCountdown: false, smartProgression: true, smartPlateau: true, smartDecline: true, smartRest: true,
     workoutSettingsPriority: 'workout',
     defaultAutoStart: true, continuousBeep: false, overtimeStopwatch: false, finalWarnSeconds: 5,
     alarmSound: 'alarm', hiddenBuiltins: [],
@@ -1732,6 +1732,13 @@ function renderExerciseTable(records, sortBy) {
     return `<div class="exercise-table-wrap"><table class="exercise-table"><thead><tr><th>Дата</th><th>Результат</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
+function renderActivityExerciseSummary(rows){
+    if(!rows.length)return '';
+    const last=rows.at(-1),prev=rows.at(-2),fmt=v=>last.type==='time'?formatTime(v):Math.round(v*100)/100;
+    const unit=last.type==='reps'?' повт.':last.type==='weight'||last.type==='volume'?' кг':last.type==='pace'?' повт./мин':'';
+    const comparable=prev&&last.type==='reps'&&last.sets?.length===prev.sets?.length&&JSON.stringify(last.weights||[])===JSON.stringify(prev.weights||[]);
+    return `<div class="activity-kpis">${activityTile('Последний результат',fmt(last.value)+unit)}${activityTile('Лучший за период',fmt(Math.max(...rows.map(r=>r.value)))+unit)}${activityTile('Записей за период',rows.length)}${activityTile('Предыдущий результат',prev?fmt(prev.value)+unit:'—')}</div>${comparable&&last.sets?.length?`<h3>Сравнение подходов</h3><div class="act-compare"><small>Подход</small><small>Прошлый</small><small>Последний</small>${last.sets.map((v,i)=>`<span>${i+1}</span><span>${prev.sets[i]}</span><b>${v}</b>`).join('')}</div>`:''}`;
+}
 function renderActivityExerciseChart() {
     const allWorkoutNames = getWorkoutUniqueNames();
     if (allWorkoutNames.length === 0) {
@@ -1812,13 +1819,13 @@ function renderActivityExerciseChart() {
             <div style="flex:1 1 120px;">${metricSelectHtml}</div>
         </div>
         ${metricDisabled ? `<div style="color:var(--muted); font-size:0.75rem; margin-bottom:8px;">Упражнение на время — метрика не применима</div>` : ''}
-        ${chartHtml}
-        ${compareHtml}
+        ${activityTab==='analysis' ? (renderSmartActivity() || '<p class="activity-empty">Пока недостаточно сопоставимых результатов для анализа.</p>') : `${renderActivityExerciseSummary(recordsProbe)}${chartHtml}${compareHtml}`}
+        ${activityTab==='analysis' ? '' : `<details class="activity-detail"><summary>История результатов</summary>
         <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 0 6px; gap:8px;">
             <div style="font-weight:600; font-size:0.85rem; color:var(--muted);">Таблица</div>
             <div style="flex:0 0 auto; width:130px;">${sortSelectHtml}</div>
         </div>
-        ${tableHtml}
+        ${tableHtml}</details>`}
     `;
 }
 
@@ -2252,6 +2259,7 @@ function saveRunState() {
         returnOrigin: runState.returnOrigin ? JSON.parse(JSON.stringify(runState.returnOrigin)) : null,
         index: runState.index, phase: runState.phase,
         progressionSeen: [...(runState.progressionSeen || [])],
+        smartSeen: [...(runState.smartSeen || [])], smartRestOffer: runState.smartRestOffer || null, smartMeasured: {...(runState.smartMeasured||{})},
         resetCountdownPhase: runState.resetCountdownPhase || null,
         countdownValue: countdownMs === null ? null : Math.ceil(countdownMs / 1000),
         countdownRemainingMs: countdownMs,
@@ -2766,7 +2774,7 @@ function restoreRunState(saved) {
         exerciseTimes: saved.exerciseTimes ? [...saved.exerciseTimes] : [],
         restLog: structuredRestLog(saved.restLog), restLogPartial: !!saved.restLogPartial || !Array.isArray(saved.restLog), restResetSeconds: 0,
         lastBeepTargetTime: undefined, setFinishing: false, countdownValue: saved.countdownValue ?? 3,
-        progressionSeen: saved.progressionSeen || [],
+        progressionSeen: saved.progressionSeen || [], smartSeen: saved.smartSeen || [], smartRestOffer: saved.smartRestOffer || null, smartMeasured: saved.smartMeasured || {},
         resetCountdownPhase: saved.resetCountdownPhase || null, countdownRestored: saved.phase === 'countdown', countdownRemainingMs: FTRunJournal.duration(saved.countdownRemainingMs, (saved.countdownValue ?? 3)*1000),
         workoutNameAnnounced: true, _flowStarting: false,
         isMuted: saved.isMuted || false,
@@ -3598,22 +3606,15 @@ function cycleHomeExercise(dir) {
 function getTrainingDates() { const s = new Set(); DB.history.forEach(r => { try { s.add(formatDateKey(new Date(r.startTime))); } catch(e) {} }); return s; }
 function calculateStreak(dates) {
     if (!dates.size) return 0;
-    let cur=new Date(), count=0;
+    let cur=new Date(), count=0; const earliest=[...dates].sort()[0];
     if(!dates.has(formatDateKey(cur)) && !isRestDate(cur)) cur=addDays(cur,-1);
-    while(dates.has(formatDateKey(cur)) || isRestDate(cur)) {if(dates.has(formatDateKey(cur)))count++;cur=addDays(cur,-1);}
+    while(formatDateKey(cur)>=earliest && (dates.has(formatDateKey(cur)) || isRestDate(cur))) {if(dates.has(formatDateKey(cur)))count++;cur=addDays(cur,-1);}
     return count;
 }
 function calculateRecordStreak(dates) {
-    if (dates.size === 0) return 0;
-    const sorted = Array.from(dates).sort();
-    let max = 0, cur = 0, prev = null;
-    for (const k of sorted) {
-        const dt = parseDateKey(k);
-        if (prev && (dt - prev) / 86400000 === 1) cur++; else cur = 1;
-        if (cur > max) max = cur;
-        prev = dt;
-    }
-    return max;
+    const sorted=[...dates].sort();let best=0,count=0,prev=null;
+    for(const k of sorted){let continuous=!!prev;if(prev){for(let d=addDays(parseDateKey(prev),1);formatDateKey(d)<k;d=addDays(d,1)){if(!isRestDate(d)){continuous=false;break;}}}count=continuous?count+1:1;best=Math.max(best,count);prev=k;}
+    return best;
 }
 function getDayWorkMinutes(dateKey) { return DB.history.filter(r => formatDateKey(new Date(r.startTime)) === dateKey).reduce((s, r) => s + (r.workTime || 0), 0) / 60; }
 function dayLevel(dateKey) { const m = getDayWorkMinutes(dateKey); if (m <= 0) return 0; if (m < 10) return 1; if (m < 30) return 2; return 3; }
@@ -3720,6 +3721,38 @@ function getBestHours() {
     } catch(e) { return -1; }
 }
 
+let activityTab = 'overview', activityRange = 'week', activityMonth = new Date(), activityProgram = '';
+function setActivityTab(tab) { if (['overview','exercises','programs','analysis'].includes(tab)) { activityTab=tab; renderActivity(); } }
+function activityShiftMonth(n) { activityMonth=new Date(activityMonth.getFullYear(),activityMonth.getMonth()+n,1); renderActivity(); }
+function activityTile(label,value) { return `<div><small>${label}</small><b>${value}</b></div>`; }
+function activityTotals(rows) {
+    let reps=0,sets=0,rest=0,knownRest=0;
+    for(const r of rows){
+        const names=ensureExerciseNamesForRecord(r), indices=getExerciseOriginalIndices(r), types=ensureExerciseTypesForRecord(r);
+        names.forEach((_,i)=>{const a=r.setResults?.[indices[i]??i]; if(a==null||a==='skipped')return; const v=(Array.isArray(a)?a:[a]).filter(x=>x!==null&&x!==''&&Number.isFinite(Number(x))&&Number(x)>=0); if(types?.[i]==='reps') reps+=v.reduce((s,x)=>s+Number(x),0); sets+=v.length;});
+        if(Array.isArray(r.restLog)&&!r.restLogPartial){knownRest++;rest+=restSummary(r.restLog).total;}
+    }
+    return {reps,sets,rest,knownRest,work:rows.reduce((s,r)=>s+(Number(r.workTime)||0),0),duration:rows.reduce((s,r)=>s+(Number(r.totalDuration)||0),0)};
+}
+function activityCalendar(dates){
+    const y=activityMonth.getFullYear(),m=activityMonth.getMonth(),first=new Date(y,m,1),offset=(first.getDay()+6)%7;
+    let cells=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<small>${x}</small>`).join('')+'<span></span>'.repeat(offset);
+    for(let i=1;i<=new Date(y,m+1,0).getDate();i++){const k=formatDateKey(new Date(y,m,i));cells+=`<button class="${dates.has(k)?'trained':''} ${k===formatDateKey(new Date())?'today':''}" onclick="showDayActivityDetail('${k}')" aria-label="${k}${dates.has(k)?' · тренировка':''}">${i}</button>`;}
+    return `<div class="act-month"><button onclick="activityShiftMonth(-1)" aria-label="Предыдущий месяц">‹</button><b>${first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</b><button onclick="activityShiftMonth(1)" aria-label="Следующий месяц">›</button></div><div class="act-calendar">${cells}</div><small class="act-muted">Выделены дни тренировок · нажмите на дату</small>`;
+}
+function activityProgramRows(program){
+    const result=[], seen=new Set(), today=formatDateKey(new Date()); let done=0,missed=0;
+    for(const w of program.weeks||[]){if(!w.startDate)continue; DAY_KEYS.forEach((dk,i)=>{const d=addDays(parseDateKey(w.startDate),i), key=formatDateKey(d);if(key>today)return; planSlots(d).filter(s=>s.program.id===program.id).forEach(slot=>{if(seen.has(slot.key))return;seen.add(slot.key);const status=getPlanStatus(slot.wid,d,slot.index,program.id);if(status.status==='done'){done++;const r=DB.history.find(r=>r.id===status.recordId);if(r&&!result.includes(r))result.push(r);}else if(status.status==='missed')missed++;});});}
+    return {rows:result.sort((a,b)=>Date.parse(a.startTime)-Date.parse(b.startTime)),done,missed};
+}
+function renderActivityPrograms(){
+    const programs=DB.programs||[];if(!programs.length)return '<p class="activity-empty">Создайте программу тренировок, чтобы увидеть её прогресс.</p>';
+    const p=programs.find(p=>String(p.id)===activityProgram)||programs[0];activityProgram=String(p.id);
+    const {rows,done,missed}=activityProgramRows(p), t=activityTotals(rows), pct=done+missed?Math.round(done/(done+missed)*100):null;
+    const latest=rows.at(-1), previous=latest&&rows.slice(0,-1).reverse().find(r=>r.workoutId===latest.workoutId&&!!r.isDeload===!!latest.isDeload);
+    const a=previous?activityTotals([previous]):null,b=latest?activityTotals([latest]):null;
+    return `<select class="select" onchange="activityProgram=this.value;renderActivity()">${programs.map(x=>`<option value="${escapeHtml(String(x.id))}" ${x===p?'selected':''}>${escapeHtml(x.name)}</option>`).join('')}</select><div class="act-hero"><div class="act-ring" style="--pct:${pct??0}%"><b>${pct===null?'—':pct+'%'}</b></div><div><b>Выполнение плана</b><small>${done} выполнено · ${missed} пропущено</small></div></div><div class="activity-kpis">${activityTile('Всего выполнено',done)}${activityTile('Общее время',formatTime(t.duration))}</div>${latest?`<h3>Сравнение одинаковых тренировок</h3><small class="act-muted">${escapeHtml(latest.workoutName||'Тренировка')}</small>${a?`<div class="act-compare"><span></span><small>Прошлая</small><small>Последняя</small>${[['Повторения',a.reps,b.reps],['Активное время',formatTime(a.work),formatTime(b.work)],['Отдых',a.knownRest?formatTime(a.rest):'—',b.knownRest?formatTime(b.rest):'—'],['Подходы',a.sets,b.sets]].map(x=>x.map(v=>`<span>${v}</span>`).join('')).join('')}</div>`:'<p class="activity-empty">Нет предыдущей сопоставимой тренировки.</p>'}<details class="activity-detail"><summary>История программы</summary>${rows.slice().reverse().map(r=>`<div class="stat-row"><span>${escapeHtml(r.workoutName||'Тренировка')} · ${formatShortDate(new Date(r.startTime))}</span><b>${formatTime(r.totalDuration||0)}</b></div>`).join('')}</details>`:''}<small class="act-muted">По назначенным дням программы; внеплановые тренировки не включены.</small>`;
+}
 function renderActivity() {
     const c = document.getElementById('activity-content');
     if (!c) return;
@@ -3749,39 +3782,27 @@ function renderActivity() {
 
         const totalBody = `<div class="stat-row"><div class="stat-label">🏆 Всего тренировок</div><div class="stat-value highlight">${DB.history.length}</div></div><div class="stat-row"><div class="stat-label">⏱ Общее время</div><div class="stat-value">${formatTime(Math.floor(totalTime))}</div></div>`;
 
-        const order = getActivityOrder();
-        const bodies = {
-            week: weekGraphBody,
-            heatmap: heatmapBody,
-            timeofday: timeOfDayBody,
-            weeks: weeksBody,
-            besthour: bestHourBody,
-            'exercise-progress': renderActivityExerciseChart(),
-            plan: planBody,
-            total: totalBody
-        };
-        let cardsHtml = '';
-        order.forEach(key => {
-            if (key === 'besthour' && bestHour < 0) return;
-            if (key === 'plan' && planStats.missedCount === 0) return;
-            const bodyHtml = bodies[key];
-            if (!bodyHtml) return;
-            cardsHtml += wrapActivityCard(key, bodyHtml);
-        });
-
-        c.innerHTML = `<div class="card" style="text-align:center; border:1px solid var(--fire);">
-            <div style="font-size:3rem;">🔥</div>
-            <div style="font-size:2rem; font-weight:800; margin:8px 0 4px; color:var(--fire);">${streak} ${pluralDays(streak)}</div>
-            <div style="color:var(--muted); font-size:0.9rem;">подряд · рекорд ${record}</div>
-        </div>` + cardsHtml;
-
-        c.querySelectorAll('.activity-card').forEach(el => {
-            initDragAndDrop(el, {
-                containerSelector: '#activity-content',
-                itemSelector: '.activity-card',
-                dbKey: 'activityOrder'
-            });
-        });
+        const tabs = [['overview','Обзор'],['exercises','Упражнения'],['programs','Программы'],['analysis','Анализ']];
+        const nav = `<div class="activity-tabs" role="group" aria-label="Раздел активности">${tabs.map(([id,label])=>`<button type="button" aria-pressed="${activityTab===id}" class="${activityTab===id?'active':''}" onclick="setActivityTab('${id}')">${label}</button>`).join('')}</div>`;
+        const section = (title,body) => `<section class="card activity-modern-section"><h2>${title}</h2>${body}</section>`;
+        let content = '';
+        if(activityTab==='overview') {
+            const today=new Date(), cutoff=activityRange==='all'?null:activityRange==='year'?new Date(today.getFullYear(),0,1):activityRange==='month'?new Date(today.getFullYear(),today.getMonth(),1):addDays(new Date(today.getFullYear(),today.getMonth(),today.getDate()),-6);
+            const rows=DB.history.filter(r=>!cutoff||new Date(r.startTime)>=cutoff), t=activityTotals(rows);
+            const days=Array.from({length:7},(_,i)=>addDays(today,i-6));
+            content=section('Серия тренировок',`<div class="activity-kpis">${activityTile('Текущая серия',streak+' дн.')}${activityTile('Лучшая серия',record+' дн.')}</div><div class="act-week">${days.map(d=>`<div><small>${d.toLocaleDateString('ru-RU',{weekday:'short'})}</small><b class="${dates.has(formatDateKey(d))?'trained':''}">${dates.has(formatDateKey(d))?'✓':isRestDate(d)?'○':'–'}</b></div>`).join('')}</div>`);
+            content+=`<div class="card activity-kpis">${activityTile('Всего тренировок',DB.history.length)}${activityTile('Тренировочных дней',dates.size)}</div>`;
+            content+=section('Календарь тренировок',activityCalendar(dates));
+            content+=section('Сводка активности',`<div class="act-period">${[['week','7 дней'],['month','Месяц'],['year','Год'],['all','Всё']].map(([k,n])=>`<button class="${activityRange===k?'active':''}" onclick="activityRange='${k}';renderActivity()">${n}</button>`).join('')}</div><div class="activity-kpis">${activityTile('Тренировки',rows.length)}${activityTile('Активное время',formatTime(t.work))}${activityTile('Повторения',t.reps)}${activityTile('Подходы с результатом',t.sets)}${activityTile('Общий отдых',t.knownRest?formatTime(t.rest):'—')}${activityTile('Общее время',formatTime(t.duration))}</div>${t.knownRest<rows.length?'<small class="act-muted">Отдых: только записи с полными данными.</small>':''}`);
+            content+=section('Динамика тренировок',weeksBody+`<details class="activity-detail"><summary>Последние 7 дней</summary>${weekGraphBody}</details>`);
+            content+=section('Выполнение плана',planBody||`<div class="activity-kpis">${activityTile('Выполнено',planStats.doneCount)}${activityTile('Пропущено',planStats.missedCount)}</div>`);
+            content+=section('Ритм тренировок',timeOfDayBody+bestHourBody);
+        } else if(activityTab==='programs') {
+            content=section('Прогресс программ',renderActivityPrograms());
+        } else {
+            content = section(activityTab==='analysis'?'Умный анализ':'Прогресс упражнения',renderActivityExerciseChart());
+        }
+        c.innerHTML = nav + content;
         // Interactive points on exercise progress chart (same UX as measurements)
         c.querySelectorAll('.weight-chart-svg .dot[data-ex-value]').forEach(dot => {
             const showPoint = () => {
@@ -3955,8 +3976,6 @@ function openActivityMenu() {
     ov.innerHTML = `<div class="notif-side-sheet">
         <div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div>
         <h2 class="sheet-title">Активность</h2>
-        <button class="btn ghost" onclick="closeTopSheet(); toggleAllActivityCards();">${getActivityBulkToggleLabel()}</button>
-        <button class="btn ghost" onclick="closeTopSheet(); resetActivityOrder();">↩ Вернуть исходный порядок</button>
         <button class="btn ghost" onclick="closeTopSheet(); refreshActivity();">Обновить статистику</button>
         <button class="btn ghost" onclick="openGlobalSettingsFrom('screen-activity')">⚙️ Общие настройки</button>
         <button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button>
@@ -6601,6 +6620,8 @@ async function proceedWithElement(fromAuto) {
             }
         }
         if (runState !== session || session.index !== index || session.phase !== 'ready') return;
+        await smartBeforeExercise(session, el, index);
+        if (!FTRunJournal.readyTargetMatches(runState, session, index, el)) return;
         saveRunState(); if (getEffectiveSetting('countdown')) startCountdown(); else startExerciseNow();
     }
 }
@@ -6845,24 +6866,20 @@ function toggleWorkPause() {
 }
 let finishExerciseInProgress = false;
 async function finishExercise() {
-    // Защита от «залипшего» флага после свайпа диалога: если промис уже не ждётся — сбрасываем
-    if (finishExerciseInProgress) {
-        const askOpen = !!document.querySelector('.notif-side-overlay[data-ft-ask-dialog="1"]');
-        if (askOpen || askRepsBusy) return;
-        finishExerciseInProgress = false;
-    }
-    if (!runState) return;
+    // A second tap must not open a second confirmation or save a second result.
+    if (finishExerciseInProgress || !runState || runState.phase !== 'work') return;
+    const finishSession=runState, finishIndex=runState.index, finishSet=runState.currentSet;
+    const stillCurrent=()=>runState===finishSession && runState.phase==='work' && runState.index===finishIndex && runState.currentSet===finishSet;
     const el = runState.workout.exercises[runState.index];
     if (!el || el.kind !== 'exercise') return;
     finishExerciseInProgress = true;
     try {
-        if (getEffectiveSetting('confirmFinish') === true && !runState.timerFinished) { const session=runState; if (!await customConfirm('Завершить текущий подход?', {danger:false,okText:'Завершить'}) || runState!==session) return; }
+        if (getEffectiveSetting('confirmFinish') === true && !runState.timerFinished) { if (!await customConfirm('Завершить текущий подход?', {danger:false,okText:'Завершить'}) || !stillCurrent()) return; }
         stopExerciseAlarm();
         const canAskReps = timedReps(el) || ((el.type === 'sets' && el.setMode === 'reps') || el.type === 'reps') && getEffectiveSetting('askReps');
         const canAskWeight = ((el.type === 'sets') || el.type === 'reps' || timedReps(el)) && getEffectiveSetting('askWeight');
         const needAsk = canAskReps || canAskWeight;
         let asked = null;
-        const resultSession = runState;
         const wasPausedBefore = runState.workPaused;
         if (needAsk) {
             if (!wasPausedBefore) pauseTimer('work');
@@ -6888,13 +6905,16 @@ async function finishExercise() {
                 defaultReps: defaultRepsVal,
                 defaultWeight: lastW || 0, allowGoal: canAskReps && !runState.isTemp && (el.type !== 'sets' || setNo >= (el.setsCount || 3))
             });
-            if (runState !== resultSession) return;
+            if (!stillCurrent()) return;
             if (asked === null) {
                 if (!wasPausedBefore && !runState.timerFinished) resumeTimer('work');
                 renderRun();
                 return;
             }
         }
+        if (!stillCurrent()) return;
+        runState.smartMeasured ||= {};
+        runState.smartMeasured[finishIndex] = runState.smartMeasured[finishIndex] !== false && !!(asked && canAskReps);
         if (asked?.asGoal && asked.reps > 0) persistExerciseGoal(runState, el, asked.reps);
         const elapsed = getCurrentElapsed('work');
         stopTimer('work'); runState.workPaused = false;
@@ -6917,6 +6937,15 @@ async function finishExercise() {
                 runState.restFinished = false; runState.restBeepPlayed = false; runState.restBannerMode = false;
                 runState.restResetSeconds = 0;
                 startTimer('rest', el.restBetweenSets ?? 60);
+                runState.smartRestOffer = null;
+                if (asked && canAskReps && !runState.isDeload && DB.settings.smartDecline !== false && DB.settings.smartRest !== false && !(runState.setWeights[runState.index]||[]).some(w=>Number(w)!==0)) {
+                    const hint=smartSetDecline(smartAnalysisRows(el,runState.workout.id),runState.currentSet-2,val);
+                    if(hint) {
+                        const key=String(el.exerciseId||runState.index)+':rest';
+                        runState.smartSeen ||= [];
+                        if(!runState.smartSeen.includes(key)){runState.smartSeen.push(key);runState.smartRestOffer={...hint,index:runState.index,set:runState.currentSet};}
+                    }
+                }
                 saveRunState(); renderRun();
                 if (getEffectiveSetting('announceRestName')) speak('Отдых');
                 return;
@@ -6983,7 +7012,7 @@ function beginRunNavigationUndo(label) {
     if (!session || session.phase === 'finish') return;
     saveRunState();
     const snapshot = {...session};
-    for (const key of ['setResults','setWeights','exerciseNotes','exerciseTimes','restLog','_removedExercises','progressionSeen']) {
+    for (const key of ['setResults','setWeights','exerciseNotes','exerciseTimes','restLog','_removedExercises','progressionSeen','smartSeen','smartRestOffer','smartMeasured']) {
         if (session[key] !== undefined) snapshot[key] = JSON.parse(JSON.stringify(session[key]));
     }
     for (const type of ['work','rest','warmup']) {
@@ -7669,6 +7698,7 @@ function renderRestElement(el) {
             }
         }
     }
+    renderSmartRest();
     const noteBlock = document.getElementById('rest-note-block');
     const toggle = document.getElementById('rest-note-toggle');
     const ta = document.getElementById('rest-note-textarea');
@@ -8279,6 +8309,8 @@ async function showFinishScreen() {
         exerciseOriginalIndices,
         exerciseIds: runState.workout.exercises.filter(e => e.kind === "exercise").map(e => e.exerciseId || null),
         exerciseTypes,
+        exerciseModes: runState.workout.exercises.filter(e=>e.kind==='exercise').map(smartExerciseMode),
+        exerciseMeasured: exerciseOriginalIndices.map(i=>runState.smartMeasured?.[i]===true),
         exerciseTargets: runState.workout.exercises.filter(e => e.kind === 'exercise').map(e => e.targetReps || null),
         exerciseNotes: JSON.parse(JSON.stringify(runState.exerciseNotes || {})),
         workoutNote: runState.workoutNoteDraft || '',
@@ -9263,7 +9295,7 @@ function exportCSV() {
 async function resetAllSettings() {
     if (!await customConfirm('Сбросить все настройки к значениям по умолчанию?\nТренировки, программы и история останутся.', { danger: true, okText: '↺ Сбросить' })) return;
     DB.settings = {
-        wakeLock: false, countdown: false, resetCountdown: false, smartProgression: true, defaultAutoStart: true, continuousBeep: false, overtimeStopwatch: false, finalWarnSeconds: 5,
+        wakeLock: false, countdown: false, resetCountdown: false, smartProgression: true, smartPlateau: true, smartDecline: true, smartRest: true, defaultAutoStart: true, continuousBeep: false, overtimeStopwatch: false, finalWarnSeconds: 5,
         workoutSettingsPriority: 'workout',
         alarmSound: 'alarm', hiddenBuiltins: [], minuteBeep: false, minuteBeepInterval: 60,
         announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
@@ -9426,6 +9458,7 @@ function renderSettings() {
     document.getElementById('set-wakelock').checked = DB.settings.wakeLock;
     document.getElementById('set-countdown').checked = DB.settings.countdown;
     document.getElementById('set-smart-progression').checked = DB.settings.smartProgression !== false;
+    for(const [id,key] of [['set-smart-plateau','smartPlateau'],['set-smart-decline','smartDecline'],['set-smart-rest','smartRest']]) document.getElementById(id).checked=DB.settings[key]!==false;
     document.getElementById('set-reset-countdown').checked = !!DB.settings.resetCountdown;
     document.getElementById('set-default-auto').checked = DB.settings.defaultAutoStart;
     document.getElementById('set-continuous-beep').checked = DB.settings.continuousBeep;
@@ -9532,7 +9565,7 @@ function renderSettings() {
         group.addEventListener('toggle', () => { DB.settings.accordions = DB.settings.accordions || {}; DB.settings.accordions[key] = group.open; saveDB('settings'); });
     });
     const map = {
-        'set-wakelock': 'wakeLock', 'set-countdown': 'countdown', 'set-reset-countdown': 'resetCountdown', 'set-smart-progression': 'smartProgression', 'set-default-auto': 'defaultAutoStart',
+        'set-wakelock': 'wakeLock', 'set-countdown': 'countdown', 'set-reset-countdown': 'resetCountdown', 'set-smart-progression': 'smartProgression', 'set-smart-plateau':'smartPlateau','set-smart-decline':'smartDecline','set-smart-rest':'smartRest', 'set-default-auto': 'defaultAutoStart',
         'set-continuous-beep': 'continuousBeep', 'set-overtime-stopwatch': 'overtimeStopwatch', 'set-final-warn': '_finalWarnToggle', 'set-minute-beep': 'minuteBeep',
         'set-announce-numbers': 'announceNumbers', 'set-announce-workout-name': 'announceWorkoutName',
         'set-announce-exercise-name': 'announceExerciseName', 'set-announce-exercise-goal': 'announceExerciseGoal', 'set-announce-rest-name': 'announceRestName',
@@ -10479,16 +10512,17 @@ function persistExerciseGoal(session,el,value,updateActive=false){
     if (saved) { saved[field] = value; saveDB('workouts'); }
     if (oldActive === value && (!saved || old === value)) return;
     showUndoToast(`Цель изменена: ${oldActive || 10} → ${value}`, () => {
+        let restored=false;
         const current = DB.workouts.find(w=>String(w.id)===String(session.workout.id))?.exercises.find(e=>e.exerciseId===el.exerciseId);
         if (saved && current === saved && saved[field] === value) {
             if (old === undefined) delete saved[field]; else saved[field] = old;
-            saveDB('workouts');
+            saveDB('workouts'); restored=true;
         }
         if (updateActive && el.targetReps === value) {
-            el.targetReps = oldActive;
+            el.targetReps = oldActive; restored=true;
             if (runState === session) { saveRunState(); renderRun(); }
         }
-        showToast('Прежняя цель восстановлена');
+        showToast(restored?'Прежняя цель восстановлена':'Цель уже изменилась');
     }, 5000);
 }
 
@@ -10562,3 +10596,46 @@ function setupBottomNavSlide() {
     sync();
 }
 setupBottomNavSlide();
+
+function renderSmartActivity() {
+    const candidates=(DB.workouts||[]).filter(w=>activityExerciseWorkoutFilter==='all'||w.name===activityExerciseWorkoutFilter||String(w.id)===activityExerciseWorkoutFilter).flatMap(w=>w.exercises.filter(e=>e.kind==='exercise'&&normalizeExerciseName(e.name)===normalizeExerciseName(activityExerciseSelected)).map(e=>({w,e,rows:smartAnalysisRows(e,w.id)}))).filter(x=>x.rows.length).sort((a,b)=>Date.parse(b.rows[0].date)-Date.parse(a.rows[0].date));
+    const item=candidates[0]; if(!item) return '';
+    const {w,rows}=item, last=rows[0], prev=rows[1], trend=smartTrend(rows);
+    const delta=prev?last.total-prev.total:null;
+    const rest=rows.flatMap(r=>r.rest);
+    const status=trend?.kind==='decline'?'Снижение результата':trend?.kind==='plateau'?'Стабильный результат — 5 тренировок без роста':delta>0?'Положительная динамика':'Недостаточно оснований для рекомендации';
+    return `<div class="smart-analysis"><strong>Умный анализ</strong><small>${escapeHtml(w.name)} · последние ${rows.length} сопоставимых тренировок, независимо от периода графика</small><div class="smart-analysis-grid"><span>Прошлый раз<br><b>${prev?prev.total:'—'}</b></span><span>Последний результат<br><b>${last.total}</b>${delta===null?'':` <small>(${delta>0?'+':''}${delta})</small>`}</span></div><div>Лучший подход: <b>${Math.max(...rows.flatMap(r=>r.reps))}</b></div><div>Средний отдых между подходами: <b>${rest.length?formatTime(Math.round(rest.reduce((a,b)=>a+b,0)/rest.length)):'—'}</b></div><div>${status}</div></div>`;
+}
+async function smartBeforeExercise(session,el,index) {
+    if(session.isDeload || session._flowStarting || getEffectiveSetting('askWeight') || (!timedReps(el)&&!getEffectiveSetting('askReps'))) return;
+    const rows=smartAnalysisRows(el,session.workout.id), hint=smartTrend(rows);
+    if(!hint || DB.settings[hint.kind==='decline'?'smartDecline':'smartPlateau']===false) return;
+    const key=String(el.exerciseId||index)+':'+hint.kind;
+    session.smartSeen ||= [];
+    if(session.smartSeen.includes(key)) return;
+    const historyKey=JSON.stringify([session.workout.id,key]);
+    const previous=DB.settings.smartNoticeDates?.[historyKey];
+    if(previous && rows.slice(0,5).some(r=>r.date===previous)) return;
+    session.smartSeen.push(key); session._flowStarting=true; saveRunState();
+    try {
+        const canExtend=hint.kind==='decline' && el.type==='sets';
+        const answer=await customConfirm(`${el.name||'Упражнение'}\nПоследние результаты: ${hint.values.join(' / ')} повт.\n${hint.kind==='decline'?`Снижение на ${hint.percent}%. ${canExtend?'Увеличить отдых между подходами на 30 секунд только сегодня?':'Можно увеличить отдых перед следующим подходом или тренировкой.'}`:'Пять тренировок без роста. При необходимости измените нагрузку или отдых.'}`,{title:hint.kind==='decline'?'Снижение результата':'Стабильный результат',danger:false,okText:canExtend?'Увеличить на 30 сек':'Продолжить',cancelText:canExtend?'Оставить как есть':'Закрыть'});
+        if(!FTRunJournal.readyTargetMatches(runState,session,index,el)) return;
+        if(answer&&canExtend) el.restBetweenSets=(el.restBetweenSets??60)+30;
+        DB.settings.smartNoticeDates ||= {}; DB.settings.smartNoticeDates[historyKey]=rows[0].date; saveDB('settings');
+        saveRunState();
+    } finally { session._flowStarting=false; }
+}
+function renderSmartRest() {
+    const box=document.getElementById('smart-rest-offer'); if(!box) return;
+    const s=runState,h=s?.smartRestOffer;
+    const visible=h&&s.phase==='rest'&&s.restPhase==='between-sets'&&!s.restFinished&&!s.restBannerMode&&h.index===s.index&&h.set===s.currentSet&&DB.settings.smartRest!==false&&DB.settings.smartDecline!==false;
+    box.hidden=!visible; if(!visible){box.innerHTML='';return;}
+    box.innerHTML=`<strong>Увеличить отдых?</strong><small>Прошлый раз: ${h.previous} · Сегодня: ${h.actual} (−${h.percent}%)</small><div class="smart-analysis-grid"><button class="btn ghost small" onclick="answerSmartRest(true)">+30 сек</button><button class="btn ghost small" onclick="answerSmartRest(false)">Оставить</button></div>`;
+}
+function answerSmartRest(accept) {
+    const s=runState,h=s?.smartRestOffer;
+    if(DB.settings.smartRest===false||DB.settings.smartDecline===false||!h||s.phase!=='rest'||s.restPhase!=='between-sets'||s.restFinished||h.index!==s.index||h.set!==s.currentSet) return;
+    s.smartRestOffer=null;
+    if(accept) adjustRest(30); else {saveRunState();renderSmartRest();}
+}

@@ -239,3 +239,37 @@ function getExerciseTimeTotals(records) {
     });
     return [...totals.values()].sort((a,b)=>b.seconds-a.seconds).map(x=>[x.name || 'Упражнение',x.seconds]);
 }
+
+// Conservative analysis: one workout/exercise identity, identical goal and set count.
+function smartAnalysisRows(el, workoutId) {
+    if (!el || !(el.type === 'reps' || timedReps(el) || (el.type === 'sets' && el.setMode !== 'time'))) return [];
+    const count = el.type === 'sets' ? (el.setsCount || 3) : 1;
+    const rows = [], seen = new Set();
+    const records = (DB.history || []).filter(r => String(r.workoutId) === String(workoutId) && !r.isDeload).sort((a,b)=>new Date(b.startTime)-new Date(a.startTime));
+    for (const r of records) {
+        if (!r.startTime || !r.endTime || !Number.isFinite(Date.parse(r.startTime)) || seen.has(r.startTime)) continue;
+        seen.add(r.startTime);
+        const names = Array.isArray(r.exerciseNames)?r.exerciseNames:[], indices = getExerciseOriginalIndices(r);
+        const matches = names.map((n,i)=>i).filter(i=>el.exerciseId && r.exerciseIds?.[i] ? el.exerciseId===r.exerciseIds[i] : normalizeExerciseName(names[i])===normalizeExerciseName(el.name));
+        if (matches.length !== 1) break;
+        const i=matches[0], idx=indices[i]??i, reps=r.setResults?.[idx], weights=r.setWeights?.[idx] || [];
+        if (!Array.isArray(r.exerciseTimes) || r.exerciseTimes.length !== names.length || r.exerciseTimes.some(t=>!Number.isFinite(t)||t<0) || Object.values(r.setResults||{}).includes('skipped') || ensureExerciseTypesForRecord(r)?.[i]!=='reps' || r.exerciseTargets?.[i] !== (el.targetReps||10) || !Array.isArray(weights) || !Array.isArray(reps) || reps.length!==count || reps.some(n=>!Number.isFinite(n)||n<0) || weights.some(w=>Number(w)!==0)) break;
+        if (r.exerciseModes?.[i] ? r.exerciseModes[i] !== smartExerciseMode(el) : timedReps(el)) break;
+        if (r.exerciseMeasured?.[i] === false) break;
+        const rests=(Array.isArray(r.restLog)?r.restLog:[]).filter(x=>x&&x.index===idx && x.set>1 && x.kind==='rest' && Number.isFinite(x.seconds));
+        rows.push({reps, total:reps.reduce((a,b)=>a+b,0), rest:rests.map(x=>x.seconds), date:r.startTime});
+        if(rows.length>=10) break;
+    }
+    return rows;
+}
+function smartExerciseMode(el) { return [el.type,el.type==='sets'?el.setMode:'',el.type==='timer'?el.timerDuration:el.type==='sets'&&el.setMode==='time'?el.setDuration:''].join(':'); }
+function smartTrend(rows) {
+    const values=rows.map(r=>r.total);
+    if(values.length>=3 && values[2]>0 && values[1]<=values[2]*.85 && values[0]<=values[2]*.85) return {kind:'decline',values:values.slice(0,3).reverse(),percent:Math.round((1-values[0]/values[2])*100)};
+    if(values.length>=5 && values[4]>0 && values.slice(0,4).every(v=>v<=values[4] && v>=values[4]*.85)) return {kind:'plateau',values:values.slice(0,5).reverse()};
+    return null;
+}
+function smartSetDecline(rows, setIndex, actual) {
+    const previous=rows[0]?.reps[setIndex];
+    return Number.isFinite(actual)&&previous>0&&actual<=previous*.85 ? {previous,actual,percent:Math.round((1-actual/previous)*100)} : null;
+}
