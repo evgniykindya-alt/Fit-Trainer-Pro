@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.146';
+const APP_VERSION = '1.2.147';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -1556,6 +1556,7 @@ function toggleActivityCard(key) {
             ? '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>'
             : '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>';
         btn.setAttribute('aria-label', collapsed ? 'Развернуть' : 'Свернуть');
+        btn.setAttribute('aria-expanded', String(!collapsed));
     }
 }
 function wrapActivityCard(key, bodyHtml) {
@@ -3384,6 +3385,7 @@ document.addEventListener('touchmove', handleGlobalTouchMove, { passive: false }
 document.addEventListener('touchend', handleGlobalTouchEnd);
 document.addEventListener('touchcancel', handleGlobalTouchEnd);
 document.addEventListener('click', function(e) {
+    if (window.__activityDragJustEnded && e.target.closest?.('#activity-reorder-list .activity-card')) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (!window.__programDragJustEnded) return;
     if (e.target.closest && e.target.closest('.program-draggable-card')) {
         e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
@@ -3438,6 +3440,7 @@ function finalizeDrop() {
     const wasEditor = dragContext && dragContext.dbKey === 'editorExercises';
     if (dragPlaceholder.parentNode) dragPlaceholder.parentNode.insertBefore(draggedItem, dragPlaceholder);
     const wasProgram = dragContext && dragContext.dbKey === 'programs';
+    if (dragContext?.dbKey === 'activityModernOrder') { window.__activityDragJustEnded = true; setTimeout(()=>{window.__activityDragJustEnded=false;},350); }
     saveNewOrder();
     if (wasProgram) {
         window.__programDragJustEnded = true;
@@ -3477,6 +3480,13 @@ function saveNewOrder() {
     if (!container) return;
     const sel = dragContext.itemSelector, dbKey = dragContext.dbKey;
 
+    if (dbKey === 'activityModernOrder') {
+        const keys = Array.from(container.children).filter(el=>el.matches(sel)).map(el=>el.dataset.cardKey);
+        DB.settings.accordions.activityOrderByTab ||= {};
+        DB.settings.accordions.activityOrderByTab[activityTab] = keys;
+        saveDB('settings');
+        return;
+    }
     if (dbKey === 'activityOrder') {
         const els = Array.from(container.querySelectorAll(sel));
         const keys = els.map(el => el.dataset.cardKey).filter(Boolean);
@@ -3757,7 +3767,8 @@ function renderActivityPrograms(){
 }
 function activitySection(key,title,body,summary='') {
     const collapsed=!!getActivityCollapsed()[key];
-    return `<section class="card activity-card activity-modern-section${collapsed?' collapsed':''}" data-card-key="${escapeHtml(key)}"><button type="button" class="activity-card-header act-collapse-header" aria-expanded="${!collapsed}" onclick="toggleActivityCard(this.closest('[data-card-key]').dataset.cardKey)"><span class="activity-card-title">${escapeHtml(title)}</span><span class="act-collapse-summary">${escapeHtml(String(summary))}</span><span class="act-collapse-chevron" aria-hidden="true">⌄</span></button><div class="activity-card-body" ${collapsed?'style="display:none"':''}>${body}</div></section>`;
+    const icon = collapsed ? '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>';
+    return `<section class="card activity-card activity-modern-section${collapsed?' collapsed':''}" data-card-key="${escapeHtml(key)}"><div class="activity-card-header act-collapse-header" onclick="toggleActivityCard(this.closest('[data-card-key]').dataset.cardKey)"><span class="activity-card-title">${escapeHtml(title)}</span><span class="act-collapse-summary">${escapeHtml(String(summary))}</span><button type="button" class="icon-toggle-btn" aria-expanded="${!collapsed}" aria-label="${collapsed?'Развернуть':'Свернуть'}" onclick="event.stopPropagation();toggleActivityCard(this.closest('[data-card-key]').dataset.cardKey)">${icon}</button></div><div class="activity-card-body" ${collapsed?'style="display:none"':''}>${body}</div></section>`;
 }
 function renderActivity() {
     const c = document.getElementById('activity-content');
@@ -3871,26 +3882,16 @@ function setupActivityCardOrder(root) {
     const rank = c=>{const i=order.indexOf(c.dataset.cardKey);return i<0?Infinity:i;};
     siblings.sort((a,b)=>rank(a)-rank(b)).forEach(c=>parent.insertBefore(c,marker));
     marker.remove();
-    function persist(){orders[tab]=[...parent.children].filter(c=>siblings.includes(c)).map(c=>c.dataset.cardKey);saveDB('settings');}
     if(siblings.length<2)return;
-    siblings.forEach(card=>{
-        const header=card.querySelector('.activity-card-header');if(!header)return;
-        const handle=document.createElement('button');handle.type='button';handle.className='act-drag-handle';handle.textContent='⠿';handle.setAttribute('aria-label','Переместить карточку: стрелки вверх и вниз');
-        header.before(handle);
-        handle.addEventListener('keydown',e=>{if(!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const list=[...parent.children].filter(c=>siblings.includes(c)),i=list.indexOf(card),target=list[i+(e.key==='ArrowUp'?-1:1)];if(target){parent.insertBefore(card,e.key==='ArrowUp'?target:target.nextSibling);persist();handle.focus();}});
-        let drag=null;
-        handle.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();parent.setPointerCapture(e.pointerId);drag={id:e.pointerId,y:e.clientY,active:false,original:[...parent.children]};});
-        parent.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;if(!drag.active&&Math.abs(e.clientY-drag.y)<6)return;drag.active=true;card.classList.add('act-dragging');const target=siblings.find(c=>{if(c===card)return false;const r=c.getBoundingClientRect();return e.clientY>=r.top&&e.clientY<=r.bottom;});if(target){const r=target.getBoundingClientRect();parent.insertBefore(card,e.clientY<r.top+r.height/2?target:target.nextSibling);}if(e.clientY<100)window.scrollBy(0,-18);else if(e.clientY>innerHeight-100)window.scrollBy(0,18);});
-        const finish=(e,cancel)=>{if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;card.classList.remove('act-dragging');if(cancel&&d.active)d.original.forEach(c=>parent.appendChild(c));else if(d.active)persist();};
-        parent.addEventListener('pointerup',e=>finish(e,false));parent.addEventListener('pointercancel',e=>finish(e,true));parent.addEventListener('lostpointercapture',e=>finish(e,true));
-    });
+    parent.id='activity-reorder-list';
+    siblings.forEach(card=>initDragAndDrop(card,{containerSelector:'#activity-reorder-list',itemSelector:'.activity-card[data-card-key]',dbKey:'activityModernOrder'}));
 }
 function getActivityCardsOnScreen() {
     return Array.from(document.querySelectorAll('#activity-content .activity-card'));
 }
 function getActivityBulkToggleLabel() {
     const cards = getActivityCardsOnScreen();
-    return cards.some(card => !card.classList.contains('collapsed')) ? 'Свернуть все карточки' : 'Развернуть все карточки';
+    return cards.some(card => !card.classList.contains('collapsed')) ? 'Свернуть всё' : 'Развернуть всё';
 }
 function toggleAllActivityCards(force) {
     const cards = getActivityCardsOnScreen();
@@ -4010,8 +4011,7 @@ function openActivityMenu() {
     ov.innerHTML = `<div class="notif-side-sheet">
         <div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div>
         <h2 class="sheet-title">Активность</h2>
-        <button class="btn ghost" onclick="closeTopSheet(); toggleAllActivityCards(false);">Развернуть всё</button>
-        <button class="btn ghost" onclick="closeTopSheet(); toggleAllActivityCards(true);">Свернуть всё</button>
+        <button class="btn ghost" onclick="closeTopSheet(); toggleAllActivityCards();">${getActivityBulkToggleLabel()}</button>
         <button class="btn ghost" onclick="closeTopSheet(); resetActivityOrder();">Восстановить порядок</button>
         <button class="btn ghost" onclick="closeTopSheet(); refreshActivity();">Обновить статистику</button>
         <button class="btn ghost" onclick="openGlobalSettingsFrom('screen-activity')">⚙️ Общие настройки</button>
