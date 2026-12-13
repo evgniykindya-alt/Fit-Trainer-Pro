@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.141">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.144">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.141</title>
+<title>Fit Trainer Pro v1.2.144</title>
 <link rel="icon" href="icons/fit-icon-192-v120.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=120">
@@ -19,7 +19,7 @@
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.141</h1>
+    <h1>💪 Fit Trainer Pro v1.2.144</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -391,6 +391,7 @@
             <button id="rest-note-toggle" class="btn ghost small rest-note-icon" onclick="toggleRestNote()" aria-label="Добавить заметку">📝
 Заметка</button>
         </div>
+        <div id="smart-rest-offer" class="smart-analysis" hidden></div>
         <div id="rest-note-block" style="display:none; margin:12px 0;">
             <textarea id="rest-note-textarea" class="input" placeholder="Например: отжался 55 раз" style="display:none; margin-top:8px; min-height:70px;"></textarea>
         </div>
@@ -523,6 +524,9 @@
 <div class="checkbox-row"><input id="set-countdown" type="checkbox"/><label for="set-countdown">⏱ Обратный отсчёт</label></div>
 <div class="checkbox-row"><input type="checkbox" id="set-reset-countdown"><label for="set-reset-countdown">⏱ Обратный отсчёт при сбросе<span class="hint">После подтверждения сброса запустить отсчёт и снова начать таймер или секундомер</span></label></div>
 <div class="checkbox-row"><input type="checkbox" id="set-smart-progression"><label for="set-smart-progression">📈 Умная прогрессия нагрузки</label></div>
+<div class="checkbox-row"><input type="checkbox" id="set-smart-plateau"><label for="set-smart-plateau">Анализ застоя прогресса</label></div>
+<div class="checkbox-row"><input type="checkbox" id="set-smart-decline"><label for="set-smart-decline">Анализ снижения результата</label></div>
+<div class="checkbox-row"><input type="checkbox" id="set-smart-rest"><label for="set-smart-rest">Рекомендации во время отдыха</label></div>
 <div id="countdown-interval-options" style="display:none;"><div class="sound-section"><div class="sound-section-title">Интервал отсчёта</div><div class="sound-options" id="countdown-interval-list"></div></div></div>
 <div class="checkbox-row"><input id="set-default-auto" type="checkbox"/><label for="set-default-auto">🔄 Автозапуск упражнений</label></div>
 
@@ -628,7 +632,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.141</strong><br/>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.144</strong><br/>
                 Данные хранятся локально.<br/>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
