@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.139';
+const APP_VERSION = '1.2.141';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -6192,15 +6192,34 @@ function structuredRestLog(value) {
 function restListRows(log, finish = false) {
     const entries = structuredRestLog(log).sort((a,b)=>a.index-b.index || a.set-b.set);
     let cursor = 0;
-    return (index, inclusive = false) => {
-        let html = '';
-        while (cursor < entries.length && (entries[cursor].index < index || inclusive && entries[cursor].index === index)) {
-            const e = entries[cursor++];
-            const label = e.kind === 'water' ? 'Вода' : e.name ? `Отдых · перед подходом ${e.set}` : 'Отдых';
-            html += `<div class="${finish?'finish-ex-row':''} history-rest-line"><span>${e.kind === 'water' ? '💧' : '🌊'} ${label}</span><span>${formatTime(e.seconds)}</span></div>`;
-        }
-        return html;
+    function row(e) {
+        const label = e.kind === 'water' ? 'Вода' : e.set > 1 ? 'Отдых · перед подходом ' + e.set : 'Отдых';
+        return `<div class="history-rest-line"><span>${e.kind === 'water' ? '💧' : '🌊'} ${label}</span><span>${formatTime(e.seconds)}</span></div>`;
+    }
+    return {
+        before(index) { let html=''; while(cursor<entries.length && entries[cursor].index<index) html+=row(entries[cursor++]); return html; },
+        at(index,set) { let html=''; while(cursor<entries.length && entries[cursor].index===index && entries[cursor].set<=set) html+=row(entries[cursor++]); return html; },
+        hasBetween(index) { return entries.slice(cursor).some(e=>e.index===index && e.set>1); }
     };
+}
+function resultExerciseRows(takeRest,index,number,name,timeStr,timeColor,sets,weights) {
+    const values=Array.isArray(sets)?sets:[];
+    const w=Array.isArray(weights)?weights:[];
+    const split=takeRest.hasBetween(index);
+    const meta=(label,value,color)=>`<div class="result-ex-meta" style="color:${color}">${label}: ${value}</div>`;
+    let html=`<div class="finish-ex-row result-ex-row"><div class="finish-ex-main"><span class="finish-ex-name"><span class="result-ex-number">${number}.</span><span>${escapeHtml(name || 'Упражнение')}</span></span><span class="finish-ex-time" style="color:${timeColor}">${timeStr}</span></div>`;
+    if (!split) {
+        if(values.length) html+=meta('Подходы',values.join(' / '),'var(--result-reps)');
+        if(w.some(v=>v>0)) html+=meta('Вес',w.map(v=>formatWeightVal(v||0)).join(' / '),'var(--warn)');
+    }
+    html+='</div>';
+    if(split) {
+        for(let i=0;i<values.length;i++) {
+            html+=takeRest.at(index,i+1);
+            html+=`<div class="result-set-row"><span>Подход ${i+1}</span><span>${values[i]}${w[i]>0?' · '+formatWeightVal(w[i]):''}</span></div>`;
+        }
+    }
+    return html+takeRest.at(index,Infinity);
 }
 function restSummary(log) {
     const entries = structuredRestLog(log).filter(e => e.kind === 'rest');
@@ -6577,7 +6596,7 @@ async function proceedWithElement(fromAuto) {
                 session._flowStarting = true; saveRunState();
                 try { const answer = await askSetResult({defaultReps: hint.next, goalPrompt: {...hint, name: el.name || ''}});
                     if (runState !== session || session.index !== index || session.phase !== 'ready') return;
-                    if (answer && answer.reps > 0) { el.targetReps = answer.reps; persistExerciseGoal(session, el, answer.reps); }
+                    if (answer && answer.reps > 0) { persistExerciseGoal(session, el, answer.reps, true); }
                 } finally { session._flowStarting = false; }
             }
         }
@@ -8299,7 +8318,7 @@ async function showFinishScreen() {
     let exCounter = 0;
     runState.workout.exercises.forEach((el, i) => {
         if (el.kind !== 'exercise') return;
-        exListHtml += takeRest(i);
+        exListHtml += takeRest.before(i);
         exCounter++;
         const t = runState.exerciseTimes[exCounter - 1];
         const sets = runState.setResults[i];
@@ -8309,17 +8328,9 @@ async function showFinishScreen() {
         const hasWeight = Array.isArray(weights) && weights.length && weights.some(w => w > 0);
         const timeStr = isSkipped ? '⏭' : formatTime(t || 0);
         const timeColor = isSkipped ? 'var(--muted)' : 'var(--accent)';
-        exListHtml += `<div class="finish-ex-row">
-            <div class="finish-ex-main">
-                <span class="finish-ex-name">${exCounter}. ${escapeHtml(el.name || 'Упражнение')}</span>
-                <span class="finish-ex-time" style="color:${timeColor}">${timeStr}</span>
-            </div>
-            ${hasSets ? `<div class="finish-ex-meta" style="color:var(--result-reps)">Подходы: ${sets.join(' / ')}</div>` : ''}
-            ${hasWeight ? `<div class="finish-ex-meta" style="color:var(--warn)">Вес: ${weights.map(w => formatWeightVal(w || 0)).join(' / ')}</div>` : ''}
-        </div>`;
-        exListHtml += takeRest(i, true);
+        exListHtml += resultExerciseRows(takeRest,i,exCounter,el.name,timeStr,timeColor,sets,weights);
     });
-    exListHtml += takeRest(Infinity);
+    exListHtml += takeRest.before(Infinity);
 
     // Личные рекорды (сравниваем с историей без только что добавленной записи)
     let prHtml = '';
@@ -8676,7 +8687,7 @@ function openHistoryItemDetail(id) {
     exNames.forEach((name, i) => {
         const t = exTimes[i];
         const origIdx = origIdxs[i] !== undefined ? origIdxs[i] : i;
-        exListHtml += takeRest(origIdx);
+        exListHtml += takeRest.before(origIdx);
         const sets = setResults[origIdx];
         const weights = ((r.setWeights || {})[origIdx]) || [];
         const isSkipped = t !== undefined && t !== null && t < 0;
@@ -8684,34 +8695,9 @@ function openHistoryItemDetail(id) {
         const hasWeight = Array.isArray(weights) && weights.length && weights.some(w => w > 0);
         const timeStr = isSkipped ? '⏭' : formatTime(t || 0);
         const timeColor = isSkipped ? 'var(--muted)' : 'var(--accent)';
-        if (hasSets && hasWeight) {
-            exListHtml += `<div style="padding:10px 0; border-bottom:1px solid var(--border-soft);">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <span style="color:var(--muted); font-size:0.9rem; flex:1; min-width:0; word-break:break-word;">${i + 1}. ${escapeHtml(name || 'Упражнение')}</span>
-                    <span style="color:${timeColor}; font-weight:700; white-space:nowrap;">${timeStr}</span>
-                </div>
-                <div style="display:flex; justify-content:flex-end; margin-top:4px;">
-                    <span style="color:var(--result-reps); font-size:0.85rem; font-weight:600; white-space:nowrap;">подходы: ${sets.join('/')}</span>
-                </div>
-                <div style="display:flex; justify-content:flex-end; margin-top:2px;">
-                    <span style="color:var(--warn); font-size:0.85rem; font-weight:600; white-space:nowrap;">вес: ${weights.map(w => formatWeightVal(w || 0)).join('/')}</span>
-                </div>
-            </div>`;
-        } else {
-            let rightMeta = '';
-            if (hasSets) rightMeta = `<span style="color:var(--result-reps); font-size:0.85rem; font-weight:600; white-space:nowrap;">подходы: ${sets.join('/')}</span>`;
-            else if (hasWeight) rightMeta = `<span style="color:var(--warn); font-size:0.85rem; font-weight:600; white-space:nowrap;">вес: ${weights.map(w => formatWeightVal(w || 0)).join('/')}</span>`;
-            exListHtml += `<div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border-soft); gap:8px;">
-                <span style="color:var(--muted); font-size:0.9rem; flex:1; min-width:0; word-break:break-word;">${i + 1}. ${escapeHtml(name || 'Упражнение')}</span>
-                <div style="display:flex; flex-shrink:0; align-items:center; gap:12px;">
-                    ${rightMeta}
-                    <span style="color:${timeColor}; font-weight:700; min-width:48px; text-align:right; white-space:nowrap;">${timeStr}</span>
-                </div>
-            </div>`;
-        }
-        exListHtml += takeRest(origIdx, true);
+        exListHtml += resultExerciseRows(takeRest,origIdx,i+1,name,timeStr,timeColor,sets,weights);
     });
-    exListHtml += takeRest(Infinity);
+    exListHtml += takeRest.before(Infinity);
     let notesHtml = '';
     if (r.exerciseNotes && Object.keys(r.exerciseNotes).length > 0) {
         const items = Object.entries(r.exerciseNotes).map(([idx, note]) => {
@@ -10483,17 +10469,27 @@ function progressionHint(e, workoutId, isDeload = false) {
     return results.length===2&&target<999?{target,results:results.reverse(),next:Math.min(999,...results)}:null;
 }
 function suggestExerciseReps(e){return progressionHint(e,editingId)?.next??null;}
-function persistExerciseGoal(session,el,value){
-    if(session.isTemp||!el.exerciseId)return;
-    if(session.isDeload){
-        const w=DB.workouts.find(w=>String(w.id)===String(session.workout.id));
-        const saved=w?.exercises.find(e=>e.exerciseId===el.exerciseId);
-        if(saved){saved.deloadTargetReps=value;saveDB('workouts');}
-        return;
-    }
-    const w=DB.workouts.find(w=>String(w.id)===String(session.workout.id));
-    const saved=w?.exercises.find(e=>e.exerciseId===el.exerciseId);
-    if(saved){saved.targetReps=value;saveDB('workouts');}
+function persistExerciseGoal(session,el,value,updateActive=false){
+    const w = !session.isTemp && el.exerciseId ? DB.workouts.find(w=>String(w.id)===String(session.workout.id)) : null;
+    const saved = w?.exercises.find(e=>e.exerciseId===el.exerciseId);
+    const field = session.isDeload ? 'deloadTargetReps' : 'targetReps';
+    const old = saved?.[field], oldActive = el.targetReps;
+    if (!saved && !updateActive) return;
+    if (updateActive) el.targetReps = value;
+    if (saved) { saved[field] = value; saveDB('workouts'); }
+    if (oldActive === value && (!saved || old === value)) return;
+    showUndoToast(`Цель изменена: ${oldActive || 10} → ${value}`, () => {
+        const current = DB.workouts.find(w=>String(w.id)===String(session.workout.id))?.exercises.find(e=>e.exerciseId===el.exerciseId);
+        if (saved && current === saved && saved[field] === value) {
+            if (old === undefined) delete saved[field]; else saved[field] = old;
+            saveDB('workouts');
+        }
+        if (updateActive && el.targetReps === value) {
+            el.targetReps = oldActive;
+            if (runState === session) { saveRunState(); renderRun(); }
+        }
+        showToast('Прежняя цель восстановлена');
+    }, 5000);
 }
 
 // Bottom navigation: preview on drag, commit once on release.
