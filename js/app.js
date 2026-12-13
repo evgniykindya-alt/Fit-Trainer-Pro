@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.144';
+const APP_VERSION = '1.2.146';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -1548,6 +1548,8 @@ function toggleActivityCard(key) {
     el.classList.toggle('collapsed', collapsed);
     const body = el.querySelector('.activity-card-body');
     if (body) body.style.display = collapsed ? 'none' : '';
+    const header = el.querySelector('.act-collapse-header');
+    if (header) header.setAttribute('aria-expanded', String(!collapsed));
     const btn = el.querySelector('.activity-card-header .icon-toggle-btn');
     if (btn) {
         btn.innerHTML = collapsed
@@ -1819,7 +1821,7 @@ function renderActivityExerciseChart() {
             <div style="flex:1 1 120px;">${metricSelectHtml}</div>
         </div>
         ${metricDisabled ? `<div style="color:var(--muted); font-size:0.75rem; margin-bottom:8px;">Упражнение на время — метрика не применима</div>` : ''}
-        ${activityTab==='analysis' ? (renderSmartActivity() || '<p class="activity-empty">Пока недостаточно сопоставимых результатов для анализа.</p>') : `${renderActivityExerciseSummary(recordsProbe)}${chartHtml}${compareHtml}`}
+        ${activityTab==='analysis' ? (renderSmartActivity() || '<p class="activity-empty">Пока недостаточно сопоставимых результатов для анализа.</p>') : `${activitySection('exercise-summary','Результаты и подходы',renderActivityExerciseSummary(recordsProbe),recordsProbe.length+' зап.')}${activitySection('exercise-chart','График прогресса',chartHtml+compareHtml)}`}
         ${activityTab==='analysis' ? '' : `<details class="activity-detail"><summary>История результатов</summary>
         <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 0 6px; gap:8px;">
             <div style="font-weight:600; font-size:0.85rem; color:var(--muted);">Таблица</div>
@@ -3753,6 +3755,10 @@ function renderActivityPrograms(){
     const a=previous?activityTotals([previous]):null,b=latest?activityTotals([latest]):null;
     return `<select class="select" onchange="activityProgram=this.value;renderActivity()">${programs.map(x=>`<option value="${escapeHtml(String(x.id))}" ${x===p?'selected':''}>${escapeHtml(x.name)}</option>`).join('')}</select><div class="act-hero"><div class="act-ring" style="--pct:${pct??0}%"><b>${pct===null?'—':pct+'%'}</b></div><div><b>Выполнение плана</b><small>${done} выполнено · ${missed} пропущено</small></div></div><div class="activity-kpis">${activityTile('Всего выполнено',done)}${activityTile('Общее время',formatTime(t.duration))}</div>${latest?`<h3>Сравнение одинаковых тренировок</h3><small class="act-muted">${escapeHtml(latest.workoutName||'Тренировка')}</small>${a?`<div class="act-compare"><span></span><small>Прошлая</small><small>Последняя</small>${[['Повторения',a.reps,b.reps],['Активное время',formatTime(a.work),formatTime(b.work)],['Отдых',a.knownRest?formatTime(a.rest):'—',b.knownRest?formatTime(b.rest):'—'],['Подходы',a.sets,b.sets]].map(x=>x.map(v=>`<span>${v}</span>`).join('')).join('')}</div>`:'<p class="activity-empty">Нет предыдущей сопоставимой тренировки.</p>'}<details class="activity-detail"><summary>История программы</summary>${rows.slice().reverse().map(r=>`<div class="stat-row"><span>${escapeHtml(r.workoutName||'Тренировка')} · ${formatShortDate(new Date(r.startTime))}</span><b>${formatTime(r.totalDuration||0)}</b></div>`).join('')}</details>`:''}<small class="act-muted">По назначенным дням программы; внеплановые тренировки не включены.</small>`;
 }
+function activitySection(key,title,body,summary='') {
+    const collapsed=!!getActivityCollapsed()[key];
+    return `<section class="card activity-card activity-modern-section${collapsed?' collapsed':''}" data-card-key="${escapeHtml(key)}"><button type="button" class="activity-card-header act-collapse-header" aria-expanded="${!collapsed}" onclick="toggleActivityCard(this.closest('[data-card-key]').dataset.cardKey)"><span class="activity-card-title">${escapeHtml(title)}</span><span class="act-collapse-summary">${escapeHtml(String(summary))}</span><span class="act-collapse-chevron" aria-hidden="true">⌄</span></button><div class="activity-card-body" ${collapsed?'style="display:none"':''}>${body}</div></section>`;
+}
 function renderActivity() {
     const c = document.getElementById('activity-content');
     if (!c) return;
@@ -3784,15 +3790,15 @@ function renderActivity() {
 
         const tabs = [['overview','Обзор'],['exercises','Упражнения'],['programs','Программы'],['analysis','Анализ']];
         const nav = `<div class="activity-tabs" role="group" aria-label="Раздел активности">${tabs.map(([id,label])=>`<button type="button" aria-pressed="${activityTab===id}" class="${activityTab===id?'active':''}" onclick="setActivityTab('${id}')">${label}</button>`).join('')}</div>`;
-        const section = (title,body) => `<section class="card activity-modern-section"><h2>${title}</h2>${body}</section>`;
+        const section = (title,body,summary='') => activitySection(activityTab+'-'+title,title,body,summary);
         let content = '';
         if(activityTab==='overview') {
             const today=new Date(), cutoff=activityRange==='all'?null:activityRange==='year'?new Date(today.getFullYear(),0,1):activityRange==='month'?new Date(today.getFullYear(),today.getMonth(),1):addDays(new Date(today.getFullYear(),today.getMonth(),today.getDate()),-6);
             const rows=DB.history.filter(r=>!cutoff||new Date(r.startTime)>=cutoff), t=activityTotals(rows);
             const days=Array.from({length:7},(_,i)=>addDays(today,i-6));
             content=section('Серия тренировок',`<div class="activity-kpis">${activityTile('Текущая серия',streak+' дн.')}${activityTile('Лучшая серия',record+' дн.')}</div><div class="act-week">${days.map(d=>`<div><small>${d.toLocaleDateString('ru-RU',{weekday:'short'})}</small><b class="${dates.has(formatDateKey(d))?'trained':''}">${dates.has(formatDateKey(d))?'✓':isRestDate(d)?'○':'–'}</b></div>`).join('')}</div>`);
-            content+=`<div class="card activity-kpis">${activityTile('Всего тренировок',DB.history.length)}${activityTile('Тренировочных дней',dates.size)}</div>`;
-            content+=section('Календарь тренировок',activityCalendar(dates));
+            content+=section('Всего тренировок',`<div class="activity-kpis">${activityTile('Всего тренировок',DB.history.length)}${activityTile('Тренировочных дней',dates.size)}</div>`,DB.history.length);
+            content+=section('Календарь тренировок',activityCalendar(dates),dates.size+' дн.');
             content+=section('Сводка активности',`<div class="act-period">${[['week','7 дней'],['month','Месяц'],['year','Год'],['all','Всё']].map(([k,n])=>`<button class="${activityRange===k?'active':''}" onclick="activityRange='${k}';renderActivity()">${n}</button>`).join('')}</div><div class="activity-kpis">${activityTile('Тренировки',rows.length)}${activityTile('Активное время',formatTime(t.work))}${activityTile('Повторения',t.reps)}${activityTile('Подходы с результатом',t.sets)}${activityTile('Общий отдых',t.knownRest?formatTime(t.rest):'—')}${activityTile('Общее время',formatTime(t.duration))}</div>${t.knownRest<rows.length?'<small class="act-muted">Отдых: только записи с полными данными.</small>':''}`);
             content+=section('Динамика тренировок',weeksBody+`<details class="activity-detail"><summary>Последние 7 дней</summary>${weekGraphBody}</details>`);
             content+=section('Выполнение плана',planBody||`<div class="activity-kpis">${activityTile('Выполнено',planStats.doneCount)}${activityTile('Пропущено',planStats.missedCount)}</div>`);
@@ -3800,9 +3806,10 @@ function renderActivity() {
         } else if(activityTab==='programs') {
             content=section('Прогресс программ',renderActivityPrograms());
         } else {
-            content = section(activityTab==='analysis'?'Умный анализ':'Прогресс упражнения',renderActivityExerciseChart());
+            content = activityTab==='analysis'?section('Умный анализ',renderActivityExerciseChart()):renderActivityExerciseChart();
         }
-        c.innerHTML = nav + content;
+        c.innerHTML = nav + `<div class="act-order-container">${content}</div>`;
+        setupActivityCardOrder(c);
         // Interactive points on exercise progress chart (same UX as measurements)
         c.querySelectorAll('.weight-chart-svg .dot[data-ex-value]').forEach(dot => {
             const showPoint = () => {
@@ -3851,6 +3858,33 @@ function renderActivity() {
         c.innerHTML = '<div class="empty-state"><span class="icon">⚠️</span><div class="title">Ошибка загрузки</div>' + escapeHtml(String(e.message || e)) + '</div>';
     }
 }
+function setupActivityCardOrder(root) {
+    const cards = [...root.querySelectorAll('.activity-card[data-card-key]')].filter(c=>!c.parentElement.closest('.activity-card'));
+    if (!cards.length) return;
+    const tab = activityTab;
+    const orders = DB.settings.accordions.activityOrderByTab ||= {};
+    const parent = cards[0].parentElement;
+    const siblings = cards.filter(c=>c.parentElement===parent);
+    const marker = document.createComment('activity-order');
+    parent.insertBefore(marker,siblings[0]);
+    const order = Array.isArray(orders[tab]) ? orders[tab] : [];
+    const rank = c=>{const i=order.indexOf(c.dataset.cardKey);return i<0?Infinity:i;};
+    siblings.sort((a,b)=>rank(a)-rank(b)).forEach(c=>parent.insertBefore(c,marker));
+    marker.remove();
+    function persist(){orders[tab]=[...parent.children].filter(c=>siblings.includes(c)).map(c=>c.dataset.cardKey);saveDB('settings');}
+    if(siblings.length<2)return;
+    siblings.forEach(card=>{
+        const header=card.querySelector('.activity-card-header');if(!header)return;
+        const handle=document.createElement('button');handle.type='button';handle.className='act-drag-handle';handle.textContent='⠿';handle.setAttribute('aria-label','Переместить карточку: стрелки вверх и вниз');
+        header.before(handle);
+        handle.addEventListener('keydown',e=>{if(!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const list=[...parent.children].filter(c=>siblings.includes(c)),i=list.indexOf(card),target=list[i+(e.key==='ArrowUp'?-1:1)];if(target){parent.insertBefore(card,e.key==='ArrowUp'?target:target.nextSibling);persist();handle.focus();}});
+        let drag=null;
+        handle.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();parent.setPointerCapture(e.pointerId);drag={id:e.pointerId,y:e.clientY,active:false,original:[...parent.children]};});
+        parent.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;if(!drag.active&&Math.abs(e.clientY-drag.y)<6)return;drag.active=true;card.classList.add('act-dragging');const target=siblings.find(c=>{if(c===card)return false;const r=c.getBoundingClientRect();return e.clientY>=r.top&&e.clientY<=r.bottom;});if(target){const r=target.getBoundingClientRect();parent.insertBefore(card,e.clientY<r.top+r.height/2?target:target.nextSibling);}if(e.clientY<100)window.scrollBy(0,-18);else if(e.clientY>innerHeight-100)window.scrollBy(0,18);});
+        const finish=(e,cancel)=>{if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;card.classList.remove('act-dragging');if(cancel&&d.active)d.original.forEach(c=>parent.appendChild(c));else if(d.active)persist();};
+        parent.addEventListener('pointerup',e=>finish(e,false));parent.addEventListener('pointercancel',e=>finish(e,true));parent.addEventListener('lostpointercapture',e=>finish(e,true));
+    });
+}
 function getActivityCardsOnScreen() {
     return Array.from(document.querySelectorAll('#activity-content .activity-card'));
 }
@@ -3858,10 +3892,10 @@ function getActivityBulkToggleLabel() {
     const cards = getActivityCardsOnScreen();
     return cards.some(card => !card.classList.contains('collapsed')) ? 'Свернуть все карточки' : 'Развернуть все карточки';
 }
-function toggleAllActivityCards() {
+function toggleAllActivityCards(force) {
     const cards = getActivityCardsOnScreen();
     if (!cards.length) { showToast('Нет карточек для изменения'); return; }
-    const collapse = cards.some(card => !card.classList.contains('collapsed'));
+    const collapse = typeof force === 'boolean' ? force : cards.some(card => !card.classList.contains('collapsed'));
     const state = getActivityCollapsed();
     cards.forEach(card => {
         const key = card.dataset.cardKey;
@@ -3878,7 +3912,7 @@ async function resetActivityOrder() {
     });
     if (!ok) return;
     DB.settings.accordions = DB.settings.accordions || {};
-    DB.settings.accordions.activityOrder = [...ACTIVITY_CARDS_DEFAULT];
+    delete DB.settings.accordions.activityOrderByTab?.[activityTab];
     saveDB('settings');
     renderActivity();
     showToast('↩ Исходный порядок восстановлен');
@@ -3976,6 +4010,9 @@ function openActivityMenu() {
     ov.innerHTML = `<div class="notif-side-sheet">
         <div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div>
         <h2 class="sheet-title">Активность</h2>
+        <button class="btn ghost" onclick="closeTopSheet(); toggleAllActivityCards(false);">Развернуть всё</button>
+        <button class="btn ghost" onclick="closeTopSheet(); toggleAllActivityCards(true);">Свернуть всё</button>
+        <button class="btn ghost" onclick="closeTopSheet(); resetActivityOrder();">Восстановить порядок</button>
         <button class="btn ghost" onclick="closeTopSheet(); refreshActivity();">Обновить статистику</button>
         <button class="btn ghost" onclick="openGlobalSettingsFrom('screen-activity')">⚙️ Общие настройки</button>
         <button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button>
@@ -10533,7 +10570,7 @@ function setupBottomNavSlide() {
     const pill = document.createElement('span');
     pill.className = 'nav-slide-pill'; pill.setAttribute('aria-hidden','true'); nav.prepend(pill);
     let gesture = null;
-    const enabled = () => ['glass','native','fitness'].includes(document.body.dataset.appearance);
+    const enabled = () => true;
     const buttons = () => Array.from(nav.querySelectorAll('.nav-btn')).filter(b => !b.disabled && b.getClientRects().length);
     const nearest = x => buttons().reduce((best,b) => { const r=b.getBoundingClientRect(); const d=Math.abs(x-r.left-r.width/2); return !best || d<best.d ? {b,d} : best; },null)?.b;
     function preview(b) {
