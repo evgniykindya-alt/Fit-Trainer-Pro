@@ -3232,8 +3232,8 @@ button.home-plan-name {background:none;border:0;padding:0;text-align:left;color:
 #phase-warmup .stage-halo{opacity:.08;animation:none}
 @keyframes ftHumanBend{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}}
 #screen-run .timer-ring-wrap.countdown-wrap{width:220px;height:220px}
-#screen-run .timer-ring-wrap .big-timer{font-size:3.2rem;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.055em;font-weight:600;inset:24% 0 0;padding:0;box-sizing:border-box}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run :is(#work-timer,#warmup-timer,#rest-timer,#countdown-timer){inset:24% 0 0;padding:0;font-size:3.2rem;line-height:1}
+#screen-run .timer-ring-wrap:not(.countdown-wrap) .big-timer{font-size:3.2rem;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.055em;font-weight:600;inset:24% 0 0;padding:0;box-sizing:border-box}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run :is(#work-timer,#warmup-timer,#rest-timer){inset:24% 0 0;padding:0;font-size:3.2rem;line-height:1}
 
 /* 1.2.160: alternating side bends and coordinated overhead arm raises. */
 #phase-warmup .warmup-bend{animation:ftWarmBend160 8s ease-in-out infinite}
@@ -3243,3 +3243,6 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 @keyframes ftWarmBend160{0%,25%,50%,75%,100%{transform:rotate(0deg)}12.5%{transform:rotate(-12deg)}37.5%{transform:rotate(12deg)}}
 @keyframes ftWarmLeft160{0%,25%,50%,100%{transform:rotate(0deg)}12.5%,75%{transform:rotate(110deg)}37.5%{transform:rotate(35deg)}}
 @keyframes ftWarmRight160{0%,25%,50%,100%{transform:rotate(0deg)}12.5%{transform:rotate(-35deg)}37.5%,75%{transform:rotate(-110deg)}}
+
+/* 1.2.161: preparation countdown has independent centered typography. */
+#screen-run #phase-countdown #countdown-timer{inset:0;padding:0;font-size:7.5rem;line-height:1;font-weight:700;letter-spacing:-2px;box-sizing:border-box}
