@@ -3133,7 +3133,7 @@ body:not([data-appearance="glass"]):not([data-appearance="native"]):not([data-ap
 #screen-history .history-summary-item,.result-history-sheet .history-summary-item{min-width:0;background:var(--card-2);border:1px solid var(--border-soft);border-radius:14px;padding:12px 4px;justify-content:center}
 #screen-history .history-summary-item .val,.result-history-sheet .history-summary-item .val{font-size:clamp(.85rem,4vw,1.15rem);overflow-wrap:anywhere}
 #screen-history .history-summary-item .lbl,.result-history-sheet .history-summary-item .lbl{font-size:.65rem;letter-spacing:0}
-.history-rest-coverage{color:var(--blue);font-size:.8rem;margin-top:10px}
+.history-rest-coverage{display:none!important}
 .history-metrics{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.8rem;font-variant-numeric:tabular-nums;margin-top:6px}
 .metric-work{color:var(--accent)}.metric-rest{color:var(--blue)}.metric-warm{color:var(--warn)}
 #screen-history .history-group-body{padding:8px;gap:8px}
@@ -3178,3 +3178,13 @@ body:not([data-appearance="glass"]):not([data-appearance="native"]):not([data-ap
 .result-history-sheet .sheet-scroll-area {min-height:0; flex:1 1 auto;}
 .result-history-sheet .sheet-scroll-area > * {flex-shrink:0;}
 .result-history-sheet .workout-feeling-panel {height:auto; min-height:max-content; overflow:visible; box-sizing:border-box;}
+
+/* 1.2.152: compact history result editor */
+.history-edit-scroll{overflow:auto;min-height:0;flex:1 1 auto;display:flex;flex-direction:column;gap:10px;padding:2px;}
+.history-edit-group{flex-shrink:0;border:1px solid var(--border-soft);border-radius:18px;padding:12px;background:color-mix(in srgb,var(--text) 4%,transparent);}
+.history-edit-group .history-result-edit-title{font-size:1rem;line-height:1.35;margin-bottom:8px;}
+.history-edit-line{padding:7px 0;display:flex;flex-direction:column;gap:6px;}
+.history-edit-line+.history-edit-line{border-top:1px solid var(--border-soft);}
+.history-edit-value{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,96px);align-items:center;gap:8px;color:var(--result-reps);font-size:.85rem;}
+.history-edit-value .input{width:100%;min-width:0;box-sizing:border-box;text-align:center;color:var(--result-reps);font-weight:600;font-variant-numeric:tabular-nums;padding:10px 6px;}
+.history-edit-sheet>.btn{flex-shrink:0;}
