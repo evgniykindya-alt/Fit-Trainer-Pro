@@ -3026,7 +3026,7 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 /* Run navigation undo is independent of phase rendering and generic toasts. */
 #run-navigation-undo {position:fixed;left:16px;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));margin:auto;max-width:440px;z-index:10003;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow:hidden;text-align:left;pointer-events:auto;}
 #run-navigation-undo button {background:none;border:0;color:var(--accent);font:inherit;font-weight:700;min-height:44px;padding:4px 8px;white-space:nowrap;touch-action:manipulation;}
-#run-navigation-undo::after {content:'';position:absolute;bottom:0;left:0;height:3px;width:100%;background:var(--accent);transform-origin:left;animation:runUndoTime 5s linear forwards;pointer-events:none;}
+#run-navigation-undo::after {content:'';position:absolute;bottom:0;left:0;height:3px;width:100%;background:var(--accent);transform-origin:left;animation:runUndoTime 3s linear forwards;pointer-events:none;}
 @keyframes runUndoTime {to {transform:scaleX(0)}}
 
 /* 1.2.133: only workout progress and contextual result labels. */
@@ -3223,5 +3223,14 @@ button.home-plan-name {background:none;border:0;padding:0;text-align:left;color:
 .home-plan-preview .sheet-scroll-area {min-height:0;overflow-y:auto;}
 .home-preview-list .preview-exercise {margin-bottom:6px;}
 .ft-undo-toast{position:relative;overflow:hidden;padding-bottom:15px!important}
-.ft-undo-progress{position:absolute;bottom:0;left:0;height:3px;width:100%;background:var(--accent);transform-origin:left;animation:ftUndoDrain var(--undo-duration,5000ms) linear forwards;pointer-events:none}
+.ft-undo-progress{position:absolute;bottom:0;left:0;height:3px;width:100%;background:var(--accent);transform-origin:left;animation:ftUndoDrain var(--undo-duration,3000ms) linear forwards;pointer-events:none}
 @keyframes ftUndoDrain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* 1.2.157: compact flat ribbon stretch, inherits the existing timer color. */
+#phase-warmup .warmup-ribbon-body{transform-origin:0px 8px;animation:ftRibbonStretch 4s ease-in-out infinite}
+#phase-warmup .warmup-ribbon-arms{transform-origin:0px -7px;animation:ftRibbonArms 4s ease-in-out infinite}
+#phase-warmup .warmup-ribbon-orbit{transform-origin:0px 8px;animation:ftRibbonOrbit 4s ease-in-out infinite}
+#phase-warmup .warmup-stretch .stage-symbol{filter:none!important}
+@keyframes ftRibbonStretch{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
+@keyframes ftRibbonArms{0%,100%{transform:scaleY(.65)}50%{transform:scaleY(1.15)}}
+@keyframes ftRibbonOrbit{0%,100%{transform:rotate(-12deg) scaleY(.8)}50%{transform:rotate(12deg) scaleY(1.1)}}
