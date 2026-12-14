@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.155';
+const APP_VERSION = '1.2.156';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -506,7 +506,7 @@ DB.settings = Object.assign({
     weekRange: 8,
     homeStreakCollapsed: false,
     homePlanCollapsed: false,
-    quickStartCollapsed: false,
+    progressMode: 'sets', hideQuickStart: false, quickStartCollapsed: false,
     measurementsChartCollapsed: false,
     measurementsSummaryCollapsed: false,
     measurementsCurrentCollapsed: false,
@@ -567,6 +567,8 @@ if (typeof DB.settings.weekMetric !== 'string') DB.settings.weekMetric = 'work';
 if (![4,8,12].includes(DB.settings.weekRange)) DB.settings.weekRange = 8;
 if (typeof DB.settings.homeStreakCollapsed !== 'boolean') DB.settings.homeStreakCollapsed = false;
 if (typeof DB.settings.homePlanCollapsed !== 'boolean') DB.settings.homePlanCollapsed = false;
+if (!['sets','exercises'].includes(DB.settings.progressMode)) DB.settings.progressMode = 'sets';
+if (typeof DB.settings.hideQuickStart !== 'boolean') DB.settings.hideQuickStart = false;
 if (typeof DB.settings.quickStartCollapsed !== 'boolean') DB.settings.quickStartCollapsed = false;
 if (typeof DB.settings.measurementsChartCollapsed !== 'boolean') DB.settings.measurementsChartCollapsed = false;
 if (typeof DB.settings.measurementsSummaryCollapsed !== 'boolean') DB.settings.measurementsSummaryCollapsed = false;
@@ -931,6 +933,8 @@ function applyFontSize() {
 }
 function applyCompactWorkouts() { document.body.classList.toggle('compact-workouts', !!DB.settings.compactWorkouts); }
 function applyHomeMenuVisibility() {
+    const quick = document.getElementById('quick-start-section');
+    if (quick) { quick.style.display = DB.settings.hideQuickStart ? 'none' : ''; const wrapper = quick.closest('.ft-home-item'); if(wrapper) wrapper.hidden = !!DB.settings.hideQuickStart; }
     const narrowIdToKey = {
         'menu-btn-templates': 'templates', 'menu-btn-programs': 'programs',
         'menu-btn-activity': 'activity', 'menu-btn-history': 'history',
@@ -5657,7 +5661,7 @@ function updateEditorWorkoutSettingsMode() {
         autoStartEl.disabled = locked;
         if (locked) autoStartEl.checked = !!DB.settings.defaultAutoStart;
     }
-    const ids = ['workout-countdown','workout-reset-countdown','workout-smart-progression','workout-countdown-duration','workout-minute-beep','workout-minute-beep-interval',
+    const ids = ['workout-progress-mode','workout-countdown','workout-reset-countdown','workout-smart-progression','workout-countdown-duration','workout-minute-beep','workout-minute-beep-interval',
         'workout-sound-mode',
         'workout-announce-numbers','workout-announce-workout-name','workout-announce-exercise-name','workout-announce-exercise-goal','workout-announce-rest-name','workout-continuous-beep',
         'workout-overtime-stopwatch','workout-final-warn','workout-final-warn-seconds',
@@ -5678,6 +5682,7 @@ function updateEditorWorkoutSettingsMode() {
 }
 function initWorkoutSettingsFields(w) {
     const ws = (w && workoutUsesPersonalSettings(w) && w.settings) ? w.settings : {};
+    document.getElementById('workout-progress-mode').value = ws.progressMode || 'inherit';
     document.getElementById('workout-smart-progression').checked = ws.smartProgression ?? DB.settings.smartProgression ?? true;
     document.getElementById('workout-reset-countdown').checked = !!(ws.resetCountdown ?? DB.settings.resetCountdown);
     const countdown = ws.countdown !== undefined ? ws.countdown : DB.settings.countdown;
@@ -6073,6 +6078,7 @@ async function saveWorkout() {
         if (editorUsesPersonalSettings) {
             autoStart = !!document.getElementById('auto-start').checked;
             settings = {
+                progressMode: document.getElementById('workout-progress-mode').value,
                 countdown: document.getElementById('workout-countdown').checked,
                 resetCountdown: document.getElementById('workout-reset-countdown').checked, smartProgression: document.getElementById('workout-smart-progression').checked,
                 countdownDuration: parseInt(document.getElementById('workout-countdown-duration').value) || 3,
@@ -6376,15 +6382,19 @@ function getFinalWarnSeconds() {
     if ([5, 10, 15, 20, 30].includes(n)) return n;
     return 5;
 }
-function runProgressInfo(session) {
+function runProgressInfo(session, mode = 'sets') {
     const exercises = session.workout.exercises;
-    const total = exercises.filter(e => e?.kind === 'exercise').length;
-    const done = Math.min(total, session.exerciseTimes?.length || 0);
+    const work = exercises.filter(e => e?.kind === 'exercise');
+    const completed = Math.min(work.length, session.exerciseTimes?.length || 0);
     const el = exercises[session.index];
-    const partial = el?.kind === 'exercise' && el.type === 'sets'
-        ? Math.max(0, Math.min(1, ((session.currentSet || 1) - 1) / (el.setsCount || 3))) : 0;
-    const fractions = Array.from({length: total}, (_, i) => i < done ? 1 : i === done ? partial : 0);
-    return {total, done, fractions, percent: total ? Math.floor((done + (done < total ? partial : 0)) / total * 100) : 0};
+    const count = e => e?.type === 'sets' ? Math.max(1, Math.floor(Number(e.setsCount) || 3)) : 1;
+    const partial = el?.kind === 'exercise' && el.type === 'sets' ? Math.max(0, Math.min(count(el), (session.currentSet || 1) - 1)) : 0;
+    const fractions = work.flatMap((e,i) => {
+        const n = count(e), done = i < completed ? n : i === completed && e === el ? partial : 0;
+        return mode === 'exercises' ? [done/n] : Array.from({length:n}, (_,j)=>j<done?1:0);
+    });
+    const total = fractions.length, progress = fractions.reduce((a,b)=>a+b,0);
+    return {total, done:Math.floor(progress), fractions, percent:total ? (mode === 'exercises' ? Math.floor(progress/total*100) : Math.round(progress/total*100)) : 0};
 }
 function previousRunRecord(session, history) {
     const start = +new Date(session.startTime);
@@ -6465,10 +6475,12 @@ function runProgressTime(session, previous, now = Date.now(), elapsedStage = 0) 
 }
 let runProgressHistoryCache = null;
 function renderRunProgress() {
-    const info = runProgressInfo(runState);
+    const selected = FTCore.effective(runState.workout, DB.settings, 'progressMode', !!runState.isTemp);
+    const mode = selected === 'inherit' ? DB.settings.progressMode : selected;
+    const info = runProgressInfo(runState, mode === 'exercises' ? 'exercises' : 'sets');
     const wrap = document.getElementById('run-progress');
     wrap.hidden = false;
-    document.getElementById('run-progress-count').textContent = `Пройдено ${info.done} из ${info.total}`;
+    document.getElementById('run-progress-count').textContent = `Пройдено ${info.done} из ${info.total} · ${mode === 'exercises' ? 'упр.' : 'подх.'}`;
     document.getElementById('run-progress-percent').textContent = info.percent + '%';
     const track = document.getElementById('progress-fill');
     track.innerHTML = info.fractions.map(f => `<span class="run-progress-segment"><i style="width:${f*100}%"></i></span>`).join('');
@@ -8038,6 +8050,7 @@ function renderQuickStartSettingsSheet() {
       ${check('countdown','Обратный отсчёт перед упражнением')}
       ${check('resetCountdown','Обратный отсчёт при сбросе')}
       ${check('wakeLock','Не выключать экран')}
+      <label>Расчёт прогресса<select class="input" onchange="updateQuickStartSetting('progressMode',this.value)">${[['inherit','Общие настройки'],['sets','По подходам'],['exercises','По упражнениям']].map(([v,t])=>`<option value="${v}" ${q.progressMode===v?'selected':''}>${t}</option>`).join('')}</select></label>
       <div id="quick-start-countdown-duration" class="quick-start-dependent-setting" ${q.countdown || q.resetCountdown ? '' : 'hidden'}><div style="padding:10px 0 14px"><label style="font-size:.88rem;color:var(--muted)">Длительность отсчёта</label><select class="input" style="margin-top:6px" onchange="updateQuickStartSetting('countdownDuration',parseInt(this.value))"><option value="3" ${q.countdownDuration===3?'selected':''}>3 секунды</option><option value="5" ${q.countdownDuration===5?'selected':''}>5 секунд</option><option value="10" ${q.countdownDuration===10?'selected':''}>10 секунд</option><option value="15" ${q.countdownDuration===15?'selected':''}>15 секунд</option><option value="20" ${q.countdownDuration===20?'selected':''}>20 секунд</option></select></div></div>
       <div style="font-weight:700;margin:8px 0">Звук и озвучивание</div>
       <div style="padding:8px 0 12px"><label style="font-size:.88rem;color:var(--muted)">Режим оповещений</label><select class="input" style="margin-top:6px" onchange="updateQuickStartSetting('soundMode',this.value)"><option value="beep" ${q.soundMode==='beep'?'selected':''}>🔔 Звуковые сигналы</option><option value="voice" ${q.soundMode==='voice'?'selected':''}>🗣 Голосовое озвучивание</option></select></div>
@@ -9415,7 +9428,7 @@ async function resetAllSettings() {
         weeklyDigest: true, quietHours: false, quietHoursStart: 22, quietHoursEnd: 8,
         programsCalendarCollapsed: false, builtinTemplatesCollapsed: false, soundMode: 'beep',
         weekMetric: 'work', weekRange: 8,
-        homeStreakCollapsed: false, homePlanCollapsed: false, quickStartCollapsed: false
+        homeStreakCollapsed: false, homePlanCollapsed: false, progressMode: 'sets', hideQuickStart: false, quickStartCollapsed: false
     };
     if (DB.settings.soundMode !== 'voice' && DB.settings.soundMode !== 'beep') DB.settings.soundMode = 'beep';
     saveDB('settings');
@@ -9555,6 +9568,12 @@ function closeTopSheetCancel() {
 }
 function renderWorkoutSettingsPriority() { /* персональность на уровне тренировки */ }
 function renderSettings() {
+    const pm = document.getElementById('set-progress-mode');
+    pm.value = DB.settings.progressMode === 'exercises' ? 'exercises' : 'sets';
+    pm.onchange = () => { DB.settings.progressMode = pm.value; saveDB('settings'); };
+    const hq = document.getElementById('set-hide-quick-start');
+    hq.checked = !!DB.settings.hideQuickStart;
+    hq.onchange = () => { DB.settings.hideQuickStart = hq.checked; saveDB('settings'); applyHomeMenuVisibility(); };
     const swipeToggle=document.getElementById('set-swipe-navigation');
     if (swipeToggle) { swipeToggle.checked=DB.settings.swipeNavigation!==false; swipeToggle.onchange=()=>{DB.settings.swipeNavigation=swipeToggle.checked;edgeTouch=null;saveDB('settings');}; }
     const mr=document.getElementById('set-measure-reminder'), mt=document.getElementById('set-measure-time');
