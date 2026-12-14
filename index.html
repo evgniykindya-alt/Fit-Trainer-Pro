@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.155">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.156">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.155</title>
+<title>Fit Trainer Pro v1.2.156</title>
 <link rel="icon" href="icons/fit-icon-192-v120.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=120">
@@ -19,7 +19,7 @@
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.155</h1>
+    <h1>💪 Fit Trainer Pro v1.2.156</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -197,7 +197,8 @@
                 <div class="editor-settings-card" style="margin:0; box-shadow:none;">
                     <div class="checkbox-row"><input type="checkbox" id="auto-start"><label for="auto-start">🔄 Автозапуск упражнения</label></div>
                     <div class="checkbox-row"><input type="checkbox" id="workout-countdown"><label for="workout-countdown">⏱ Обратный отсчёт перед упражнением</label></div>
-                    <div class="checkbox-row"><input type="checkbox" id="workout-reset-countdown"><label for="workout-reset-countdown">⏱ Обратный отсчёт при сбросе<span class="hint">После подтверждения сброса запустить отсчёт и снова начать таймер или секундомер</span></label></div>
+                    <label>Расчёт прогресса тренировки<select class="input" id="workout-progress-mode"><option value="inherit">Общие настройки</option><option value="sets">По подходам</option><option value="exercises">По упражнениям</option></select></label>
+<div class="checkbox-row"><input type="checkbox" id="workout-reset-countdown"><label for="workout-reset-countdown">⏱ Обратный отсчёт при сбросе<span class="hint">После подтверждения сброса запустить отсчёт и снова начать таймер или секундомер</span></label></div>
 <div class="checkbox-row"><input type="checkbox" id="workout-smart-progression"><label for="workout-smart-progression">📈 Умная прогрессия нагрузки</label></div>
 <div id="workout-countdown-interval-row" class="editor-subrow" style="display:none;">
                         <label>Длительность:</label>
@@ -485,6 +486,7 @@
 <div class="group-body">
 <div class="checkbox-row"><input id="set-show-activity" type="checkbox"/><label for="set-show-activity">🔥 Календарь активностей</label></div>
 <div style="color:var(--muted); font-size:0.8rem; padding:0 4px 10px;">Скройте ненужные пункты с главного экрана. «Мои тренировки» и «Настройки» скрыть нельзя.</div>
+<div class="checkbox-row"><input id="set-hide-quick-start" type="checkbox"/><label for="set-hide-quick-start">Скрыть быстрый старт</label></div>
 <div class="checkbox-row"><input id="set-hide-templates" type="checkbox"/><label for="set-hide-templates">📋 Скрыть «Шаблоны»</label></div>
 <div class="checkbox-row"><input id="set-hide-programs" type="checkbox"/><label for="set-hide-programs">📅 Скрыть «Программы»</label></div>
 <div class="checkbox-row"><input id="set-hide-activity" type="checkbox"/><label for="set-hide-activity">🔥 Скрыть «Активность»</label></div>
@@ -521,6 +523,7 @@
 </details><details class="settings-group" data-group="timers" open="">
 <summary>⏱ Таймеры и автозапуск</summary>
 <div class="group-body">
+<label>Расчёт прогресса тренировки<select class="input" id="set-progress-mode"><option value="sets">По подходам</option><option value="exercises">По упражнениям</option></select></label>
 <div class="checkbox-row"><input id="set-countdown" type="checkbox"/><label for="set-countdown">⏱ Обратный отсчёт</label></div>
 <div class="checkbox-row"><input type="checkbox" id="set-reset-countdown"><label for="set-reset-countdown">⏱ Обратный отсчёт при сбросе<span class="hint">После подтверждения сброса запустить отсчёт и снова начать таймер или секундомер</span></label></div>
 <div class="checkbox-row"><input type="checkbox" id="set-smart-progression"><label for="set-smart-progression">📈 Умная прогрессия нагрузки</label></div>
@@ -632,7 +635,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.155</strong><br/>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.156</strong><br/>
                 Данные хранятся локально.<br/>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
