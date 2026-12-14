@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.150';
+const APP_VERSION = '1.2.151';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -7352,12 +7352,14 @@ function syncStageArt() {
     const screen = document.getElementById('screen-run');
     if (!screen) return;
     const expired = (phase === 'work' && !!runState.timerFinished) || (phase === 'rest' && !!runState.restFinished && !runState.restBannerMode);
+    screen.classList.toggle('stage-undo-hold', phase === 'work' && !expired && runNavigationUndo?.session === runState && !!runNavigationUndo?.holdWork);
     screen.classList.toggle('stage-expired', expired);
     screen.classList.toggle('expired-still', !!(runState[phase + 'Paused'] || runState._menuOpen || document.hidden));
     screen.classList.toggle('stage-paused', !!(runState[phase + 'Paused'] || runState._menuOpen || runState[phase + 'Finished'] || (phase === 'countdown' && runState.countdownRestored) || (phase === 'work' && runState.timerFinished) || document.hidden));
 }
 function updateTimersUI() {
     if (runNavigationUndo?.session === runState) return;
+    document.getElementById('screen-run')?.classList.remove('stage-undo-hold');
     syncStageArt();
     syncTimerResetButton();
     if (!runState) return;
@@ -8729,7 +8731,7 @@ function renderHistoryList() {
     const totalVolume = [...volumes.values()].reduce((s, v) => s + v, 0);
     const workoutIds = new Set(DB.workouts.map(w => w.id));
     let limitWarn = '';
-    const summaryHtml = `<div class="history-summary-card"><div class="history-summary-title">Найдено</div><div class="history-summary-big">${items.length}</div><div class="history-summary-big-sub">${pluralWorkouts(items.length)}</div><div class="history-summary-row"><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalDuration))}</div><div class="lbl">⏱ общее</div></div><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWork))}</div><div class="lbl">💪 работа</div></div>${totalVolume > 0 ? `<div class="history-summary-item"><div class="val">${formatWeightVal(totalVolume)}</div><div class="lbl">📦 тоннаж</div></div>` : ''}${knownRest.length?`<div class="history-summary-item"><div class="val" style="color:var(--blue)">${formatTime(totalRest)}</div><div class="lbl result-rest-label">🌊 Отдых</div></div>`:""}${totalWarmup > 0 ? `<div class="history-summary-item"><div class="val" style="color:var(--warn)">${formatTime(Math.floor(totalWarmup))}</div><div class="lbl result-warm-label">🔥 разминка</div></div>` : ''}</div>${knownRest.length?`<div class="history-rest-coverage">Данные отдыха: ${knownRest.length} из ${items.length}</div>`:""}${limitWarn}</div>`;
+    const summaryHtml = `<div class="history-summary-card"><div class="history-summary-title">Найдено</div><div class="history-summary-big">${items.length}</div><div class="history-summary-big-sub">${pluralWorkouts(items.length)}</div><div class="history-summary-row"><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalDuration))}</div><div class="lbl">⏱ общее</div></div><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWork))}</div><div class="lbl">💪 работа</div></div>${totalVolume > 0 ? `<div class="history-summary-item"><div class="val">${formatWeightVal(totalVolume)}</div><div class="lbl">📦 тоннаж</div></div>` : ''}${knownRest.length?`<div class="history-summary-item"><div class="val" style="color:var(--blue)">${formatTime(totalRest)}</div><div class="lbl result-rest-label">🌊 Отдых</div></div>`:""}${totalWarmup > 0 ? `<div class="history-summary-item"><div class="val" style="color:var(--warn)">${formatTime(Math.floor(totalWarmup))}</div><div class="lbl result-warm-label">🔥 разминка</div></div>` : ''}</div>${limitWarn}</div>`;
     if (items.length === 0) { c.innerHTML = summaryHtml + '<div class="empty-state"><span class="icon">🔍</span><div class="title">Ничего не найдено</div></div>'; return; }
     const sorted = [...items].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
     const grouped = new Map();
