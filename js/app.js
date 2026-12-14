@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.156';
+const APP_VERSION = '1.2.157';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -361,7 +361,7 @@ function showToast(text, duration = 2500) {
         setTimeout(() => { try { t.remove(); } catch(e) {} }, duration);
     } catch(e) {}
 }
-function showUndoToast(text, onUndo, duration = 5000) {
+function showUndoToast(text, onUndo, duration = 3000) {
     try {
         const t = document.createElement('div');
         t.className = 'ft-toast';
@@ -401,8 +401,8 @@ async function confirmRunDiscardWindow(saved) {
     pendingRunDiscard = true;
     try {
         const commit = await new Promise(resolve => {
-            showUndoToast('Отмена тренировки', () => resolve(false), 5000);
-            setTimeout(() => resolve(true), 5000);
+            showUndoToast('Отмена тренировки', () => resolve(false), 3000);
+            setTimeout(() => resolve(true), 3000);
         });
         const current = loadSavedRunState();
         return commit && !runState && !!current && current.startTime === saved.startTime && current.workoutId === saved.workoutId;
@@ -5304,7 +5304,7 @@ async function deleteWeek(idx) {
         const hasData = programWeekHasContent(w);
         if (hasData) {
             const ok = await customConfirm(
-                'В этой неделе есть запланированные тренировки.\n\nДанные недели будут удалены. Отменить удаление можно в течение 5 секунд.',
+                'В этой неделе есть запланированные тренировки.\n\nДанные недели будут удалены. Отменить удаление можно в течение 3 секунд.',
                 { title: 'Удалить неделю?', danger: true, okText: '🗑 Удалить', cancelText: 'Отмена' }
             );
             if (!ok) return;
@@ -6521,6 +6521,7 @@ async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
                 const age = saved.savedAt ? ` (${formatAge(ageSec)})` : '';
                 const choice = await showStartNewConfirm(saved, age);
                 if (choice === 'resume') { restoreRunState(saved); return; }
+        if (choice === 'discard') { if (await confirmRunDiscardWindow(saved)) { clearSavedRunState(); disableExitProtection(); updateNotifGrabber(); renderHomeTodayBanner(); showToast('Тренировка отменена'); } return; }
                 else if (choice === 'new') {
                     if (!await confirmRunDiscardWindow(saved)) return;
                     if (runState) { stopTickInterval(); stopRestAlarm(); stopExerciseAlarm(); releaseWakeLock(); runState = null; }
@@ -6633,7 +6634,7 @@ function showStartNewConfirm(saved, age) {
         };
         overlay.querySelector('#sn-resume').onclick = () => finish('resume');
         overlay.querySelector('#sn-new').onclick = () => finish('new');
-        overlay.querySelector('#sn-cancel').onclick = () => finish('cancel');
+        overlay.querySelector('#sn-cancel').onclick = () => finish('discard');
         overlay.addEventListener('click', (e) => { if (e.target === overlay) finish('cancel'); });
         setupSideSwipe(overlay.querySelector('.notif-side-sheet'), overlay, () => finish('cancel'));
     });
@@ -7103,7 +7104,7 @@ function beginRunNavigationUndo(label) {
         snapshot[`${type}StartTime`] = null;
     }
     const countdown = session.phase === 'countdown' ? FTRunJournal.countdownRemaining(session, Date.now(), performance.now(), document.hidden || !!session.countdownWasHidden) : null;
-    const pending = {session, snapshot, countdown, deadline: Date.now()+5000};
+    const pending = {session, snapshot, countdown, deadline: Date.now()+3000};
     runNavigationUndo = pending;
     pending.undo = () => {
         if (runNavigationUndo !== pending || runState !== session || Date.now() >= pending.deadline) { if (runNavigationUndo === pending) commitRunNavigation(); return; }
@@ -7122,7 +7123,7 @@ function beginRunNavigationUndo(label) {
         showToast('Действие отменено');
     };
     pending.toast = showRunUndoToast(label, pending.undo);
-    pending.timeout = setTimeout(() => { if (runNavigationUndo === pending) commitRunNavigation(); }, 5000);
+    pending.timeout = setTimeout(() => { if (runNavigationUndo === pending) commitRunNavigation(); }, 3000);
 }
 // A subsequent deliberate interaction commits the previous navigation, not a stale snapshot.
 document.addEventListener('click', e => {
@@ -8120,6 +8121,7 @@ async function quickStartPreset(type) {
         const age = saved.savedAt ? ` (${formatAge(ageSec)})` : '';
         const choice = await showStartNewConfirm(saved, age);
         if (choice === 'resume') { restoreRunState(saved); return; }
+        if (choice === 'discard') { if (await confirmRunDiscardWindow(saved)) { clearSavedRunState(); disableExitProtection(); updateNotifGrabber(); renderHomeTodayBanner(); showToast('Тренировка отменена'); } return; }
         if (choice === 'new') { if (!await confirmRunDiscardWindow(saved)) return; clearSavedRunState(); disableExitProtection(); showToast('▶ Новая тренировка'); }
         else { return; }
     }
@@ -8307,6 +8309,7 @@ async function startCustomQuickTimer() {
     if (saved) {
         const choice = await showStartNewConfirm(saved, '');
         if (choice === 'resume') { restoreRunState(saved); return; }
+        if (choice === 'discard') { if (await confirmRunDiscardWindow(saved)) { clearSavedRunState(); disableExitProtection(); updateNotifGrabber(); renderHomeTodayBanner(); showToast('Тренировка отменена'); } return; }
         if (choice !== 'new' || importStaging || isWorkoutActive()) return;
         if (!await confirmRunDiscardWindow(saved)) return;
         clearSavedRunState();
@@ -10644,7 +10647,7 @@ function persistExerciseGoal(session,el,value,updateActive=false){
             if (runState === session) { saveRunState(); renderRun(); }
         }
         showToast(restored?'Прежняя цель восстановлена':'Цель уже изменилась');
-    }, 5000);
+    }, 3000);
 }
 
 // Bottom navigation: preview on drag, commit once on release.
