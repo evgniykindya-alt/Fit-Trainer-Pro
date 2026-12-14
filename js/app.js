@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.147';
+const APP_VERSION = '1.2.148';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -3811,6 +3811,7 @@ function renderActivity() {
             content+=section('Всего тренировок',`<div class="activity-kpis">${activityTile('Всего тренировок',DB.history.length)}${activityTile('Тренировочных дней',dates.size)}</div>`,DB.history.length);
             content+=section('Календарь тренировок',activityCalendar(dates),dates.size+' дн.');
             content+=section('Сводка активности',`<div class="act-period">${[['week','7 дней'],['month','Месяц'],['year','Год'],['all','Всё']].map(([k,n])=>`<button class="${activityRange===k?'active':''}" onclick="activityRange='${k}';renderActivity()">${n}</button>`).join('')}</div><div class="activity-kpis">${activityTile('Тренировки',rows.length)}${activityTile('Активное время',formatTime(t.work))}${activityTile('Повторения',t.reps)}${activityTile('Подходы с результатом',t.sets)}${activityTile('Общий отдых',t.knownRest?formatTime(t.rest):'—')}${activityTile('Общее время',formatTime(t.duration))}</div>${t.knownRest<rows.length?'<small class="act-muted">Отдых: только записи с полными данными.</small>':''}`);
+            content+=section('Самочувствие',workoutFeelingActivity(rows),rows.filter(r=>validWorkoutFeeling(r.feeling)).length+' оценок');
             content+=section('Динамика тренировок',weeksBody+`<details class="activity-detail"><summary>Последние 7 дней</summary>${weekGraphBody}</details>`);
             content+=section('Выполнение плана',planBody||`<div class="activity-kpis">${activityTile('Выполнено',planStats.doneCount)}${activityTile('Пропущено',planStats.missedCount)}</div>`);
             content+=section('Ритм тренировок',timeOfDayBody+bestHourBody);
@@ -8266,6 +8267,33 @@ async function startCustomQuickTimer() {
     } finally { startWorkoutInProgress = false; }
 }
 
+const WORKOUT_FEELINGS = ['Очень тяжело','Тяжело','Нормально','Хорошо','Отлично'];
+const WORKOUT_FEELING_EMOJI = ['😫','😕','😐','🙂','😄'];
+function validWorkoutFeeling(v) { return Number.isInteger(v) && v >= 0 && v < 5; }
+function workoutFeelingBadge(r) { return validWorkoutFeeling(r.feeling) ? ` <span class="workout-feeling-badge" aria-label="${WORKOUT_FEELINGS[r.feeling]}">${WORKOUT_FEELING_EMOJI[r.feeling]}</span>` : ''; }
+function workoutFeelingPanel(r) {
+    const v=r.feeling;
+    return `<div class="workout-feeling-panel" data-feeling-id="${Number(r.id)}"><div class="workout-feeling-title">Как прошла тренировка?</div><div class="workout-feeling-options" role="group" aria-label="Самочувствие">${WORKOUT_FEELING_EMOJI.map((e,i)=>`<button type="button" class="workout-feeling-option" aria-label="${WORKOUT_FEELINGS[i]}" aria-pressed="${v===i}" onclick="setWorkoutFeeling(${Number(r.id)},${i})">${e}</button>`).join('')}</div><div class="workout-feeling-caption">${validWorkoutFeeling(v)?WORKOUT_FEELINGS[v]:'Оценка необязательна'}</div>${validWorkoutFeeling(v)?`<button type="button" class="workout-feeling-clear" onclick="setWorkoutFeeling(${Number(r.id)},null)">Убрать оценку</button>`:''}</div>`;
+}
+const feelingSaving = new Set();
+async function setWorkoutFeeling(id,value) {
+    if(value!==null && !validWorkoutFeeling(value) || feelingSaving.has(id)) return;
+    const r=DB.history.find(x=>x.id===id); if(!r)return;
+    const old=r.feeling; feelingSaving.add(id);
+    if(value===null) delete r.feeling; else r.feeling=value;
+    try {
+        if(!await saveDB('history')) { if(old===undefined)delete r.feeling;else r.feeling=old; return; }
+        document.querySelectorAll(`.workout-feeling-panel[data-feeling-id="${id}"]`).forEach(el=>{el.outerHTML=workoutFeelingPanel(r);});
+        renderHistoryList();
+        if(document.getElementById('screen-activity')?.classList.contains('active'))renderActivity();
+    } finally { feelingSaving.delete(id); }
+}
+function workoutFeelingActivity(rows) {
+    const rated=rows.filter(r=>validWorkoutFeeling(r.feeling)).sort((a,b)=>new Date(b.startTime)-new Date(a.startTime));
+    if(!rated.length)return '<p class="activity-empty">Пока нет оценок тренировок.</p>';
+    return `<div class="workout-feeling-options">${WORKOUT_FEELING_EMOJI.map((e,i)=>`<div class="workout-feeling-count" aria-label="${WORKOUT_FEELINGS[i]}">${e}<small>${rated.filter(r=>r.feeling===i).length}</small></div>`).join('')}</div><div class="act-muted">Оценено: ${rated.length} из ${rows.length}</div>${rated.slice(0,10).map(r=>`<div class="stat-row"><span>${escapeHtml(r.workoutName||'Тренировка')} · ${formatShortDate(new Date(r.startTime))}</span><b>${WORKOUT_FEELING_EMOJI[r.feeling]}</b></div>`).join('')}`;
+}
+
 async function showFinishScreen() {
     if (!runState || runState.phase === 'finish') return;
     if (runNavigationUndo?.session === runState) {
@@ -8455,6 +8483,7 @@ async function showFinishScreen() {
                 <div class="finish-ex-stats-body">${exListHtml || '<div style="color:var(--muted);font-size:1rem;padding:6px 0;">Нет данных</div>'}</div>
             </details>
         </div>
+        ${workoutFeelingPanel(existingRecord || record)}
         ${volumeHtml}
         ${prHtml}
         ${noteItems.length ? `<details class="finish-section-details" open><summary>📝 Заметки по упражнениям</summary><div class="finish-section-body">${noteItems.join('')}</div></details>` : ''}
@@ -8717,7 +8746,7 @@ function renderHistoryList() {
         const vol = volumes.get(r);
         const volPart = vol > 0 ? ` · 📦 ${formatWeightVal(vol)}` : '';
         return `<div class="swipe-container" data-history-id="${r.id}"><button class="swipe-delete-btn" data-delete-id="${r.id}">🗑 Удалить</button><div class="history-card" onclick="openHistoryItemDetail(${r.id})">
-            <div class="history-top"><div class="history-info"><div class="name">${escapeHtml(r.workoutName)}${r.isDeload ? ' 🏷' : ''}</div><div class="stats">${formatDate(new Date(r.startTime))} · ${formatTime(r.totalDuration)} · 💪 ${formatTime(r.workTime)}${volPart}${hasWarmup ? ' · 🔥 ' + formatTime(r.warmupSeconds) : ''}</div></div><div class="history-actions">${wExists ? `<button class="icon-btn" onclick="event.stopPropagation(); repeatLastWorkout(${r.workoutId})" title="Повторить" aria-label="Повторить">▶</button>` : ''}<button class="icon-btn" onclick="event.stopPropagation(); shareResult(${r.id})" title="Поделиться" aria-label="Поделиться">📤</button><button class="icon-btn delete" onclick="event.stopPropagation(); deleteHistoryRecord(${r.id})" title="Удалить" aria-label="Удалить">🗑</button></div></div>
+            <div class="history-top"><div class="history-info"><div class="name">${escapeHtml(r.workoutName)}${r.isDeload ? ' 🏷' : ''}${workoutFeelingBadge(r)}</div><div class="stats">${formatDate(new Date(r.startTime))} · ${formatTime(r.totalDuration)} · 💪 ${formatTime(r.workTime)}${volPart}${hasWarmup ? ' · 🔥 ' + formatTime(r.warmupSeconds) : ''}</div></div><div class="history-actions">${wExists ? `<button class="icon-btn" onclick="event.stopPropagation(); repeatLastWorkout(${r.workoutId})" title="Повторить" aria-label="Повторить">▶</button>` : ''}<button class="icon-btn" onclick="event.stopPropagation(); shareResult(${r.id})" title="Поделиться" aria-label="Поделиться">📤</button><button class="icon-btn delete" onclick="event.stopPropagation(); deleteHistoryRecord(${r.id})" title="Удалить" aria-label="Удалить">🗑</button></div></div>
             ${r.workoutNote ? `<div style="background:var(--primary-soft); border-left:3px solid var(--primary); border-radius:10px; padding:10px 12px; font-size:0.85rem;">📝 ${escapeHtml(r.workoutNote)}</div>` : ''}
         </div></div>`;
     }).join('');
@@ -8796,6 +8825,7 @@ function openHistoryItemDetail(id) {
             </div>
             <div style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px;">Упражнения</div>
             ${exListHtml}
+            ${workoutFeelingPanel(r)}
             <button class="btn ghost history-edit-results" onclick="editHistorySets(${r.id})">✏️ Изменить результаты подходов</button>
             ${notesHtml}
             ${r.workoutNote ? `<div style="background:var(--primary-soft); border-left:3px solid var(--primary); border-radius:10px; padding:10px 12px; font-size:0.85rem;">📝 ${escapeHtml(r.workoutNote)}</div>` : ''}
