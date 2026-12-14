@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.149';
+const APP_VERSION = '1.2.150';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -1999,7 +1999,7 @@ function showWeekActivityDetail(startKey, snapshot) {
                 <div class="history-summary-item"><div class="val">${records.length}</div><div class="lbl">🏋️ тренировок</div></div>
                 <div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalDuration))}</div><div class="lbl">⏱ общее</div></div>
                 <div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWork))}</div><div class="lbl">💪 работа</div></div>
-                ${totalWarmup > 0 ? `<div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWarmup))}</div><div class="lbl">🔥 разминка</div></div>` : ''}
+                ${totalWarmup > 0 ? `<div class="history-summary-item"><div class="val" style="color:var(--warn)">${formatTime(Math.floor(totalWarmup))}</div><div class="lbl result-warm-label">🔥 разминка</div></div>` : ''}
             </div>
         </div>`;
         const ov = document.createElement('div');
@@ -6266,14 +6266,14 @@ function resultExerciseRows(takeRest,index,number,name,timeStr,timeColor,sets,we
     const meta=(label,value,color)=>`<div class="result-ex-meta" style="color:${color}">${label}: ${value}</div>`;
     let html=`<div class="finish-ex-row result-ex-row ${!split && values.length ? 'has-reps' : ''}"><div class="finish-ex-main"><span class="finish-ex-name"><span class="result-ex-number">${number}.</span><span>${escapeHtml(name || 'Упражнение')}</span></span><span class="finish-ex-time" style="color:${timeColor}">${timeStr}</span></div>`;
     if (!split) {
-        if(values.length) html+=`<div class="result-ex-meta" style="color:var(--result-reps)">↻ ${values.join(' / ')} повт.</div>`;
+        if(values.length) html+=`<div class="result-ex-meta" style="color:var(--result-reps)"><span class="result-dumbbell" aria-hidden="true">💪</span> ${values.join(' / ')} повт.</div>`;
         if(w.some(v=>v>0)) html+=meta('Вес',w.map(v=>formatWeightVal(v||0)).join(' / '),'var(--warn)');
     }
     html+='</div>';
     if(split) {
         for(let i=0;i<values.length;i++) {
             html+=takeRest.at(index,i+1);
-            html+=`<div class="result-set-row"><span>Подход ${i+1}</span><span>${values[i]}${w[i]>0?' · '+formatWeightVal(w[i]):''}</span></div>`;
+            html+=`<div class="result-set-row"><span><span class="result-dumbbell" aria-hidden="true">💪</span> Подход ${i+1}</span><span>${values[i]}${w[i]>0?' · '+formatWeightVal(w[i]):''}</span></div>`;
         }
     }
     return html+takeRest.at(index,Infinity);
@@ -8475,8 +8475,8 @@ async function showFinishScreen() {
                 <div class="stat-row"><div class="stat-label">🏁 Конец</div><div class="stat-value">${formatClock(endTime)}</div></div>
                 <div class="stat-row"><div class="stat-label">⏱ Длительность</div><div class="stat-value">${formatTime(totalDuration)}</div></div>
                 <div class="stat-row"><div class="stat-label">💪 Работа</div><div class="stat-value highlight">${formatTime(runState.totalWorkTime)}</div></div>
-                ${Array.isArray(record.restLog) && !record.restLogPartial ? `<div class="stat-row"><div class="stat-label">🌊 Отдых</div><div class="stat-value" style="color:var(--blue)">${formatTime(restSummary(record.restLog).total)}</div></div>` : ''}
-                ${(runState.warmupSeconds || 0) > 0 ? `<div class="stat-row"><div class="stat-label">🔥 Разминка</div><div class="stat-value" style="color:var(--warn)">${formatTime(runState.warmupSeconds)}</div></div>` : ''}
+                ${Array.isArray(record.restLog) && !record.restLogPartial ? `<div class="stat-row"><div class="stat-label result-rest-label">🌊 Отдых</div><div class="stat-value" style="color:var(--blue)">${formatTime(restSummary(record.restLog).total)}</div></div>` : ''}
+                ${(runState.warmupSeconds || 0) > 0 ? `<div class="stat-row"><div class="stat-label result-warm-label">🔥 Разминка</div><div class="stat-value" style="color:var(--warn)">${formatTime(runState.warmupSeconds)}</div></div>` : ''}
             </div>
             <details class="finish-ex-stats">
                 <summary>📈 Статистика по упражнениям</summary>
@@ -8729,7 +8729,7 @@ function renderHistoryList() {
     const totalVolume = [...volumes.values()].reduce((s, v) => s + v, 0);
     const workoutIds = new Set(DB.workouts.map(w => w.id));
     let limitWarn = '';
-    const summaryHtml = `<div class="history-summary-card"><div class="history-summary-title">Найдено</div><div class="history-summary-big">${items.length}</div><div class="history-summary-big-sub">${pluralWorkouts(items.length)}</div><div class="history-summary-row"><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalDuration))}</div><div class="lbl">⏱ общее</div></div><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWork))}</div><div class="lbl">💪 работа</div></div>${totalVolume > 0 ? `<div class="history-summary-item"><div class="val">${formatWeightVal(totalVolume)}</div><div class="lbl">📦 тоннаж</div></div>` : ''}${totalWarmup > 0 ? `<div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWarmup))}</div><div class="lbl">🔥 разминка</div></div>` : ''}</div>${knownRest.length?`<div class="history-rest-coverage">Отдых: ${formatTime(totalRest)}${knownRest.length<items.length?` · данные ${knownRest.length} из ${items.length}`:""}</div>`:""}${limitWarn}</div>`;
+    const summaryHtml = `<div class="history-summary-card"><div class="history-summary-title">Найдено</div><div class="history-summary-big">${items.length}</div><div class="history-summary-big-sub">${pluralWorkouts(items.length)}</div><div class="history-summary-row"><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalDuration))}</div><div class="lbl">⏱ общее</div></div><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWork))}</div><div class="lbl">💪 работа</div></div>${totalVolume > 0 ? `<div class="history-summary-item"><div class="val">${formatWeightVal(totalVolume)}</div><div class="lbl">📦 тоннаж</div></div>` : ''}${knownRest.length?`<div class="history-summary-item"><div class="val" style="color:var(--blue)">${formatTime(totalRest)}</div><div class="lbl result-rest-label">🌊 Отдых</div></div>`:""}${totalWarmup > 0 ? `<div class="history-summary-item"><div class="val" style="color:var(--warn)">${formatTime(Math.floor(totalWarmup))}</div><div class="lbl result-warm-label">🔥 разминка</div></div>` : ''}</div>${knownRest.length?`<div class="history-rest-coverage">Данные отдыха: ${knownRest.length} из ${items.length}</div>`:""}${limitWarn}</div>`;
     if (items.length === 0) { c.innerHTML = summaryHtml + '<div class="empty-state"><span class="icon">🔍</span><div class="title">Ничего не найдено</div></div>'; return; }
     const sorted = [...items].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
     const grouped = new Map();
@@ -8821,8 +8821,8 @@ function openHistoryItemDetail(id) {
                     <div class="history-summary-item"><div class="val">${formatClock(endT)}</div><div class="lbl">🏁 Конец</div></div>
                     <div class="history-summary-item"><div class="val">${formatTime(totalDuration)}</div><div class="lbl">⏱ Длит.</div></div>
                     <div class="history-summary-item"><div class="val" style="color:var(--accent);">${formatTime(workTime)}</div><div class="lbl">💪 Работа</div></div>
-                    ${Array.isArray(r.restLog) && !r.restLogPartial ? `<div class="history-summary-item"><div class="val" style="color:var(--blue)">${formatTime(restSummary(r.restLog).total)}</div><div class="lbl">🌊 Отдых</div></div>` : ''}
-                    ${warmupSeconds > 0 ? `<div class="history-summary-item"><div class="val" style="color:var(--warn);">${formatTime(warmupSeconds)}</div><div class="lbl">🔥 Разминка</div></div>` : ''}
+                    ${Array.isArray(r.restLog) && !r.restLogPartial ? `<div class="history-summary-item"><div class="val" style="color:var(--blue)">${formatTime(restSummary(r.restLog).total)}</div><div class="lbl result-rest-label">🌊 Отдых</div></div>` : ''}
+                    ${warmupSeconds > 0 ? `<div class="history-summary-item"><div class="val" style="color:var(--warn);">${formatTime(warmupSeconds)}</div><div class="lbl result-warm-label">🔥 Разминка</div></div>` : ''}
                 </div>
             </div>
             <div style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px;">Упражнения</div>
@@ -8873,7 +8873,7 @@ function renderHistoryStats() {
         top3.forEach(([name, t], i) => { const medal = ['🥇', '🥈', '🥉'][i] || '•'; top3Html += `<div class="stat-row"><div class="stat-label">${medal} ${escapeHtml(name)}</div><div class="stat-value">${formatTime(Math.floor(t))}</div></div>`; });
         top3Html += `</div>`;
     }
-    c.innerHTML = `<div class="card"><div class="stat-row"><div class="stat-label">📅 Эта неделя</div><div class="stat-value">${week.length} трен.</div></div><div class="stat-row"><div class="stat-label">📅 Этот месяц</div><div class="stat-value">${month.length} трен.</div></div><div class="stat-row"><div class="stat-label">🏆 Найдено</div><div class="stat-value highlight">${items.length}</div></div><div class="stat-row"><div class="stat-label">⏱ Общее время</div><div class="stat-value">${formatTime(Math.floor(totalTime))}</div></div><div class="stat-row"><div class="stat-label">💪 Чистое время</div><div class="stat-value">${formatTime(Math.floor(totalWork))}</div></div>${totalWarmup > 0 ? `<div class="stat-row"><div class="stat-label">🔥 Разминка</div><div class="stat-value">${formatTime(Math.floor(totalWarmup))}</div></div>` : ''}</div><div class="card" style="margin-top:12px;"><div style="font-weight:700; margin-bottom:8px;">📈 В среднем</div><div class="stat-row"><div class="stat-label">⏱ Длительность</div><div class="stat-value">${formatTime(avgDuration)}</div></div><div class="stat-row"><div class="stat-label">💪 Работа</div><div class="stat-value">${formatTime(avgWork)}</div></div></div>${top3Html}`;
+    c.innerHTML = `<div class="card"><div class="stat-row"><div class="stat-label">📅 Эта неделя</div><div class="stat-value">${week.length} трен.</div></div><div class="stat-row"><div class="stat-label">📅 Этот месяц</div><div class="stat-value">${month.length} трен.</div></div><div class="stat-row"><div class="stat-label">🏆 Найдено</div><div class="stat-value highlight">${items.length}</div></div><div class="stat-row"><div class="stat-label">⏱ Общее время</div><div class="stat-value">${formatTime(Math.floor(totalTime))}</div></div><div class="stat-row"><div class="stat-label">💪 Чистое время</div><div class="stat-value">${formatTime(Math.floor(totalWork))}</div></div>${totalWarmup > 0 ? `<div class="stat-row"><div class="stat-label result-warm-label">🔥 Разминка</div><div class="stat-value">${formatTime(Math.floor(totalWarmup))}</div></div>` : ''}</div><div class="card" style="margin-top:12px;"><div style="font-weight:700; margin-bottom:8px;">📈 В среднем</div><div class="stat-row"><div class="stat-label">⏱ Длительность</div><div class="stat-value">${formatTime(avgDuration)}</div></div><div class="stat-row"><div class="stat-label">💪 Работа</div><div class="stat-value">${formatTime(avgWork)}</div></div></div>${top3Html}`;
     let reps=0, seconds=0, volume=0;
     items.forEach(r=>{volume+=Number(r.totalVolume)||0;const types=ensureExerciseTypesForRecord(r)||[];const indices=getExerciseOriginalIndices(r);(r.exerciseNames||[]).forEach((_,i)=>{if(types[i]!=='reps')return;const sets=r.setResults?.[indices[i]??i];if(!Array.isArray(sets))return;const t=Number(r.exerciseTimes?.[i]);if(t>0){reps+=sets.reduce((a,b)=>a+(Number(b)||0),0);seconds+=t;}});});
     c.innerHTML+=`<div class="card" style="margin-top:12px"><div style="font-weight:700;margin-bottom:8px">📊 Дополнительная статистика</div><div class="stat-row"><div class="stat-label">Повторы (с учётом времени)</div><div class="stat-value">${Math.round(reps)}</div></div><div class="stat-row"><div class="stat-label">Повторов / мин</div><div class="stat-value">${seconds>0?(reps*60/seconds).toFixed(1):'—'}</div></div><div class="stat-row"><div class="stat-label">Тоннаж, кг</div><div class="stat-value">${Math.round(volume)}</div></div></div>`;
