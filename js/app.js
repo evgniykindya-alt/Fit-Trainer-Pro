@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.148';
+const APP_VERSION = '1.2.149';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -3792,9 +3792,9 @@ function renderActivity() {
         }
 
         let planBody = '';
-        if (planStats.missedCount > 0) {
+        if (planStats.total > 0) {
             const missedList = planStats.missedDays.map(d => `<div style="padding:5px 0; font-size:0.85rem;"><span style="color:var(--muted);">• ${escapeHtml(d.dateStr)}</span> · <span style="color:var(--danger);">${escapeHtml((d.names || []).join(', '))}</span></div>`).join('');
-            planBody = `<div class="history-summary-row" style="margin-top:0; padding-top:0; border-top:none;"><div class="history-summary-item"><div class="val" style="color:var(--accent);">${planStats.doneCount}</div><div class="lbl">✅ выполнено</div></div><div class="history-summary-item"><div class="val" style="color:var(--danger);">${planStats.missedCount}</div><div class="lbl">❌ пропущено</div></div>${planStats.total > 0 ? `<div class="history-summary-item"><div class="val">${planStats.pct}%</div><div class="lbl">процент</div></div>` : ''}</div><div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-soft);"><div style="font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;">Пропущено</div>${missedList}</div>`;
+            planBody = `<div class="plan-ring" style="--plan-pct:${planStats.pct}%"><b>${planStats.pct}%</b></div><div class="history-summary-row" style="margin-top:0; padding-top:0; border-top:none;"><div class="history-summary-item"><div class="val" style="color:var(--accent);">${planStats.doneCount}</div><div class="lbl">✅ выполнено</div></div><div class="history-summary-item"><div class="val" style="color:var(--danger);">${planStats.missedCount}</div><div class="lbl">❌ пропущено</div></div>${planStats.total > 0 ? `<div class="history-summary-item"><div class="val">${planStats.pct}%</div><div class="lbl">процент</div></div>` : ''}</div><div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-soft);"><div style="font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;">Пропущено</div>${missedList}</div>`;
         }
 
         const totalBody = `<div class="stat-row"><div class="stat-label">🏆 Всего тренировок</div><div class="stat-value highlight">${DB.history.length}</div></div><div class="stat-row"><div class="stat-label">⏱ Общее время</div><div class="stat-value">${formatTime(Math.floor(totalTime))}</div></div>`;
@@ -6251,7 +6251,7 @@ function restListRows(log, finish = false) {
     let cursor = 0;
     function row(e) {
         const label = e.kind === 'water' ? 'Вода' : e.set > 1 ? 'Отдых · перед подходом ' + e.set : 'Отдых';
-        return `<div class="history-rest-line"><span>${e.kind === 'water' ? '💧' : '🌊'} ${label}</span><span>${formatTime(e.seconds)}</span></div>`;
+        return `<div class="history-rest-line"><span><span class="result-stage-icon" aria-hidden="true">${e.kind === 'water' ? '💧' : '🌊'}</span> ${label}</span><span>${formatTime(e.seconds)}</span></div>`;
     }
     return {
         before(index) { let html=''; while(cursor<entries.length && entries[cursor].index<index) html+=row(entries[cursor++]); return html; },
@@ -6264,9 +6264,9 @@ function resultExerciseRows(takeRest,index,number,name,timeStr,timeColor,sets,we
     const w=Array.isArray(weights)?weights:[];
     const split=takeRest.hasBetween(index);
     const meta=(label,value,color)=>`<div class="result-ex-meta" style="color:${color}">${label}: ${value}</div>`;
-    let html=`<div class="finish-ex-row result-ex-row"><div class="finish-ex-main"><span class="finish-ex-name"><span class="result-ex-number">${number}.</span><span>${escapeHtml(name || 'Упражнение')}</span></span><span class="finish-ex-time" style="color:${timeColor}">${timeStr}</span></div>`;
+    let html=`<div class="finish-ex-row result-ex-row ${!split && values.length ? 'has-reps' : ''}"><div class="finish-ex-main"><span class="finish-ex-name"><span class="result-ex-number">${number}.</span><span>${escapeHtml(name || 'Упражнение')}</span></span><span class="finish-ex-time" style="color:${timeColor}">${timeStr}</span></div>`;
     if (!split) {
-        if(values.length) html+=meta('Подходы',values.join(' / '),'var(--result-reps)');
+        if(values.length) html+=`<div class="result-ex-meta" style="color:var(--result-reps)">↻ ${values.join(' / ')} повт.</div>`;
         if(w.some(v=>v>0)) html+=meta('Вес',w.map(v=>formatWeightVal(v||0)).join(' / '),'var(--warn)');
     }
     html+='</div>';
@@ -8273,7 +8273,7 @@ function validWorkoutFeeling(v) { return Number.isInteger(v) && v >= 0 && v < 5;
 function workoutFeelingBadge(r) { return validWorkoutFeeling(r.feeling) ? ` <span class="workout-feeling-badge" aria-label="${WORKOUT_FEELINGS[r.feeling]}">${WORKOUT_FEELING_EMOJI[r.feeling]}</span>` : ''; }
 function workoutFeelingPanel(r) {
     const v=r.feeling;
-    return `<div class="workout-feeling-panel" data-feeling-id="${Number(r.id)}"><div class="workout-feeling-title">Как прошла тренировка?</div><div class="workout-feeling-options" role="group" aria-label="Самочувствие">${WORKOUT_FEELING_EMOJI.map((e,i)=>`<button type="button" class="workout-feeling-option" aria-label="${WORKOUT_FEELINGS[i]}" aria-pressed="${v===i}" onclick="setWorkoutFeeling(${Number(r.id)},${i})">${e}</button>`).join('')}</div><div class="workout-feeling-caption">${validWorkoutFeeling(v)?WORKOUT_FEELINGS[v]:'Оценка необязательна'}</div>${validWorkoutFeeling(v)?`<button type="button" class="workout-feeling-clear" onclick="setWorkoutFeeling(${Number(r.id)},null)">Убрать оценку</button>`:''}</div>`;
+    return `<div class="workout-feeling-panel" data-feeling-id="${Number(r.id)}"><div class="workout-feeling-title">Как прошла тренировка?</div><div class="workout-feeling-options" role="group" aria-label="Самочувствие">${WORKOUT_FEELING_EMOJI.map((e,i)=>`<button type="button" class="workout-feeling-option" aria-label="${WORKOUT_FEELINGS[i]}" aria-pressed="${v===i}" onclick="setWorkoutFeeling(${Number(r.id)},${v===i?'null':i})">${e}</button>`).join('')}</div><div class="workout-feeling-caption">${validWorkoutFeeling(v)?WORKOUT_FEELINGS[v]:'Оценка необязательна'}</div></div>`;
 }
 const feelingSaving = new Set();
 async function setWorkoutFeeling(id,value) {
@@ -8291,7 +8291,7 @@ async function setWorkoutFeeling(id,value) {
 function workoutFeelingActivity(rows) {
     const rated=rows.filter(r=>validWorkoutFeeling(r.feeling)).sort((a,b)=>new Date(b.startTime)-new Date(a.startTime));
     if(!rated.length)return '<p class="activity-empty">Пока нет оценок тренировок.</p>';
-    return `<div class="workout-feeling-options">${WORKOUT_FEELING_EMOJI.map((e,i)=>`<div class="workout-feeling-count" aria-label="${WORKOUT_FEELINGS[i]}">${e}<small>${rated.filter(r=>r.feeling===i).length}</small></div>`).join('')}</div><div class="act-muted">Оценено: ${rated.length} из ${rows.length}</div>${rated.slice(0,10).map(r=>`<div class="stat-row"><span>${escapeHtml(r.workoutName||'Тренировка')} · ${formatShortDate(new Date(r.startTime))}</span><b>${WORKOUT_FEELING_EMOJI[r.feeling]}</b></div>`).join('')}`;
+    return `<div class="workout-feeling-options">${WORKOUT_FEELING_EMOJI.map((e,i)=>`<div class="workout-feeling-count" aria-label="${WORKOUT_FEELINGS[i]}">${e}<span class="feeling-meter"><i style="height:${rated.filter(r=>r.feeling===i).length/rated.length*100}%"></i></span><small>${rated.filter(r=>r.feeling===i).length}</small></div>`).join('')}</div><div class="act-muted">Оценено: ${rated.length} из ${rows.length}</div>${rated.slice(0,10).map(r=>`<div class="stat-row"><span>${escapeHtml(r.workoutName||'Тренировка')} · ${formatShortDate(new Date(r.startTime))}</span><b>${WORKOUT_FEELING_EMOJI[r.feeling]}</b></div>`).join('')}`;
 }
 
 async function showFinishScreen() {
@@ -8476,7 +8476,7 @@ async function showFinishScreen() {
                 <div class="stat-row"><div class="stat-label">⏱ Длительность</div><div class="stat-value">${formatTime(totalDuration)}</div></div>
                 <div class="stat-row"><div class="stat-label">💪 Работа</div><div class="stat-value highlight">${formatTime(runState.totalWorkTime)}</div></div>
                 ${Array.isArray(record.restLog) && !record.restLogPartial ? `<div class="stat-row"><div class="stat-label">🌊 Отдых</div><div class="stat-value" style="color:var(--blue)">${formatTime(restSummary(record.restLog).total)}</div></div>` : ''}
-                ${(runState.warmupSeconds || 0) > 0 ? `<div class="stat-row"><div class="stat-label">🔥 Разминка</div><div class="stat-value">${formatTime(runState.warmupSeconds)}</div></div>` : ''}
+                ${(runState.warmupSeconds || 0) > 0 ? `<div class="stat-row"><div class="stat-label">🔥 Разминка</div><div class="stat-value" style="color:var(--warn)">${formatTime(runState.warmupSeconds)}</div></div>` : ''}
             </div>
             <details class="finish-ex-stats">
                 <summary>📈 Статистика по упражнениям</summary>
@@ -8723,11 +8723,13 @@ function renderHistoryList() {
     const totalWork = items.reduce((s, r) => s + (r.workTime || 0), 0);
     const totalDuration = items.reduce((s, r) => s + (r.totalDuration || 0), 0);
     const totalWarmup = items.reduce((s, r) => s + (r.warmupSeconds || 0), 0);
+    const knownRest = items.filter(r=>Array.isArray(r.restLog)&&!r.restLogPartial);
+    const totalRest = knownRest.reduce((sum,r)=>sum+restSummary(r.restLog).total,0);
     const volumes = new Map(items.map(r => [r, getRecordVolume(r)]));
     const totalVolume = [...volumes.values()].reduce((s, v) => s + v, 0);
     const workoutIds = new Set(DB.workouts.map(w => w.id));
     let limitWarn = '';
-    const summaryHtml = `<div class="history-summary-card"><div class="history-summary-title">Найдено</div><div class="history-summary-big">${items.length}</div><div class="history-summary-big-sub">${pluralWorkouts(items.length)}</div><div class="history-summary-row"><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalDuration))}</div><div class="lbl">⏱ общее</div></div><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWork))}</div><div class="lbl">💪 работа</div></div>${totalVolume > 0 ? `<div class="history-summary-item"><div class="val">${formatWeightVal(totalVolume)}</div><div class="lbl">📦 тоннаж</div></div>` : ''}${totalWarmup > 0 ? `<div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWarmup))}</div><div class="lbl">🔥 разминка</div></div>` : ''}</div>${limitWarn}</div>`;
+    const summaryHtml = `<div class="history-summary-card"><div class="history-summary-title">Найдено</div><div class="history-summary-big">${items.length}</div><div class="history-summary-big-sub">${pluralWorkouts(items.length)}</div><div class="history-summary-row"><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalDuration))}</div><div class="lbl">⏱ общее</div></div><div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWork))}</div><div class="lbl">💪 работа</div></div>${totalVolume > 0 ? `<div class="history-summary-item"><div class="val">${formatWeightVal(totalVolume)}</div><div class="lbl">📦 тоннаж</div></div>` : ''}${totalWarmup > 0 ? `<div class="history-summary-item"><div class="val">${formatTime(Math.floor(totalWarmup))}</div><div class="lbl">🔥 разминка</div></div>` : ''}</div>${knownRest.length?`<div class="history-rest-coverage">Отдых: ${formatTime(totalRest)}${knownRest.length<items.length?` · данные ${knownRest.length} из ${items.length}`:""}</div>`:""}${limitWarn}</div>`;
     if (items.length === 0) { c.innerHTML = summaryHtml + '<div class="empty-state"><span class="icon">🔍</span><div class="title">Ничего не найдено</div></div>'; return; }
     const sorted = [...items].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
     const grouped = new Map();
@@ -8746,7 +8748,7 @@ function renderHistoryList() {
         const vol = volumes.get(r);
         const volPart = vol > 0 ? ` · 📦 ${formatWeightVal(vol)}` : '';
         return `<div class="swipe-container" data-history-id="${r.id}"><button class="swipe-delete-btn" data-delete-id="${r.id}">🗑 Удалить</button><div class="history-card" onclick="openHistoryItemDetail(${r.id})">
-            <div class="history-top"><div class="history-info"><div class="name">${escapeHtml(r.workoutName)}${r.isDeload ? ' 🏷' : ''}${workoutFeelingBadge(r)}</div><div class="stats">${formatDate(new Date(r.startTime))} · ${formatTime(r.totalDuration)} · 💪 ${formatTime(r.workTime)}${volPart}${hasWarmup ? ' · 🔥 ' + formatTime(r.warmupSeconds) : ''}</div></div><div class="history-actions">${wExists ? `<button class="icon-btn" onclick="event.stopPropagation(); repeatLastWorkout(${r.workoutId})" title="Повторить" aria-label="Повторить">▶</button>` : ''}<button class="icon-btn" onclick="event.stopPropagation(); shareResult(${r.id})" title="Поделиться" aria-label="Поделиться">📤</button><button class="icon-btn delete" onclick="event.stopPropagation(); deleteHistoryRecord(${r.id})" title="Удалить" aria-label="Удалить">🗑</button></div></div>
+            <div class="history-top"><div class="history-info"><div class="name">${escapeHtml(r.workoutName)}${r.isDeload ? ' 🏷' : ''}${workoutFeelingBadge(r)}</div><div class="stats">${formatDate(new Date(r.startTime))} · ${formatTime(r.totalDuration)}</div><div class="history-metrics"><span class="metric-work">💪 ${formatTime(r.workTime)}</span>${Array.isArray(r.restLog)&&!r.restLogPartial?`<span class="metric-rest">🌊 ${formatTime(restSummary(r.restLog).total)}</span>`:""}${hasWarmup?`<span class="metric-warm">🔥 ${formatTime(r.warmupSeconds)}</span>`:""}${volPart}</div></div><div class="history-actions">${wExists ? `<button class="icon-btn" onclick="event.stopPropagation(); repeatLastWorkout(${r.workoutId})" title="Повторить" aria-label="Повторить">▶</button>` : ''}<button class="icon-btn" onclick="event.stopPropagation(); shareResult(${r.id})" title="Поделиться" aria-label="Поделиться">📤</button><button class="icon-btn delete" onclick="event.stopPropagation(); deleteHistoryRecord(${r.id})" title="Удалить" aria-label="Удалить">🗑</button></div></div>
             ${r.workoutNote ? `<div style="background:var(--primary-soft); border-left:3px solid var(--primary); border-radius:10px; padding:10px 12px; font-size:0.85rem;">📝 ${escapeHtml(r.workoutNote)}</div>` : ''}
         </div></div>`;
     }).join('');
@@ -8808,7 +8810,7 @@ function openHistoryItemDetail(id) {
     const wExists = r.workoutId && DB.workouts.find(w => w.id === r.workoutId);
     const ov = document.createElement('div');
     ov.className = 'notif-side-overlay';
-    ov.innerHTML = `<div class="notif-side-sheet" style="max-height: 85vh;">
+    ov.innerHTML = `<div class="notif-side-sheet result-history-sheet" style="max-height: 85vh;">
         <div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div>
         <h2 class="sheet-title">${escapeHtml(r.workoutName)}</h2>
         <div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right: 4px;">
@@ -9007,7 +9009,7 @@ function renderHistoryPrograms() {
         ? DB.settings.historyProgramCollapsed : (DB.settings.historyProgramCollapsed = {});
     const total = doneCount + missedCount;
     const pct = total > 0 ? Math.round(doneCount / total * 100) : 0;
-    const summaryHtml = `<div class="history-summary-card"><div class="history-summary-title">Выполнение программ</div><div class="history-summary-row" style="margin-top:0; padding-top:0; border-top:none;"><div class="history-summary-item"><div class="val" style="color:var(--accent);">${doneCount}</div><div class="lbl">✅ выполнено</div></div><div class="history-summary-item"><div class="val" style="color:var(--danger);">${missedCount}</div><div class="lbl">❌ пропущено</div></div>${total > 0 ? `<div class="history-summary-item"><div class="val">${pct}%</div><div class="lbl">процент</div></div>` : ''}</div></div>`;
+    const summaryHtml = `<div class="history-summary-card"><div class="history-summary-title">Выполнение программ</div>${total?`<div class="plan-ring" style="--plan-pct:${pct}%"><b>${pct}%</b></div>`:""}<div class="history-summary-row" style="margin-top:0; padding-top:0; border-top:none;"><div class="history-summary-item"><div class="val" style="color:var(--accent);">${doneCount}</div><div class="lbl">✅ выполнено</div></div><div class="history-summary-item"><div class="val" style="color:var(--danger);">${missedCount}</div><div class="lbl">❌ пропущено</div></div>${total > 0 ? `<div class="history-summary-item"><div class="val">${pct}%</div><div class="lbl">процент</div></div>` : ''}</div></div>`;
 
     const groupsHtml = programGroups.map(group => {
         const p = group.program;
@@ -9037,7 +9039,7 @@ function renderHistoryPrograms() {
             return `<section class="card program-history-day ${dayCollapsed ? 'collapsed' : ''}"><button type="button" class="program-history-day-header" onclick="toggleHistoryProgramDay('${dayGroupKey}')"><span class="program-history-day-title">${dateStr}</span>${counter}<span class="program-history-day-chevron"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="${dayCollapsed ? '6 9 12 15 18 9' : '18 15 12 9 6 15'}"/></svg></span></button><div class="program-history-day-body" style="${dayCollapsed ? 'display:none;' : ''}">${itemsHtml}</div></section>`;
         }).join('');
         const weekCount = (p.weeks || []).length;
-        return `<section class="card history-program-group ${programCollapsed ? 'collapsed' : ''}"><button type="button" class="history-program-group-header" onclick="toggleHistoryProgramGroup('${group.programKey}')"><span class="history-program-group-main"><strong>📅 ${escapeHtml(p.name || 'Без названия')}</strong><span>${weekCount} нед. · ${pDone} выполнено · ${pMissed} пропущено</span></span><span class="history-program-group-progress">${pPct}%</span><span class="program-history-day-chevron"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="${programCollapsed ? '6 9 12 15 18 9' : '18 15 12 9 6 15'}"/></svg></span></button><div class="history-program-group-body" style="${programCollapsed ? 'display:none;' : ''}"><div class="history-program-group-track"><span style="width:${pPct}%"></span></div>${daysHtml}</div></section>`;
+        return `<section class="card history-program-group ${programCollapsed ? 'collapsed' : ''}"><button type="button" class="history-program-group-header" onclick="toggleHistoryProgramGroup('${group.programKey}')"><span class="history-program-group-main"><strong>📅 ${escapeHtml(p.name || 'Без названия')}</strong><span>${weekCount} нед. · ${pDone} выполнено · ${pMissed} пропущено</span></span><span class="history-program-group-progress">${pPct}%</span><span class="program-history-day-chevron"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="${programCollapsed ? '6 9 12 15 18 9' : '18 15 12 9 6 15'}"/></svg></span></button><div class="history-program-group-body" style="${programCollapsed ? 'display:none;' : ''}"><div class="history-program-group-track" style="--missed:${pTotal?100-pPct:0}%"><span style="width:${pPct}%"></span></div>${daysHtml}</div></section>`;
     }).join('');
 
     window.__historyProgramDayKeys = dayKeys;
