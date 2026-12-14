@@ -3125,3 +3125,30 @@ body:not([data-appearance="glass"]):not([data-appearance="native"]):not([data-ap
 
 
 .workout-feeling-panel{padding:14px 0;border-top:1px solid var(--border-soft);text-align:center;min-width:0}.workout-feeling-title{font-weight:700;margin-bottom:10px}.workout-feeling-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.workout-feeling-option{border:1px solid var(--border-soft);border-radius:14px;background:var(--card-2);font-size:clamp(20px,6vw,30px);padding:8px 0;min-width:0;cursor:pointer;transition:transform .15s,background .15s}.workout-feeling-option[aria-pressed=true]{border-color:var(--accent);background:var(--primary-soft);transform:scale(1.05)}.workout-feeling-caption,.workout-feeling-clear{font-size:.8rem;color:var(--muted);margin-top:8px}.workout-feeling-clear{background:none;border:0;text-decoration:underline;cursor:pointer}.workout-feeling-count{text-align:center;font-size:1.4rem}.workout-feeling-count small{display:block;color:var(--muted);font-size:.8rem}.workout-feeling-badge{white-space:nowrap}@media(prefers-reduced-motion:reduce){.workout-feeling-option{transition:none}}
+/* 149: result surfaces only; live workout and navigation untouched. */
+#screen-history .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;overflow:visible}
+#screen-history .tabs .tab{min-width:0;padding:12px 2px;font-size:clamp(.65rem,2.9vw,.88rem);white-space:nowrap;text-align:center}
+#screen-history .history-summary-row,.result-history-sheet .history-summary-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.result-history-sheet .history-summary-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+#screen-history .history-summary-item,.result-history-sheet .history-summary-item{min-width:0;background:var(--card-2);border:1px solid var(--border-soft);border-radius:14px;padding:12px 4px;justify-content:center}
+#screen-history .history-summary-item .val,.result-history-sheet .history-summary-item .val{font-size:clamp(.85rem,4vw,1.15rem);overflow-wrap:anywhere}
+#screen-history .history-summary-item .lbl,.result-history-sheet .history-summary-item .lbl{font-size:.65rem;letter-spacing:0}
+.history-rest-coverage{color:var(--blue);font-size:.8rem;margin-top:10px}
+.history-metrics{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.8rem;font-variant-numeric:tabular-nums;margin-top:6px}
+.metric-work{color:var(--accent)}.metric-rest{color:var(--blue)}.metric-warm{color:var(--warn)}
+#screen-history .history-group-body{padding:8px;gap:8px}
+#screen-history .history-card .history-top{flex-wrap:wrap;gap:10px}
+#screen-history .history-card .history-info{flex:1 1 100%;min-width:0}
+#screen-history .history-card .history-actions{display:flex;justify-content:flex-end;gap:8px;width:100%}
+#screen-history .record-item{padding:14px;gap:10px;align-items:center}.record-item .value{font-variant-numeric:tabular-nums}
+#screen-history .history-program-group-track{background:linear-gradient(to left,var(--danger) var(--missed,0%),var(--card-2) 0)}
+#screen-history .program-history-day-body{gap:8px}.program-history-entry{overflow-wrap:anywhere}
+#phase-finish .finish-card .stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#phase-finish .finish-card .stat-row{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 4px;background:var(--card-2);border:1px solid var(--border-soft);border-radius:14px;min-width:0}
+#phase-finish .finish-card .stat-label{font-size:.78rem;color:var(--muted);text-align:center}#phase-finish .finish-card .stat-value{font-size:1.25rem;font-variant-numeric:tabular-nums}
+#screen-run #phase-finish .stage-finish-art{width:72px}#phase-finish .finish-title{font-size:clamp(1.15rem,5vw,1.55rem)}
+.result-ex-row{position:relative;padding:12px 0}.result-ex-row.has-reps .finish-ex-main{display:contents}.result-ex-row.has-reps{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center}.result-ex-row.has-reps .finish-ex-name{grid-column:1/-1}.result-ex-row.has-reps .finish-ex-time{grid-column:2;grid-row:2}.result-ex-row.has-reps .result-ex-meta{grid-column:1;grid-row:2;margin:0}.result-ex-row.has-reps .result-ex-meta+.result-ex-meta{grid-row:3;grid-column:1/-1}.result-ex-row .finish-ex-name{color:var(--text);font-weight:600}.result-stage-icon{opacity:.78}
+.workout-feeling-panel{border:1px solid var(--border-soft);border-radius:18px;padding:14px 10px;margin:10px 0;overflow:hidden}.workout-feeling-option{width:100%;min-width:0;box-sizing:border-box;line-height:1.3;font-size:clamp(18px,5vw,27px);padding:10px 0}.workout-feeling-option[aria-pressed=true]{transform:none;box-shadow:inset 0 0 0 1px var(--accent)}
+.feeling-meter{display:flex;align-items:flex-end;width:12px;height:40px;border-radius:8px;background:var(--card-2);margin:8px auto;overflow:hidden}.feeling-meter i{display:block;width:100%;background:var(--accent);border-radius:8px}.workout-feeling-count:first-child .feeling-meter i{background:var(--danger)}
+#activity-content .activity-card:not(.dragging):not(.ft-dragging){border:1px solid var(--border-soft);padding:14px;min-width:0}#activity-content .activity-card-title{font-size:1rem}#activity-content .activity-kpis>div{border:1px solid var(--border-soft);min-width:0;overflow-wrap:anywhere}#activity-content .activity-tabs button{min-width:0;font-size:clamp(.65rem,2.8vw,.9rem)}#activity-content .activity-card .history-summary-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#activity-content .history-summary-item{min-width:0}#activity-content .history-summary-item .lbl{font-size:.65rem;letter-spacing:0}
+.plan-ring{width:112px;height:112px;margin:12px auto;display:grid;place-items:center;border-radius:50%;background:conic-gradient(var(--accent) var(--plan-pct),var(--danger) 0)}.plan-ring b{display:grid;place-items:center;width:92px;height:92px;border-radius:50%;background:var(--card);color:var(--accent);font-size:1.55rem;font-variant-numeric:tabular-nums}
