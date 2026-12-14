@@ -3234,3 +3234,12 @@ button.home-plan-name {background:none;border:0;padding:0;text-align:left;color:
 #screen-run .timer-ring-wrap.countdown-wrap{width:220px;height:220px}
 #screen-run .timer-ring-wrap .big-timer{font-size:3.2rem;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.055em;font-weight:600;inset:24% 0 0;padding:0;box-sizing:border-box}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run :is(#work-timer,#warmup-timer,#rest-timer,#countdown-timer){inset:24% 0 0;padding:0;font-size:3.2rem;line-height:1}
+
+/* 1.2.160: alternating side bends and coordinated overhead arm raises. */
+#phase-warmup .warmup-bend{animation:ftWarmBend160 8s ease-in-out infinite}
+#phase-warmup .warmup-arm-left,#phase-warmup .warmup-arm-right{transform-origin:0px 0px;animation-duration:8s;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
+#phase-warmup .warmup-arm-left{animation-name:ftWarmLeft160}
+#phase-warmup .warmup-arm-right{animation-name:ftWarmRight160}
+@keyframes ftWarmBend160{0%,25%,50%,75%,100%{transform:rotate(0deg)}12.5%{transform:rotate(-12deg)}37.5%{transform:rotate(12deg)}}
+@keyframes ftWarmLeft160{0%,25%,50%,100%{transform:rotate(0deg)}12.5%,75%{transform:rotate(110deg)}37.5%{transform:rotate(35deg)}}
+@keyframes ftWarmRight160{0%,25%,50%,100%{transform:rotate(0deg)}12.5%{transform:rotate(-35deg)}37.5%,75%{transform:rotate(-110deg)}}
