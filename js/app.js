@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.152';
+const APP_VERSION = '1.2.153';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -3555,55 +3555,20 @@ function renderHomeTodayBanner() {
     const banner = document.getElementById('home-today-banner');
     if (!banner) return;
     try {
-        const todayKey = getTodayKey(), todayDate = new Date(), todayDateKey = formatDateKey(todayDate);
-        const todays=planSlots(todayDate).filter(t=>t.workout&&!t.cancelled);
-        const pending=todays.filter(t=>getPlanStatus(t.wid,todayDate,t.occurrence).status==='pending');
-        if(!todays.length){banner.style.display=isRestDate(todayDate)?'block':'none';banner.innerHTML='<div class="card">🌿 Сегодня день отдыха</div>';return;}
-        if (pending.length === 0) {
-            const isCollapsed = !!DB.settings.homePlanCollapsed;
-            const icon = isCollapsed
-                ? '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" style="stroke:var(--muted);"><polyline points="6 9 12 15 18 9"/></svg>'
-                : '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" style="stroke:var(--muted);"><polyline points="18 15 12 9 6 15"/></svg>';
-            banner.style.display = 'block';
-            banner.innerHTML = `<div class="card" style="border:1px solid var(--accent); padding: 12px 16px; margin-bottom: 10px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleHomePlan()">
-                    <div>
-                        <div style="color:var(--accent); font-size:0.85rem; margin-bottom:4px; text-transform:uppercase; letter-spacing:1px; font-weight:600;">🎉 Всё по плану!</div>
-                        <div style="color:var(--muted); font-size:0.85rem;">${todays.length} ${pluralWorkouts(todays.length)} выполнено</div>
-                    </div>
-                    <button class="icon-toggle-btn" style="width:32px; height:32px; border:none; background:transparent;">${icon}</button>
-                </div>
-            </div>`;
-            return;
-        }
-        if (homeSelectedExerciseIndex >= pending.length) homeSelectedExerciseIndex = 0;
-        if (homeSelectedExerciseIndex < 0) homeSelectedExerciseIndex = pending.length - 1;
-        const current = pending[homeSelectedExerciseIndex];
-        const currentWorkout = current.workout;
-        const showArrows = pending.length > 1;
-        const deloadBadge = current.isDeload ? `<div style="color:var(--warn); font-size:0.78rem; font-weight:700; text-align:center; margin-bottom:8px;">🏷 РАЗГРУЗОЧНЫЙ ДЕНЬ</div>` : '';
-        const isCollapsed = !!DB.settings.homePlanCollapsed;
-        const icon = isCollapsed
-            ? '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" style="stroke:var(--text);"><polyline points="6 9 12 15 18 9"/></svg>'
-            : '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" style="stroke:var(--text);"><polyline points="18 15 12 9 6 15"/></svg>';
-        
-        banner.style.display = 'block';
-        banner.innerHTML = `<div class="home-hero" style="margin-top:0;">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
-                <div class="subtitle home-plan-caption" style="margin-bottom:0;"><span>📅 ${DAY_NAMES_FULL[todayKey]} ·</span> <span>Тренировка ${homeSelectedExerciseIndex + 1} из ${pending.length}</span></div>
-                <button class="icon-toggle-btn" onclick="toggleHomePlan()" style="border:none; background:transparent; padding:0; width:auto; height:auto;">${icon}</button>
-            </div>
-            <div style="display: ${isCollapsed ? 'none' : 'block'};">
-                ${deloadBadge}
-                <div class="home-title-row" style="margin-top:10px;">
-                    ${showArrows ? `<button class="home-nav-arrow" onclick="cycleHomeExercise(-1)" aria-label="Предыдущее упражнение">‹</button>` : `<div class="home-nav-spacer"></div>`}
-                    <div class="title">${escapeHtml(currentWorkout.name)}</div>
-                    ${showArrows ? `<button class="home-nav-arrow" onclick="cycleHomeExercise(1)" aria-label="Следующее упражнение">›</button>` : `<div class="home-nav-spacer"></div>`}
-                </div>
-                <button class="btn accent" onclick="startWorkout(${currentWorkout.id}, ${!!current.isDeload})" style="margin:0;">▶ Начать</button>
-            </div>
-        </div>`;
-    } catch(e) { banner.style.display = 'none'; }
+        const date = new Date();
+        const rows = planSlots(date).filter(t=>t.workout&&!t.cancelled).map(t=>({...t,...getPlanStatus(t.wid,date,t.index,t.program.id)}));
+        const rest = !rows.length && isRestDate(date);
+        banner.style.display = rows.length || rest ? 'block' : 'none';
+        if (!rows.length && !rest) { banner.innerHTML=''; return; }
+        const done = rows.filter(t=>t.status==='done').length;
+        const pending = rows.filter(t=>t.status==='pending');
+        const pct = rows.length ? Math.round(done/rows.length*100) : 0;
+        const collapsed = !!DB.settings.homePlanCollapsed;
+        banner.innerHTML = `<section class="card home-plan-modern">
+          <div class="home-plan-head"><div><div class="home-section-title">📅 Программа на сегодня</div><div class="home-plan-muted">${DAY_NAMES_FULL[getTodayKey()]}${rows.length?' · '+done+' из '+rows.length:''}</div></div><button class="icon-toggle-btn home-collapse" onclick="toggleHomePlan()" aria-label="${collapsed?'Развернуть':'Свернуть'}" aria-expanded="${!collapsed}">${_quickStartToggleIcon(collapsed)}</button></div>
+          ${collapsed?'':rest?'<div class="home-plan-muted">🌿 Сегодня день отдыха</div>':`<div class="home-plan-progress"><div><div class="home-plan-muted">Выполнение плана</div><strong>${pct}%</strong><div class="home-plan-muted">${pending.length?'Осталось: '+pending.length:'Все тренировки выполнены'}</div></div><svg viewBox="0 0 80 80" class="home-plan-ring" aria-hidden="true"><circle cx="40" cy="40" r="32" fill="none" stroke="var(--border-soft)" stroke-width="7"/><circle cx="40" cy="40" r="32" fill="none" stroke="var(--accent)" stroke-width="7" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 40 40)"/><text x="40" y="45" text-anchor="middle" fill="var(--accent)" font-size="16" font-weight="700">${done}/${rows.length}</text></svg></div><div class="home-plan-list">${rows.map(t=>`<div class="home-plan-row ${t===pending[0]?'home-plan-next':''}"><span class="home-plan-status ${t.status==='done'?'done':''}">${t.status==='done'?'✓':t===pending[0]?'▶':'○'}</span><div class="home-plan-name"><b>${escapeHtml(t.workout.name)}</b><small>${t.status==='done'?'Выполнено · '+t.time:t===pending[0]?'Следующая тренировка':'Ожидает'}${t.isDeload?' · Разгрузка':''}</small></div>${t.status==='pending'?`<button class="home-plan-play" aria-label="Начать тренировку" onclick="startWorkout(${t.workout.id},${!!t.isDeload})">▶</button>`:''}</div>`).join('')}</div>`}
+        </section>`;
+    } catch(e) { console.error('[home plan]',e); banner.style.display='none'; }
 }
 function cycleHomeExercise(dir) {
     try {
@@ -10533,8 +10498,10 @@ function initFitHomeOrder(){
     const order=Array.isArray(DB.settings.homeMenuOrder)?DB.settings.homeMenuOrder:[];
     const rows=[...grid.children];const saved=order.map(id=>rows.find(el=>el.dataset.homeId===id)).filter(Boolean);
     const merged=order.some(id=>banners.some(b=>b.id===id))?[...saved,...rows.filter(el=>!saved.includes(el))]:[...rows.filter(el=>banners.some(b=>b.id===el.dataset.homeId)),...saved,...rows.filter(el=>!saved.includes(el)&&!banners.some(b=>b.id===el.dataset.homeId))];
-    merged.forEach(el=>grid.append(el));applyHomeMenuVisibility();
-    bindFitReorder(grid,'.ft-home-item',(from,to)=>{const rows=[...grid.children];rows.splice(to,0,rows.splice(from,1)[0]);rows.forEach(el=>grid.append(el));DB.settings.homeMenuOrder=rows.map(el=>el.dataset.homeId);saveDB('settings');},true);
+    const topIds=new Set(banners.map(b=>b.id));
+    const top=merged.filter(el=>topIds.has(el.dataset.homeId)), bottom=merged.filter(el=>!topIds.has(el.dataset.homeId));
+    [...top,...bottom].forEach(el=>grid.append(el));applyHomeMenuVisibility();
+    bindFitReorder(grid,'.ft-home-item',(from,to)=>{const rows=[...grid.children];if(topIds.has(rows[from].dataset.homeId)!==topIds.has(rows[to].dataset.homeId))return;rows.splice(to,0,rows.splice(from,1)[0]);rows.forEach(el=>grid.append(el));DB.settings.homeMenuOrder=rows.map(el=>el.dataset.homeId);saveDB('settings');},true);
 }
 // Home order is initialized after storage hydration.
 
