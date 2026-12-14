@@ -3212,3 +3212,13 @@ body:not([data-appearance="glass"]):not([data-appearance="native"]):not([data-ap
 #screen-home #quick-start-body .menu-btn>.icon {flex:none;width:34px;height:34px;margin:0;display:grid;place-items:center;}
 #screen-home #quick-start-body .menu-btn>div {min-width:0;overflow-wrap:anywhere;}
 #screen-home #quick-start-body .menu-btn .sub {font-size:.69rem;line-height:1.25;}
+/* Home plan: neutral pending rows, interactive details and consistent theme tiles. */
+button.home-plan-name {background:none;border:0;padding:0;text-align:left;color:var(--text);font:inherit;min-height:44px;cursor:pointer;user-select:none;-webkit-user-select:none;}
+.home-plan-next .home-plan-name small {color:var(--accent);}
+.home-preview-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px;}
+.home-preview-grid>div {display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:76px;padding:8px;border:1px solid var(--border-soft);border-radius:14px;background:var(--card-2);}
+.home-preview-grid strong {color:var(--accent);font-size:1.15rem;}
+.home-preview-grid small {color:var(--muted);font-size:.75rem;}
+.home-plan-preview {max-height:85vh;}
+.home-plan-preview .sheet-scroll-area {min-height:0;overflow-y:auto;}
+.home-preview-list .preview-exercise {margin-bottom:6px;}
