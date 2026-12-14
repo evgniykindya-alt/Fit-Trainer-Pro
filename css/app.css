@@ -3171,3 +3171,10 @@ body:not([data-appearance="glass"]):not([data-appearance="native"]):not([data-ap
 #screen-history .history-card .history-actions{width:auto;gap:4px;align-self:center}
 #screen-history .history-card .history-actions .icon-btn{width:32px;height:36px}
 @media(max-width:350px){#screen-history .history-card .history-actions .icon-btn{width:28px}#screen-history .history-card .history-top{gap:4px}}
+
+/* 1.2.151: frozen undo timer and non-shrinking history content. */
+#screen-run.stage-undo-hold #work-timer {color:var(--warn)!important}
+#screen-run.stage-undo-hold #phase-work .stage-symbol {animation-play-state:paused}
+.result-history-sheet .sheet-scroll-area {min-height:0; flex:1 1 auto;}
+.result-history-sheet .sheet-scroll-area > * {flex-shrink:0;}
+.result-history-sheet .workout-feeling-panel {height:auto; min-height:max-content; overflow:visible; box-sizing:border-box;}
