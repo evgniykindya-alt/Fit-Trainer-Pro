@@ -3226,11 +3226,13 @@ button.home-plan-name {background:none;border:0;padding:0;text-align:left;color:
 .ft-undo-progress{position:absolute;bottom:0;left:0;height:3px;width:100%;background:var(--accent);transform-origin:left;animation:ftUndoDrain var(--undo-duration,3000ms) linear forwards;pointer-events:none}
 @keyframes ftUndoDrain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 
-/* 1.2.157: compact flat ribbon stretch, inherits the existing timer color. */
-#phase-warmup .warmup-ribbon-body{transform-origin:0px 8px;animation:ftRibbonStretch 4s ease-in-out infinite}
-#phase-warmup .warmup-ribbon-arms{transform-origin:0px -7px;animation:ftRibbonArms 4s ease-in-out infinite}
+/* 1.2.158: flowing ribbon stretch, independent arms and orbit. */
+#phase-warmup .warmup-ribbon-body{transform-origin:0px 10px;animation:ftRibbonStretch 4s ease-in-out infinite}
+#phase-warmup .warmup-ribbon-arm-left{transform-origin:0px -8px;animation:ftRibbonLeft 4s ease-in-out infinite}
+#phase-warmup .warmup-ribbon-arm-right{transform-origin:4px -8px;animation:ftRibbonRight 4s ease-in-out infinite}
 #phase-warmup .warmup-ribbon-orbit{transform-origin:0px 8px;animation:ftRibbonOrbit 4s ease-in-out infinite}
 #phase-warmup .warmup-stretch .stage-symbol{filter:none!important}
-@keyframes ftRibbonStretch{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
-@keyframes ftRibbonArms{0%,100%{transform:scaleY(.65)}50%{transform:scaleY(1.15)}}
-@keyframes ftRibbonOrbit{0%,100%{transform:rotate(-12deg) scaleY(.8)}50%{transform:rotate(12deg) scaleY(1.1)}}
+@keyframes ftRibbonStretch{0%,100%{transform:rotate(-7deg) skewX(-5deg)}50%{transform:rotate(8deg) skewX(8deg)}}
+@keyframes ftRibbonLeft{0%,100%{transform:rotate(-25deg)}45%{transform:rotate(58deg)}70%{transform:rotate(20deg)}}
+@keyframes ftRibbonRight{0%,100%{transform:rotate(25deg)}45%{transform:rotate(-52deg)}70%{transform:rotate(-15deg)}}
+@keyframes ftRibbonOrbit{0%,100%{transform:rotate(-14deg) scaleY(.65)}50%{transform:rotate(12deg) scaleY(1.15)}}
