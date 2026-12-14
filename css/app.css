@@ -3152,3 +3152,22 @@ body:not([data-appearance="glass"]):not([data-appearance="native"]):not([data-ap
 .feeling-meter{display:flex;align-items:flex-end;width:12px;height:40px;border-radius:8px;background:var(--card-2);margin:8px auto;overflow:hidden}.feeling-meter i{display:block;width:100%;background:var(--accent);border-radius:8px}.workout-feeling-count:first-child .feeling-meter i{background:var(--danger)}
 #activity-content .activity-card:not(.dragging):not(.ft-dragging){border:1px solid var(--border-soft);padding:14px;min-width:0}#activity-content .activity-card-title{font-size:1rem}#activity-content .activity-kpis>div{border:1px solid var(--border-soft);min-width:0;overflow-wrap:anywhere}#activity-content .activity-tabs button{min-width:0;font-size:clamp(.65rem,2.8vw,.9rem)}#activity-content .activity-card .history-summary-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#activity-content .history-summary-item{min-width:0}#activity-content .history-summary-item .lbl{font-size:.65rem;letter-spacing:0}
 .plan-ring{width:112px;height:112px;margin:12px auto;display:grid;place-items:center;border-radius:50%;background:conic-gradient(var(--accent) var(--plan-pct),var(--danger) 0)}.plan-ring b{display:grid;place-items:center;width:92px;height:92px;border-radius:50%;background:var(--card);color:var(--accent);font-size:1.55rem;font-variant-numeric:tabular-nums}
+/* 150: aligned result tiles and semantic glyph colors, scoped to results. */
+.result-history-sheet .history-summary-row,#screen-history .history-summary-row,#phase-finish .finish-card .stats-grid{align-items:stretch;grid-auto-rows:1fr}
+.result-history-sheet .history-summary-item,#screen-history .history-summary-item,#phase-finish .finish-card .stat-row{box-sizing:border-box;height:100%;min-height:72px;margin:0}
+.result-history-sheet .history-summary-item .lbl{font-size:clamp(.53rem,2.2vw,.65rem);white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:2px}
+.result-history-sheet .history-summary-item .lbl .ft-ui-glyph{flex:none;width:.9em;height:.9em}
+:is(#screen-history,.result-history-sheet,#phase-finish) .result-rest-label .ft-ui-glyph{--ft-glyph-color:var(--blue)}
+:is(#screen-history,.result-history-sheet,#phase-finish) .result-warm-label .ft-ui-glyph{--ft-glyph-color:var(--warn)}
+.history-metrics .metric-rest .ft-ui-glyph{--ft-glyph-color:var(--blue)}
+.history-metrics .metric-warm .ft-ui-glyph{--ft-glyph-color:var(--warn)}
+.history-rest-line .result-stage-icon{opacity:1;color:var(--blue)}
+.history-rest-line .result-stage-icon .ft-ui-glyph{--ft-glyph-color:var(--blue);opacity:.78}
+.result-dumbbell .ft-ui-glyph{--ft-glyph-color:var(--result-reps)}
+.result-ex-row.has-reps .finish-ex-name{grid-column:1;grid-row:1}
+.result-ex-row.has-reps .finish-ex-time{grid-column:2;grid-row:1;align-self:start}
+#screen-history .history-card .history-top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px}
+#screen-history .history-card .history-info{min-width:0}
+#screen-history .history-card .history-actions{width:auto;gap:4px;align-self:center}
+#screen-history .history-card .history-actions .icon-btn{width:32px;height:36px}
+@media(max-width:350px){#screen-history .history-card .history-actions .icon-btn{width:28px}#screen-history .history-card .history-top{gap:4px}}
