@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.154';
+const APP_VERSION = '1.2.155';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -361,7 +361,7 @@ function showToast(text, duration = 2500) {
         setTimeout(() => { try { t.remove(); } catch(e) {} }, duration);
     } catch(e) {}
 }
-function showUndoToast(text, onUndo, duration = 8000) {
+function showUndoToast(text, onUndo, duration = 5000) {
     try {
         const t = document.createElement('div');
         t.className = 'ft-toast';
@@ -372,6 +372,9 @@ function showUndoToast(text, onUndo, duration = 8000) {
         btn.textContent = 'Отменить';
         btn.style.cssText = 'background:transparent;border:none;color:var(--accent);font-weight:700;font-size:0.9rem;cursor:pointer;padding:4px 8px;white-space:nowrap;';
         t.appendChild(btn);
+        t.classList.add('ft-undo-toast');
+        t.style.setProperty('--undo-duration', duration + 'ms');
+        const bar = document.createElement('i'); bar.className = 'ft-undo-progress'; t.appendChild(bar);
         getToastContainer().appendChild(t);
         let removed = false;
         const remove = () => { if (removed) return; removed = true; try { t.remove(); } catch(e) {} };
@@ -379,6 +382,31 @@ function showUndoToast(text, onUndo, duration = 8000) {
         setTimeout(remove, duration);
         return t;
     } catch(e) {}
+}
+
+function restoreDeletedRows(key, order, removed) {
+    const current = DB[key];
+    for (const row of removed) {
+        if (current.some(x => x.id === row.id)) continue;
+        const pos = order.findIndex(x => x.id === row.id);
+        const next = order.slice(pos + 1).find(x => current.some(y => y.id === x.id));
+        const prev = order.slice(0, pos).reverse().find(x => current.some(y => y.id === x.id));
+        const at = next ? current.findIndex(x => x.id === next.id) : prev ? current.findIndex(x => x.id === prev.id) + 1 : Math.min(pos, current.length);
+        current.splice(at, 0, row);
+    }
+}
+let pendingRunDiscard = false;
+async function confirmRunDiscardWindow(saved) {
+    if (!saved || pendingRunDiscard) return false;
+    pendingRunDiscard = true;
+    try {
+        const commit = await new Promise(resolve => {
+            showUndoToast('Отмена тренировки', () => resolve(false), 5000);
+            setTimeout(() => resolve(true), 5000);
+        });
+        const current = loadSavedRunState();
+        return commit && !runState && !!current && current.startTime === saved.startTime && current.workoutId === saved.workoutId;
+    } finally { pendingRunDiscard = false; }
 }
 
 const Storage = {
@@ -2518,6 +2546,7 @@ async function notifHide(key,btn) {
     notifRemember(getActiveNotifications());
     DB.settings.notifHidden = DB.settings.notifHidden || {};
     DB.settings.notifHidden[key] = Date.now();
+    if (n.type === 'plan') showUndoToast('Плановая тренировка отменена', () => { delete DB.settings.cancelledPlans[key]; delete DB.settings.notifHidden[key]; saveDB('settings'); renderHomeTodayBanner(); renderPrograms(); refreshNotifCenter(); });
     saveDB('settings'); logNotifHistory({key,type:n?.type==='plan'?'cancel':'dismiss'});
     btn.closest('.notif-side-overlay')?.remove(); updateNotifGrabber(); openNotifCenter();
 }
@@ -2621,6 +2650,7 @@ function notifStartPlan(workoutId, btn, isDeload) {
     startWorkout(workoutId, !!isDeload);
 }
 function notifOpenResume(btn) {
+    if (pendingRunDiscard) return;
     const ov = btn.closest('.notif-side-overlay');
     if (ov) { ov.remove(); updateNotifGrabber(); }
     const saved = loadSavedRunState();
@@ -2632,7 +2662,7 @@ function notifOpenResume(btn) {
     restoreRunState(saved);
 }
 async function notifCancelResume(btn,key) {
-    if (btn.disabled) return;
+    if (btn.disabled || pendingRunDiscard) return;
     const saved = loadSavedRunState();
     if (!saved) return;
     const identity = 'resume-' + String(saved.startTime || saved.workoutId);
@@ -2644,6 +2674,7 @@ async function notifCancelResume(btn,key) {
     if (!ok) return;
     const current = loadSavedRunState();
     if (!current || 'resume-' + String(current.startTime || current.workoutId) !== identity) return;
+    if (!await confirmRunDiscardWindow(current)) return;
     notifRemember(getActiveNotifications());
     logNotifHistory({key:identity,type:'cancel'});
     if (DB.settings.dismissedUntil) delete DB.settings.dismissedUntil[identity];
@@ -2706,12 +2737,14 @@ async function clearNotifHistory(btn) {
     if(btn.disabled) return; btn.disabled=true;
     const ok=await customConfirm('Удалить всю историю уведомлений?',{title:'Очистить историю',okText:'Очистить',danger:true});
     if(!ok){btn.disabled=false;return;}
+    const oldHistory = notifArchive().slice();
+    const oldKeys = {...DB.settings.notifClearedKeys};
     const keys=DB.settings.notifClearedKeys ||= {};
     [...notifArchive(),...getActiveNotifications()].forEach(n=>keys[n.key]=Date.now());
     saveDB('settings');
     if (!await writeAuxLog('ft_notif_history', [])) {btn.disabled=false;showToast('Не удалось очистить историю');return;}
     document.getElementById('notif-history-overlay')?.remove();
-    showNotifHistory(); showToast('История уведомлений очищена');
+    showNotifHistory(); showUndoToast('История уведомлений очищена', async () => { DB.settings.notifClearedKeys = oldKeys; saveDB('settings'); const current = notifArchive(); await writeAuxLog('ft_notif_history', [...oldHistory.filter(x=>!current.some(y=>y.key===x.key)), ...current]); document.getElementById('notif-history-overlay')?.remove(); showNotifHistory(); });
 }
 
 async function offerResumeSavedSession() {
@@ -2740,6 +2773,7 @@ async function offerResumeSavedSession() {
     updateNotifGrabber();
 }
 function restoreRunState(saved) {
+    if (pendingRunDiscard) return;
     const source = saved.workoutSnapshot || DB.workouts.find(w => String(w.id) === String(saved.workoutId));
     let workout = source ? JSON.parse(JSON.stringify(source)) : null;
     if (!workout || !FTCore.workoutValid(workout) || !FTRunJournal.validSnapshot(saved, workout)) { showToast('⚠️ Не удалось восстановить тренировку: сохранённые данные некорректны', 6000); return; }
@@ -4516,10 +4550,11 @@ function saveMeasurementGoalValue(metricKey) {
 }
 function removeMeasurementGoal(metricKey) {
     if (!DB.settings.measurementGoals) return;
+    const old = DB.settings.measurementGoals[metricKey];
     delete DB.settings.measurementGoals[metricKey];
     saveDB('settings');
     renderMeasurements();
-    showToast('Цель убрана');
+    showUndoToast('Цель убрана', () => { if (old !== undefined && DB.settings.measurementGoals[metricKey] === undefined) { DB.settings.measurementGoals[metricKey] = old; saveDB('settings'); renderMeasurements(); } });
 }
 function toggleMeasurementGoalPanel() {
     DB.settings.measurementGoalCollapsed = !DB.settings.measurementGoalCollapsed;
@@ -4726,7 +4761,7 @@ async function deleteMeasurement(id) {
     DB.measurements.splice(idx, 1);
     saveDB('measurements');
     renderMeasurements();
-    showUndoToast('Замер удалён', () => { DB.measurements.splice(idx, 0, removed); saveDB('measurements'); renderMeasurements(); showToast('Восстановлено'); });
+    showUndoToast('Замер удалён', () => { if (!DB.measurements.some(x => x.id === removed.id)) DB.measurements.splice(idx, 0, removed); saveDB('measurements'); renderMeasurements(); showToast('Восстановлено'); });
 }
 
 function renderWorkoutsList() {
@@ -4798,7 +4833,7 @@ async function deleteWorkoutById(id) {
     const removed = DB.workouts[idx];
     DB.workouts.splice(idx, 1);
     saveDB('workouts'); renderWorkoutsList();
-    showUndoToast('Тренировка удалена', () => { DB.workouts.splice(idx, 0, removed); saveDB('workouts'); renderWorkoutsList(); showToast('Восстановлено'); });
+    showUndoToast('Тренировка удалена', () => { if (!DB.workouts.some(x => x.id === removed.id)) DB.workouts.splice(idx, 0, removed); saveDB('workouts'); renderWorkoutsList(); showToast('Восстановлено'); });
 }
 
 function openGlobalSettingsFrom(screenId) {
@@ -4822,12 +4857,13 @@ async function deleteSelectedWorkouts() {
     const ids = [...workoutsSelectedIds];
     if (ids.length === 0) return;
     if (!await customConfirm(`Удалить ${ids.length} тренировок?`, { danger: true, okText: 'Удалить' })) return;
+    const originalOrder = DB.workouts.slice();
     const removed = [];
     DB.workouts = DB.workouts.filter(w => { if (workoutsSelectedIds.has(w.id)) { removed.push(w); return false; } return true; });
     saveDB('workouts');
     workoutsSelectionMode = false; workoutsSelectedIds = new Set();
     renderWorkoutsList();
-    showUndoToast(`Удалено ${removed.length} тренировок`, () => { DB.workouts.push(...removed); saveDB('workouts'); renderWorkoutsList(); showToast('Восстановлено'); });
+    showUndoToast(`Удалено ${removed.length} тренировок`, () => { restoreDeletedRows("workouts", originalOrder, removed); saveDB('workouts'); renderWorkoutsList(); showToast('Восстановлено'); });
 }
 async function deleteAllWorkouts() {
     if (DB.workouts.length === 0) { showToast('Нет тренировок'); return; }
@@ -4835,7 +4871,7 @@ async function deleteAllWorkouts() {
     const backup = [...DB.workouts];
     DB.workouts = [];
     saveDB('workouts'); renderWorkoutsList();
-    showUndoToast(`Удалено ${backup.length} тренировок`, () => { DB.workouts = backup; saveDB('workouts'); renderWorkoutsList(); showToast('Восстановлено'); });
+    showUndoToast(`Удалено ${backup.length} тренировок`, () => { restoreDeletedRows("workouts", backup, backup); saveDB('workouts'); renderWorkoutsList(); showToast('Восстановлено'); });
 }
 
 function openTemplatesActions() {
@@ -4856,12 +4892,13 @@ async function deleteSelectedTemplates() {
     const ids = [...templatesSelectedIds];
     if (ids.length === 0) return;
     if (!await customConfirm(`Удалить ${ids.length} шаблонов?`, { danger: true, okText: 'Удалить' })) return;
+    const originalOrder = DB.templates.slice();
     const removed = [];
     DB.templates = DB.templates.filter(t => { if (templatesSelectedIds.has(t.id)) { removed.push(t); return false; } return true; });
     saveDB('templates');
     templatesSelectionMode = false; templatesSelectedIds = new Set();
     renderTemplates();
-    showUndoToast(`Удалено ${removed.length} шаблонов`, () => { DB.templates.push(...removed); saveDB('templates'); renderTemplates(); showToast('Восстановлено'); });
+    showUndoToast(`Удалено ${removed.length} шаблонов`, () => { restoreDeletedRows("templates", originalOrder, removed); saveDB('templates'); renderTemplates(); showToast('Восстановлено'); });
 }
 async function deleteAllTemplates() {
     if (DB.templates.length === 0) return;
@@ -4869,7 +4906,7 @@ async function deleteAllTemplates() {
     const backup = [...DB.templates];
     DB.templates = [];
     saveDB('templates'); renderTemplates();
-    showUndoToast(`Удалено ${backup.length} шаблонов`, () => { DB.templates = backup; saveDB('templates'); renderTemplates(); showToast('Восстановлено'); });
+    showUndoToast(`Удалено ${backup.length} шаблонов`, () => { restoreDeletedRows("templates", backup, backup); saveDB('templates'); renderTemplates(); showToast('Восстановлено'); });
 }
 
 function openProgramsActions() {
@@ -4888,12 +4925,13 @@ async function deleteSelectedPrograms() {
     const ids = [...programsSelectedIds];
     if (ids.length === 0) return;
     if (!await customConfirm(`Удалить ${ids.length} программ?`, { danger: true, okText: 'Удалить' })) return;
+    const originalOrder = DB.programs.slice();
     const removed = [];
     DB.programs = DB.programs.filter(p => { if (programsSelectedIds.has(p.id)) { removed.push(p); return false; } return true; });
     saveDB('programs');
     programsSelectionMode = false; programsSelectedIds = new Set();
     renderPrograms();
-    showUndoToast(`Удалено ${removed.length} программ`, () => { DB.programs.push(...removed); saveDB('programs'); renderPrograms(); showToast('Восстановлено'); });
+    showUndoToast(`Удалено ${removed.length} программ`, () => { restoreDeletedRows("programs", originalOrder, removed); saveDB('programs'); renderPrograms(); showToast('Восстановлено'); });
 }
 async function deleteAllPrograms() {
     if (DB.programs.length === 0) return;
@@ -4901,7 +4939,7 @@ async function deleteAllPrograms() {
     const backup = [...DB.programs];
     DB.programs = [];
     saveDB('programs'); renderPrograms();
-    showUndoToast(`Удалено ${backup.length} программ`, () => { DB.programs = backup; saveDB('programs'); renderPrograms(); showToast('Восстановлено'); });
+    showUndoToast(`Удалено ${backup.length} программ`, () => { restoreDeletedRows("programs", backup, backup); saveDB('programs'); renderPrograms(); showToast('Восстановлено'); });
 }
 
 function toggleMeasureSection(secKey) {
@@ -4961,12 +4999,13 @@ async function deleteSelectedMeasurements() {
     const ids = [...measurementsSelectedIds];
     if (ids.length === 0) return;
     if (!await customConfirm(`Удалить ${ids.length} замеров?`, { danger: true, okText: 'Удалить' })) return;
+    const originalOrder = DB.measurements.slice();
     const removed = [];
     DB.measurements = DB.measurements.filter(m => { if (measurementsSelectedIds.has(m.id)) { removed.push(m); return false; } return true; });
     saveDB('measurements');
     measurementsSelectionMode = false; measurementsSelectedIds = new Set();
     renderMeasurements();
-    showUndoToast(`Удалено ${removed.length} замеров`, () => { DB.measurements.push(...removed); saveDB('measurements'); renderMeasurements(); showToast('Восстановлено'); });
+    showUndoToast(`Удалено ${removed.length} замеров`, () => { restoreDeletedRows("measurements", originalOrder, removed); saveDB('measurements'); renderMeasurements(); showToast('Восстановлено'); });
 }
 async function deleteAllMeasurements() {
     if (DB.measurements.length === 0) return;
@@ -4974,7 +5013,7 @@ async function deleteAllMeasurements() {
     const backup = [...DB.measurements];
     DB.measurements = [];
     saveDB('measurements'); renderMeasurements();
-    showUndoToast(`Удалено ${backup.length} замеров`, () => { DB.measurements = backup; saveDB('measurements'); renderMeasurements(); showToast('Восстановлено'); });
+    showUndoToast(`Удалено ${backup.length} замеров`, () => { restoreDeletedRows("measurements", backup, backup); saveDB('measurements'); renderMeasurements(); showToast('Восстановлено'); });
 }
 
 function programWeekDayKey(week,date) {
@@ -5261,15 +5300,16 @@ async function deleteWeek(idx) {
         const hasData = programWeekHasContent(w);
         if (hasData) {
             const ok = await customConfirm(
-                'В этой неделе есть запланированные тренировки.\n\nВсе данные этой недели будут удалены безвозвратно.',
+                'В этой неделе есть запланированные тренировки.\n\nДанные недели будут удалены. Отменить удаление можно в течение 5 секунд.',
                 { title: 'Удалить неделю?', danger: true, okText: '🗑 Удалить', cancelText: 'Отмена' }
             );
             if (!ok) return;
         }
         try { if (w && w.startDate && collapsedWeeks) delete collapsedWeeks[w.startDate]; } catch(e) {}
+        const owner = editorProgram;
         editorProgram.weeks.splice(idx, 1);
         renderProgramWeeksList();
-        showToast(hasData ? 'Неделя удалена' : 'Пустая неделя удалена');
+        showUndoToast('Неделя удалена', () => { if (editorProgram !== owner || !document.getElementById('screen-program-editor')?.classList.contains('active')) return; owner.weeks.splice(idx, 0, w); renderProgramWeeksList(); });
     } catch (e) {
         console.error('[deleteWeek]', e);
         showToast('Не удалось удалить неделю');
@@ -5381,7 +5421,7 @@ function toggleDayDeload(weekIdx, dayKey, checked) {
     w.deloadDays[dayKey] = !!checked; if(checked && w.restDays){w.restDays[dayKey]=false;const box=document.getElementById("day-rest-checkbox");if(box)box.checked=false;}
 }
 function addDayWorkout(weekIdx, dayKey, workoutId) { const w = editorProgram.weeks[weekIdx]; if (!w) return; if (!w.days[dayKey]) w.days[dayKey] = []; w.days[dayKey].push(workoutId); if(w.restDays)w.restDays[dayKey]=false; const box=document.getElementById("day-rest-checkbox");if(box)box.checked=false; refreshDayEditor(weekIdx, dayKey); }
-function removeDayWorkout(weekIdx, dayKey, idx) { const w = editorProgram.weeks[weekIdx]; if (!w || !w.days[dayKey]) return; if(w.days[dayKey].some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){showToast("Сначала восстановите отменённые тренировки");return;} w.days[dayKey].splice(idx, 1); if (w.days[dayKey].length === 0 && w.deloadDays && w.deloadDays[dayKey]) { w.deloadDays[dayKey] = false; } refreshDayEditor(weekIdx, dayKey); }
+function removeDayWorkout(weekIdx, dayKey, idx) { const w = editorProgram.weeks[weekIdx]; if (!w || !w.days[dayKey]) return; if(w.days[dayKey].some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){showToast("Сначала восстановите отменённые тренировки");return;} const arr = w.days[dayKey], oldDeload = w.deloadDays?.[dayKey], removed = arr.splice(idx, 1); if (!removed.length) return; showUndoToast('Тренировка удалена из дня', () => { if (!editorProgram?.weeks.includes(w) || w.days[dayKey] !== arr) return; arr.splice(Math.min(idx, arr.length), 0, removed[0]); if (w.deloadDays) w.deloadDays[dayKey] = oldDeload; if (document.getElementById('day-editor-overlay')) refreshDayEditor(weekIdx, dayKey); else renderProgramWeeksList(); }); if (w.days[dayKey].length === 0 && w.deloadDays && w.deloadDays[dayKey]) { w.deloadDays[dayKey] = false; } refreshDayEditor(weekIdx, dayKey); }
 function moveDayWorkout(weekIdx, dayKey, idx, dir) { const w = editorProgram.weeks[weekIdx]; if (!w || !w.days[dayKey]) return; const arr = w.days[dayKey]; if(arr.some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){showToast("Сначала восстановите отменённые тренировки для изменения порядка");return;} const j = idx + dir; if (j < 0 || j >= arr.length) return; [arr[idx], arr[j]] = [arr[j], arr[idx]]; refreshDayEditor(weekIdx, dayKey); }
 function closeDayEditor() { const o = document.getElementById('day-editor-overlay'); if (o) o.remove(); renderProgramWeeksList(); }
 function saveProgram() {
@@ -5416,7 +5456,7 @@ async function deleteProgram() {
         saveDB('programs');
         showScreen('screen-programs');
         showUndoToast('Программа удалена', () => {
-            DB.programs.splice(idx, 0, removed);
+            if (!DB.programs.some(x => x.id === removed.id)) DB.programs.splice(idx, 0, removed);
             saveDB('programs');
             renderPrograms();
             showToast('Восстановлено');
@@ -5445,7 +5485,7 @@ async function deleteProgramById(id) {
         saveDB('programs');
         renderPrograms();
         showUndoToast('Программа удалена', () => {
-            DB.programs.splice(idx, 0, removed);
+            if (!DB.programs.some(x => x.id === removed.id)) DB.programs.splice(idx, 0, removed);
             saveDB('programs');
             renderPrograms();
             showToast('Восстановлено');
@@ -5537,7 +5577,7 @@ async function deleteTemplate(id) {
     const removed = DB.templates[idx];
     DB.templates.splice(idx, 1);
     saveDB('templates'); renderTemplates();
-    showUndoToast('Шаблон удалён', () => { DB.templates.splice(idx, 0, removed); saveDB('templates'); renderTemplates(); showToast('Восстановлено'); });
+    showUndoToast('Шаблон удалён', () => { if (!DB.templates.some(x => x.id === removed.id)) DB.templates.splice(idx, 0, removed); saveDB('templates'); renderTemplates(); showToast('Восстановлено'); });
 }
 async function hideBuiltinTemplate(id) {
     if (!await customConfirm('Скрыть шаблон?', { danger: true, okText: '👁‍🗨 Скрыть' })) return;
@@ -5982,7 +6022,7 @@ function updateElement(i, f, v) {
         else if (typeof editorExercises[i].duration !== 'number' || editorExercises[i].duration < 5) editorExercises[i].duration = 180;
     }
 }
-function removeElement(i) { if (liveEditor && i <= liveEditor.session.index) { showToast("Нельзя удалить текущий или выполненный элемент"); return; } editorExercises.splice(i, 1); collapsedEditorElements = {}; allEditorCollapsed = false; updateCollapseAllBtn(); renderEditorExercises(); }
+function removeElement(i) { if (liveEditor && i <= liveEditor.session.index) { showToast("Нельзя удалить текущий или выполненный элемент"); return; } const arr = editorExercises; const removed = arr.splice(i, 1)[0]; if (!removed) return; showUndoToast('Элемент удалён', () => { if (editorExercises !== arr || !document.getElementById('screen-editor')?.classList.contains('active')) return; arr.splice(Math.min(i, arr.length), 0, removed); renderEditorExercises(); }); collapsedEditorElements = {}; allEditorCollapsed = false; updateCollapseAllBtn(); renderEditorExercises(); }
 function moveElement(i, d) {
     const j = i + d;
     if (j < 0 || j >= editorExercises.length) return;
@@ -6090,13 +6130,13 @@ async function deleteWorkout() {
         const removed = DB.templates[idx];
         DB.templates.splice(idx, 1); saveDB('templates');
         showScreen('screen-templates');
-        showUndoToast('Шаблон удалён', () => { DB.templates.splice(idx, 0, removed); saveDB('templates'); renderTemplates(); showToast('Восстановлено'); });
+        showUndoToast('Шаблон удалён', () => { if (!DB.templates.some(x => x.id === removed.id)) DB.templates.splice(idx, 0, removed); saveDB('templates'); renderTemplates(); showToast('Восстановлено'); });
     } else {
         const idx = DB.workouts.findIndex(w => w.id === editingId); if (idx < 0) return;
         const removed = DB.workouts[idx];
         DB.workouts.splice(idx, 1); saveDB('workouts');
         showScreen('screen-workouts');
-        showUndoToast('Тренировка удалена', () => { DB.workouts.splice(idx, 0, removed); saveDB('workouts'); renderWorkoutsList(); showToast('Восстановлено'); });
+        showUndoToast('Тренировка удалена', () => { if (!DB.workouts.some(x => x.id === removed.id)) DB.workouts.splice(idx, 0, removed); saveDB('workouts'); renderWorkoutsList(); showToast('Восстановлено'); });
     }
 }
 function exportCurrentWorkout() {
@@ -6443,7 +6483,7 @@ function restNextDetails(el, setNo = 1) {
 let startWorkoutInProgress = false;
 async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
     if (importStaging) { showToast("Дождитесь окончания импорта"); return; }
-    if (startWorkoutInProgress) return;
+    if (startWorkoutInProgress || pendingRunDiscard) return;
     // Clear stuck finish / orphan state (same reliability as 1.2.1)
     if (typeof ensureNoStuckRunState === 'function') ensureNoStuckRunState();
     if (runState && runState.phase === 'finish') { if (runState._finishSaving) return; runState = null; }
@@ -6470,6 +6510,7 @@ async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
                 const choice = await showStartNewConfirm(saved, age);
                 if (choice === 'resume') { restoreRunState(saved); return; }
                 else if (choice === 'new') {
+                    if (!await confirmRunDiscardWindow(saved)) return;
                     if (runState) { stopTickInterval(); stopRestAlarm(); stopExerciseAlarm(); releaseWakeLock(); runState = null; }
                     clearSavedRunState(); disableExitProtection();
                     showToast('▶ Новая тренировка');
@@ -8046,7 +8087,7 @@ function getQuickStartWorkoutSettings() {
 }
 
 async function quickStartPreset(type) {
-    if (importStaging || startWorkoutInProgress) return;
+    if (importStaging || startWorkoutInProgress || pendingRunDiscard) return;
     startWorkoutInProgress = true;
     try {
     ensureNoStuckRunState();
@@ -8066,7 +8107,7 @@ async function quickStartPreset(type) {
         const age = saved.savedAt ? ` (${formatAge(ageSec)})` : '';
         const choice = await showStartNewConfirm(saved, age);
         if (choice === 'resume') { restoreRunState(saved); return; }
-        if (choice === 'new') { clearSavedRunState(); disableExitProtection(); showToast('▶ Новая тренировка'); }
+        if (choice === 'new') { if (!await confirmRunDiscardWindow(saved)) return; clearSavedRunState(); disableExitProtection(); showToast('▶ Новая тренировка'); }
         else { return; }
     }
 
@@ -8254,6 +8295,7 @@ async function startCustomQuickTimer() {
         const choice = await showStartNewConfirm(saved, '');
         if (choice === 'resume') { restoreRunState(saved); return; }
         if (choice !== 'new' || importStaging || isWorkoutActive()) return;
+        if (!await confirmRunDiscardWindow(saved)) return;
         clearSavedRunState();
     }
     startTempWorkout(workout);
@@ -8665,13 +8707,14 @@ async function deleteSelectedHistory() {
     const ids = [...historySelectedIds];
     if (ids.length === 0) return;
     if (!await customConfirm(`Удалить ${ids.length} записей?`, { danger: true, okText: 'Удалить' })) return;
+    const originalOrder = DB.history.slice();
     const removed = [];
     const confirmedIds = new Set(ids);
     DB.history = DB.history.filter(r => { if (confirmedIds.has(r.id)) { removed.push(r); return false; } return true; });
     saveDB('history');
     historySelectionMode = false; historySelectedIds = new Set();
     renderHistory();
-    showUndoToast(`Удалено ${removed.length} записей`, () => { DB.history.push(...removed); saveDB('history'); renderHistory(); showToast('Восстановлено'); });
+    showUndoToast(`Удалено ${removed.length} записей`, () => { restoreDeletedRows("history", originalOrder, removed); saveDB('history'); renderHistory(); showToast('Восстановлено'); });
 }
 function setHistoryGroupMode(mode) {
     if (!['day', 'week', 'month'].includes(mode)) return;
@@ -9356,6 +9399,7 @@ function exportCSV() {
 }
 async function resetAllSettings() {
     if (!await customConfirm('Сбросить все настройки к значениям по умолчанию?\nТренировки, программы и история останутся.', { danger: true, okText: '↺ Сбросить' })) return;
+    const oldSettings = DB.settings;
     DB.settings = {
         wakeLock: false, countdown: false, resetCountdown: false, smartProgression: true, smartPlateau: true, smartDecline: true, smartRest: true, defaultAutoStart: true, continuousBeep: false, overtimeStopwatch: false, finalWarnSeconds: 5,
         workoutSettingsPriority: 'workout',
@@ -9377,7 +9421,7 @@ async function resetAllSettings() {
     saveDB('settings');
     applyTheme(); applyFontSize(); applyCompactWorkouts(); applyHomeMenuVisibility();
     renderSettings();
-    showToast('↺ Настройки сброшены');
+    showUndoToast('Настройки сброшены', () => { DB.settings = oldSettings; saveDB('settings'); applyTheme(); applyFontSize(); applyCompactWorkouts(); applyHomeMenuVisibility(); renderSettings(); });
 }
 function showErrorLog() {
     const log = readStoredArray('ft_error_log');
@@ -9389,7 +9433,7 @@ function showErrorLog() {
     setupSideSwipe(ov.querySelector('.notif-side-sheet'), ov);
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
 }
-async function clearErrorLog() { if (!await writeAuxLog('ft_error_log', [])) return; closeTopSheet(); updateErrorLogInfo(); showToast('Лог очищен'); }
+async function clearErrorLog() { const backup = readStoredArray('ft_error_log').slice(); if (!await writeAuxLog('ft_error_log', [])) return; closeTopSheet(); updateErrorLogInfo(); showUndoToast('Лог очищен', async () => { await writeAuxLog('ft_error_log', [...backup, ...readStoredArray('ft_error_log')]); updateErrorLogInfo(); }); }
 function updateErrorLogInfo() {
     const el = document.getElementById('error-log-info');
     if (!el) return;
@@ -10435,26 +10479,18 @@ async function cancelWorkout() {
     saveRunState();
     const ok = await customConfirm('Отменить тренировку?\n\nДанные НЕ сохранятся в историю.', { title: 'Отменить тренировку', okText: '✕ Отменить', cancelText: 'Продолжить', danger: true });
     if (!ok || runState !== session || session.phase === 'finish') return;
-    stopTickInterval();
-    if (runState.countdownInterval) clearInterval(runState.countdownInterval);
-    stopRestAlarm(); stopExerciseAlarm(); releaseWakeLock();
-    clearSavedRunState(); disableExitProtection();
-    try { finishExerciseInProgress = false; } catch(e) {}
-    try { skipExerciseInProgress = false; } catch(e) {}
-    try {
-        askRepsBusy = false;
-        while (askRepsQueue.length) {
-            const q = askRepsQueue.shift();
-            try { if (q && typeof q.resolve === 'function') q.resolve(null); } catch(err) {}
-        }
-        document.querySelectorAll('.notif-side-overlay[data-ft-ask-dialog="1"]').forEach(ov => {
-            try { if (typeof ov._ftOnDismiss === 'function') ov._ftOnDismiss(); else ov.remove(); } catch(err) {}
-        });
-    } catch(e) {}
-    const origin = runState?.returnOrigin;
-    runState = null;
+    const origin = session.returnOrigin;
+    pauseRunForSettings();
+    saveRunState();
+    forceClearRunState(true);
     goAfterRunEnd(origin);
-    showToast('❌ Тренировка отменена');
+    const saved = loadSavedRunState();
+    if (await confirmRunDiscardWindow(saved)) {
+        clearSavedRunState(); updateNotifGrabber(); renderHomeTodayBanner();
+        showToast('Тренировка отменена');
+    } else if (saved && !runState && loadSavedRunState()?.startTime === saved.startTime) {
+        restoreRunState(loadSavedRunState());
+    }
 }
 
 window.addEventListener('load', async () => {
