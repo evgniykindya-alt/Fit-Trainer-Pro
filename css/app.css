@@ -3222,3 +3222,6 @@ button.home-plan-name {background:none;border:0;padding:0;text-align:left;color:
 .home-plan-preview {max-height:85vh;}
 .home-plan-preview .sheet-scroll-area {min-height:0;overflow-y:auto;}
 .home-preview-list .preview-exercise {margin-bottom:6px;}
+.ft-undo-toast{position:relative;overflow:hidden;padding-bottom:15px!important}
+.ft-undo-progress{position:absolute;bottom:0;left:0;height:3px;width:100%;background:var(--accent);transform-origin:left;animation:ftUndoDrain var(--undo-duration,5000ms) linear forwards;pointer-events:none}
+@keyframes ftUndoDrain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
