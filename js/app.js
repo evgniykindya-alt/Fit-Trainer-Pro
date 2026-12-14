@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.153';
+const APP_VERSION = '1.2.154';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -3551,6 +3551,31 @@ function toggleHomePlan() {
     renderHomeTodayBanner();
 }
 
+// A saved unfinished session is assigned to the first outstanding occurrence only.
+function homePlanActiveRow(rows, session) {
+    if (!session || !['ready','work','rest','countdown','warmup'].includes(session.phase)) return null;
+    return rows.find(t=>t.status==='pending' && String(t.wid)===String(session.workoutId ?? session.workout?.id)) || null;
+}
+function homePlanSession() { return isWorkoutActive() ? runState : loadSavedRunState(); }
+function resumeHomePlan(id) {
+    if (isWorkoutActive() && String(runState.workout.id)===String(id)) { showScreen('screen-run'); renderRun(); return; }
+    const saved=loadSavedRunState();
+    if (saved && String(saved.workoutId)===String(id) && homePlanActiveRow([{wid:id,status:'pending'}],saved)) restoreRunState(saved);
+    else renderHomeTodayBanner();
+}
+function openHomePlanPreview(id, deload, recordId, active) {
+    const w=DB.workouts.find(x=>x.id===id); if(!w)return;
+    if(recordId!=null){openHistoryItemDetail(recordId);return;}
+    const exercises=w.exercises.filter(e=>e?.kind==='exercise');
+    const sets=exercises.reduce((n,e)=>n+(e.type==='sets'?(Number(e.setsCount)||3):1),0);
+    const last=DB.history.filter(r=>r.workoutId===id).sort((a,b)=>new Date(b.startTime)-new Date(a.startTime))[0];
+    const ov=document.createElement('div');ov.className='notif-side-overlay home-plan-preview-overlay';
+    const stats=[['Упражнения',exercises.length],['Подходы',sets],['Длительность','≈ '+Math.round(estimateWorkoutDuration(w)/60)+' мин'],['Последний раз',last?new Date(last.startTime).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'—']];
+    ov.innerHTML=`<div class="notif-side-sheet home-plan-preview" role="dialog" aria-modal="true" aria-label="Информация о тренировке"><h2 class="sheet-title">${escapeHtml(w.name)}</h2><div class="sheet-scroll-area"><div class="home-preview-grid">${stats.map(([label,value])=>`<div><strong>${escapeHtml(String(value))}</strong><small>${label}</small></div>`).join('')}</div>${deload?'<p class="home-plan-muted">Разгрузочный день · показатели до снижения нагрузки</p>':''}<div class="home-preview-list">${renderPreviewElements(w.exercises)}</div></div><button class="btn accent" data-start>${active?'▶ Продолжить':'▶ Начать тренировку'}</button><button class="btn ghost" data-close>Закрыть</button></div>`;
+    document.body.appendChild(ov);const close=()=>ov.remove();
+    ov.querySelector('[data-close]').onclick=close;ov.querySelector('[data-start]').onclick=()=>{close();if(active)resumeHomePlan(id);else startWorkout(id,deload);};
+    ov.addEventListener('click',e=>{if(e.target===ov)close();});
+}
 function renderHomeTodayBanner() {
     const banner = document.getElementById('home-today-banner');
     if (!banner) return;
@@ -3562,11 +3587,12 @@ function renderHomeTodayBanner() {
         if (!rows.length && !rest) { banner.innerHTML=''; return; }
         const done = rows.filter(t=>t.status==='done').length;
         const pending = rows.filter(t=>t.status==='pending');
+        const activeRow = homePlanActiveRow(rows,homePlanSession());
         const pct = rows.length ? Math.round(done/rows.length*100) : 0;
         const collapsed = !!DB.settings.homePlanCollapsed;
         banner.innerHTML = `<section class="card home-plan-modern">
           <div class="home-plan-head"><div><div class="home-section-title">📅 Программа на сегодня</div><div class="home-plan-muted">${DAY_NAMES_FULL[getTodayKey()]}${rows.length?' · '+done+' из '+rows.length:''}</div></div><button class="icon-toggle-btn home-collapse" onclick="toggleHomePlan()" aria-label="${collapsed?'Развернуть':'Свернуть'}" aria-expanded="${!collapsed}">${_quickStartToggleIcon(collapsed)}</button></div>
-          ${collapsed?'':rest?'<div class="home-plan-muted">🌿 Сегодня день отдыха</div>':`<div class="home-plan-progress"><div><div class="home-plan-muted">Выполнение плана</div><strong>${pct}%</strong><div class="home-plan-muted">${pending.length?'Осталось: '+pending.length:'Все тренировки выполнены'}</div></div><svg viewBox="0 0 80 80" class="home-plan-ring" aria-hidden="true"><circle cx="40" cy="40" r="32" fill="none" stroke="var(--border-soft)" stroke-width="7"/><circle cx="40" cy="40" r="32" fill="none" stroke="var(--accent)" stroke-width="7" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 40 40)"/><text x="40" y="45" text-anchor="middle" fill="var(--accent)" font-size="16" font-weight="700">${done}/${rows.length}</text></svg></div><div class="home-plan-list">${rows.map(t=>`<div class="home-plan-row ${t===pending[0]?'home-plan-next':''}"><span class="home-plan-status ${t.status==='done'?'done':''}">${t.status==='done'?'✓':t===pending[0]?'▶':'○'}</span><div class="home-plan-name"><b>${escapeHtml(t.workout.name)}</b><small>${t.status==='done'?'Выполнено · '+t.time:t===pending[0]?'Следующая тренировка':'Ожидает'}${t.isDeload?' · Разгрузка':''}</small></div>${t.status==='pending'?`<button class="home-plan-play" aria-label="Начать тренировку" onclick="startWorkout(${t.workout.id},${!!t.isDeload})">▶</button>`:''}</div>`).join('')}</div>`}
+          ${collapsed?'':rest?'<div class="home-plan-muted">🌿 Сегодня день отдыха</div>':`<div class="home-plan-progress"><div><div class="home-plan-muted">Выполнение плана</div><strong>${pct}%</strong><div class="home-plan-muted">${pending.length?'Осталось: '+pending.length:'Все тренировки выполнены'}</div></div><svg viewBox="0 0 80 80" class="home-plan-ring" aria-hidden="true"><circle cx="40" cy="40" r="32" fill="none" stroke="var(--border-soft)" stroke-width="7"/><circle cx="40" cy="40" r="32" fill="none" stroke="var(--accent)" stroke-width="7" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 40 40)"/><text x="40" y="45" text-anchor="middle" fill="var(--accent)" font-size="16" font-weight="700">${done}/${rows.length}</text></svg></div><div class="home-plan-list">${rows.map(t=>`<div class="home-plan-row ${t===activeRow?'home-plan-next':''}"><span class="home-plan-status ${t.status==='done'?'done':''}">${t.status==='done'?'✓':t===activeRow?'▶':'○'}</span><button type="button" class="home-plan-name" onclick="openHomePlanPreview(${t.workout.id},${!!t.isDeload},${t.recordId??'null'},${t===activeRow})"><b>${escapeHtml(t.workout.name)}</b><small>${t.status==='done'?'Выполнено · '+t.time:t===activeRow?'Тренировка начата · продолжить':'Ожидает'}${t.isDeload?' · Разгрузка':''}</small></button>${t.status==='pending'?`<button class="home-plan-play" aria-label="${t===activeRow?'Продолжить':'Начать тренировку'}" onclick="${t===activeRow?`resumeHomePlan(${t.workout.id})`:`startWorkout(${t.workout.id},${!!t.isDeload})`}">▶</button>`:''}</div>`).join('')}</div>`}
         </section>`;
     } catch(e) { console.error('[home plan]',e); banner.style.display='none'; }
 }
