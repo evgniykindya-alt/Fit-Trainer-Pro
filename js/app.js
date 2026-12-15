@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.162';
+const APP_VERSION = '1.2.163';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -2622,7 +2622,7 @@ function openNotifCenter() {
     if (!html) html='<div style="text-align:center;color:var(--muted);padding:32px 16px;">Нет новых уведомлений. Старые доступны в истории.</div>';
     const hours=DB.settings.snoozeDuration||2;
     const restore=visible.some(n=>n.dismissed);
-    const actionBtns=`<button class="btn ghost notif-toolbar-btn" ${visible.length?'':'disabled'} onclick="${restore?'restoreSnoozedNotifications':'snoozeAllNotifications'}(this)"><svg viewBox="0 0 24 24" aria-hidden="true">${restore?'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>':'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}</svg><span>${restore?'Включить':`Позже (${hours} ч)`}</span></button>`;
+    const actionBtns=`<button class="notif-toolbar-btn" ${visible.length?'':'disabled'} onclick="${restore?'restoreSnoozedNotifications':'snoozeAllNotifications'}(this)"><svg viewBox="0 0 24 24" aria-hidden="true">${restore?'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>':'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}</svg><span>${restore?'Включить':`Позже (${hours} ч)`}</span></button>`;
     const ov = document.createElement('div');
     ov.className = 'notif-side-overlay';
     ov.dataset.notifSignature=visible.map(n=>n.key+':'+n.dismissed).join('|');
@@ -2636,8 +2636,8 @@ function openNotifCenter() {
         <div class="sheet-scroll-area notif-center-list" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right: 4px;">${html}</div>
         <div class="sheet-fixed-bottom notif-toolbar">
             ${actionBtns}
-            <button class="btn ghost notif-toolbar-btn" onclick="showNotifHistory()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5M12 7v5l4 2"/></svg><span>История</span></button>
-            <button class="btn ghost notif-toolbar-btn" onclick="openNotifSettings(this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.6 2.5 2 .9 2.3-1.3 2 3.5-1.8 1.8v2.4l1.8 1.8-2 3.5-2.3-1.3-2 .9L14 21h-4l-.6-2.5-2-.9-2.3 1.3-2-3.5 1.8-1.8v-2.4L3.1 8.6l2-3.5 2.3 1.3 2-.9z"/><circle cx="12" cy="12" r="3"/></svg><span>Настройки</span></button>
+            <button class="notif-toolbar-btn" onclick="showNotifHistory()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5M12 7v5l4 2"/></svg><span>История</span></button>
+            <button class="notif-toolbar-btn" onclick="openNotifSettings(this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.6 2.5 2 .9 2.3-1.3 2 3.5-1.8 1.8v2.4l1.8 1.8-2 3.5-2.3-1.3-2 .9L14 21h-4l-.6-2.5-2-.9-2.3 1.3-2-3.5 1.8-1.8v-2.4L3.1 8.6l2-3.5 2.3 1.3 2-.9z"/><circle cx="12" cy="12" r="3"/></svg><span>Настройки</span></button>
         </div>
     </div>`;
     document.body.appendChild(ov);
