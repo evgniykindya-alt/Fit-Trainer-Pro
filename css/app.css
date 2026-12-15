@@ -3254,3 +3254,29 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 .history-edit-label{display:flex;flex-direction:column;gap:5px;min-width:0;}
 .history-edit-label .history-result-edit-title{color:var(--text);margin:0;}
 .history-edit-value .input{color:var(--text)!important;}
+
+/* 1.2.163: unified notification toolbar, independent of global button fills. */
+.notif-center-sheet .notif-toolbar {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0;
+  padding:3px; border-radius:16px; background:var(--card-2);
+  background:color-mix(in srgb,var(--text) 5%,transparent);
+  border:1px solid color-mix(in srgb,var(--text) 7%,transparent);
+}
+.notif-center-sheet .notif-toolbar > .notif-toolbar-btn {
+  position:relative; appearance:none; -webkit-appearance:none; background:transparent;
+  border:0; box-shadow:none; color:var(--text); font-family:inherit;
+  font-weight:500; font-size:clamp(10px,3vw,12px); min-height:54px;
+  border-radius:12px; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:background .15s,color .15s;
+}
+.notif-center-sheet .notif-toolbar > .notif-toolbar-btn + .notif-toolbar-btn::before {
+  content:""; position:absolute; left:0; top:20%; bottom:20%; width:1px;
+  background:var(--border); background:color-mix(in srgb,var(--text) 12%,transparent); pointer-events:none;
+}
+.notif-center-sheet .notif-toolbar > .notif-toolbar-btn:not(:disabled):active {
+  background:var(--card-3); background:color-mix(in srgb,var(--accent) 12%,transparent); color:var(--accent);
+}
+.notif-center-sheet .notif-toolbar > .notif-toolbar-btn:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+body[data-appearance="glass"] .notif-center-sheet .notif-toolbar {background:color-mix(in srgb,var(--text) 7%,transparent);border-radius:20px}
+body[data-appearance="native"] .notif-center-sheet .notif-toolbar {border-radius:13px}
+body[data-appearance="fitness"] .notif-center-sheet .notif-toolbar {border-radius:18px}
