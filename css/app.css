@@ -3246,3 +3246,11 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 
 /* 1.2.161: preparation countdown has independent centered typography. */
 #screen-run #phase-countdown #countdown-timer{inset:0;padding:0;font-size:7.5rem;line-height:1;font-weight:700;letter-spacing:-2px;box-sizing:border-box}
+
+/* 1.2.162: compact result editor and independently collapsible feeling history */
+.feeling-date-list{margin-top:10px;}
+.feeling-date-list>summary{cursor:pointer; padding:10px 0; color:var(--text); font-size:.9rem; user-select:none; -webkit-user-select:none;}
+.feeling-date-list .stat-row{overflow-wrap:anywhere;}
+.history-edit-label{display:flex;flex-direction:column;gap:5px;min-width:0;}
+.history-edit-label .history-result-edit-title{color:var(--text);margin:0;}
+.history-edit-value .input{color:var(--text)!important;}
