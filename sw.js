@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'ft-v1.2.170';
+const CACHE_VERSION = 'ft-v1.2.171';
 const CACHE_PREFIX = 'fit-trainer-';
 const CACHE_NAME = 'fit-trainer-' + CACHE_VERSION;
 const PRECACHE_URLS = ['./', './index.html', './css/app.css', './js/app.js', './js/watch-push.js', './js/ui-icons.js', './js/import.js', './js/migration.js', './js/core.js', './js/analytics.js', './js/formatters.js', './js/history-store.js', './js/run-journal.js', './sw.js', './manifest.json', './manifest.json?v=120', './icons/fit-icon-180-v120.png', './icons/fit-icon-192-v120.png', './icons/fit-icon-512-v120.png'];
@@ -115,7 +115,9 @@ self.addEventListener('push', event => {
   let title = (isTest ? 'Проверка подключения' : genericTitle ? 'Уведомление' : incomingTitle).slice(0,100);
   let body = isTest ? 'Уведомления работают.' : String(payload.body || '');
   const group = String(payload.tag||'').startsWith('ft-plan-plan-group-') && body.match(/^(\d+) (тренировка|тренировки|тренировок):\n/);
-  if(group){title='По плану: '+group[1]+' '+group[2];body=body.slice(group[0].length);}
+  if(group){title='По программе: '+group[1]+' '+group[2];body=body.slice(group[0].length);}
+  else if(String(payload.tag||'').startsWith('ft-plan-'))title='Тренировка по программе';
+  else if(String(payload.tag||'').startsWith('ft-streak-'))title='Сохраните серию тренировок';
   event.waitUntil(self.registration.showNotification(title, {
     body:body.slice(0,200),
     icon:'./icons/fit-icon-192-v120.png',

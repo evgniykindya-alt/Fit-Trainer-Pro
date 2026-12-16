@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.170">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.171">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.170</title>
+<title>Fit Trainer Pro v1.2.171</title>
 <link rel="icon" href="icons/fit-icon-192-v120.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=120">
@@ -19,7 +19,7 @@
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.170</h1>
+    <h1>💪 Fit Trainer Pro v1.2.171</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -461,7 +461,7 @@
 <h1>Настройки</h1>
 <button aria-label="Действия" class="back-btn" onclick="openSettingsActions()" style="font-size:1.2rem;" title="Действия">⋮</button>
 </div>
-<input class="input" id="settings-search" oninput="filterSettings(this.value)" placeholder="🔍 Поиск по настройкам..." style="margin-bottom:16px;" type="text"/>
+<input class="input" id="settings-search" oninput="filterSettings(this.value)" placeholder="🔍 Поиск по настройкам..." style="margin-bottom:16px;" type="text">
 
 
 
@@ -478,100 +478,100 @@
 <div class="group-body">
 <div class="sound-section"><div class="sound-section-title">Цветовой режим</div><div class="sound-options" id="theme-mode-options"></div></div>
 <div class="sound-section"><label class="sound-section-title" for="appearance-style-options">Стиль оформления</label><select class="select" id="appearance-style-options" onchange="selectAppearanceStyle(this.value)"><option value="glass" selected>iOS Glass</option><option value="original">Classic</option><option value="native">iOS Native</option><option value="fitness">Apple Fitness</option></select><div style="color:var(--muted);font-size:0.8rem;">Меняет только внешний вид. Цветовой режим выбирается отдельно.</div></div>
-<div class="sound-section"><label><input type="checkbox" id="stage-motion-option" onchange="selectStageMotion(this.checked)"> Анимации тренировок</label></div><div class="sound-section"><div class="sound-section-title">Размер шрифта</div><div class="sound-options" id="font-size-options"></div></div>
+<div class="checkbox-row"><input type="checkbox" id="stage-motion-option" onchange="selectStageMotion(this.checked)"><label for="stage-motion-option">Анимации тренировок</label></div><div class="sound-section"><div class="sound-section-title">Размер шрифта</div><div class="sound-options" id="font-size-options"></div></div>
 
 </div>
 </details><details class="settings-group" data-group="home" open="">
-<summary>🏠 Главный экран</summary>
+<summary>🏠 Главный экран и списки</summary>
 <div class="group-body">
-<div class="checkbox-row"><input id="set-show-activity" type="checkbox"/><label for="set-show-activity">🔥 Календарь активностей</label></div>
+<div class="checkbox-row"><input id="set-show-activity" type="checkbox"><label for="set-show-activity">🔥 Календарь активностей</label></div>
 <div style="color:var(--muted); font-size:0.8rem; padding:0 4px 10px;">Скройте ненужные пункты с главного экрана. «Мои тренировки» и «Настройки» скрыть нельзя.</div>
-<div class="checkbox-row"><input id="set-hide-quick-start" type="checkbox"/><label for="set-hide-quick-start">Скрыть быстрый старт</label></div>
-<div class="checkbox-row"><input id="set-hide-templates" type="checkbox"/><label for="set-hide-templates">📋 Скрыть «Шаблоны»</label></div>
-<div class="checkbox-row"><input id="set-hide-programs" type="checkbox"/><label for="set-hide-programs">📅 Скрыть «Программы»</label></div>
-<div class="checkbox-row"><input id="set-hide-activity" type="checkbox"/><label for="set-hide-activity">🔥 Скрыть «Активность»</label></div>
-<div class="checkbox-row"><input id="set-hide-history" type="checkbox"/><label for="set-hide-history">📜 Скрыть «История»</label></div>
-<div class="checkbox-row"><input id="set-hide-measurements" type="checkbox"/><label for="set-hide-measurements">📏 Скрыть «Замеры»</label></div>
-<div class="checkbox-row"><input id="set-compact-workouts" type="checkbox"/><label for="set-compact-workouts">📋 Компактный список тренировок</label></div></div>
+<div class="checkbox-row"><input id="set-hide-quick-start" type="checkbox"><label for="set-hide-quick-start">Скрыть быстрый старт</label></div>
+<div class="checkbox-row"><input id="set-hide-templates" type="checkbox"><label for="set-hide-templates">📋 Скрыть «Шаблоны»</label></div>
+<div class="checkbox-row"><input id="set-hide-programs" type="checkbox"><label for="set-hide-programs">📅 Скрыть «Программы»</label></div>
+<div class="checkbox-row"><input id="set-hide-activity" type="checkbox"><label for="set-hide-activity">🔥 Скрыть «Активность»</label></div>
+<div class="checkbox-row"><input id="set-hide-history" type="checkbox"><label for="set-hide-history">📜 Скрыть «История»</label></div>
+<div class="checkbox-row"><input id="set-hide-measurements" type="checkbox"><label for="set-hide-measurements">📏 Скрыть «Замеры»</label></div>
+<div class="checkbox-row"><input id="set-compact-workouts" type="checkbox"><label for="set-compact-workouts">📋 Компактный список тренировок</label></div></div>
 </details><details class="settings-group" data-group="bottomnav" open="">
 <summary>📱 Навигация и нижнее меню</summary>
 <div class="group-body">
-<div class="checkbox-row"><input id="set-swipe-navigation" type="checkbox"/><label for="set-swipe-navigation">Свайпы назад и вперёд<span class="hint">От левого края вправо — назад, от правого края влево — вперёд</span></label></div>
-<div class="checkbox-row"><input id="set-show-bottom-nav" type="checkbox"/><label for="set-show-bottom-nav">📱 Показывать нижнее меню<span class="hint">Панель навигации внизу экрана</span></label></div>
-<div style="color:var(--muted); font-size:0.8rem; padding:0 4px 10px;">Выберите, какие пункты показывать в нижнем меню. «Тренировки» и «Настройки» скрыть нельзя.</div>
-<div class="checkbox-row"><input id="set-hide-nav-templates" type="checkbox"/><label for="set-hide-nav-templates">📋 Скрыть «Шаблоны»</label></div>
-<div class="checkbox-row"><input id="set-hide-nav-programs" type="checkbox"/><label for="set-hide-nav-programs">📅 Скрыть «Программы»</label></div>
-<div class="checkbox-row"><input id="set-hide-nav-history" type="checkbox"/><label for="set-hide-nav-history">📜 Скрыть «История»</label></div>
-<div class="checkbox-row"><input id="set-hide-nav-activity" type="checkbox"/><label for="set-hide-nav-activity">🔥 Скрыть «Активность»</label></div>
-<div class="checkbox-row"><input id="set-hide-nav-measurements" type="checkbox"/><label for="set-hide-nav-measurements">📏 Скрыть «Замеры»</label></div>
-</div>
+<div class="checkbox-row"><input id="set-swipe-navigation" type="checkbox"><label for="set-swipe-navigation">Свайпы назад и вперёд<span class="hint">От левого края вправо — назад, от правого края влево — вперёд</span></label></div>
+<div class="setting-item"><div class="checkbox-row"><input id="set-show-bottom-nav" type="checkbox"><label for="set-show-bottom-nav">📱 Показывать нижнее меню<span class="hint">Панель навигации внизу экрана</span></label></div>
+<div class="setting-dependent" data-setting-when="set-show-bottom-nav" hidden=""><div style="color:var(--muted); font-size:0.8rem; padding:0 4px 10px;">Выберите, какие пункты показывать в нижнем меню. «Тренировки» и «Настройки» скрыть нельзя.</div>
+<div class="checkbox-row"><input id="set-hide-nav-templates" type="checkbox"><label for="set-hide-nav-templates">📋 Скрыть «Шаблоны»</label></div>
+<div class="checkbox-row"><input id="set-hide-nav-programs" type="checkbox"><label for="set-hide-nav-programs">📅 Скрыть «Программы»</label></div>
+<div class="checkbox-row"><input id="set-hide-nav-history" type="checkbox"><label for="set-hide-nav-history">📜 Скрыть «История»</label></div>
+<div class="checkbox-row"><input id="set-hide-nav-activity" type="checkbox"><label for="set-hide-nav-activity">🔥 Скрыть «Активность»</label></div>
+<div class="checkbox-row"><input id="set-hide-nav-measurements" type="checkbox"><label for="set-hide-nav-measurements">📏 Скрыть «Замеры»</label></div>
+</div></div></div>
 </details><details class="settings-group" data-group="workout-preferences" open="">
 <summary>⚙️ Общие и личные параметры</summary>
 <div class="group-body">
 <div style="padding:10px 12px;background:var(--card-2);border:1px solid var(--border-soft);border-radius:12px;font-size:.82rem;line-height:1.45;color:var(--muted);">
-            По умолчанию все тренировки используют <b style="color:var(--text);">общие параметры</b> (звук, таймеры, повторы/вес).<br/><br/>
-            Если для одной тренировки нужны другие правила — откройте её в редакторе и нажмите <b style="color:var(--text);">«Настроить только эту тренировку»</b>. Остальные не изменятся.<br/><br/>
+            По умолчанию все тренировки используют <b style="color:var(--text);">общие параметры</b> (звук, таймеры, повторы/вес).<br><br>
+            Если для одной тренировки нужны другие правила — откройте её в редакторе и нажмите <b style="color:var(--text);">«Настроить только эту тренировку»</b>. Остальные не изменятся.<br><br>
             Быстрый старт всегда использует свои параметры отдельно.
         </div>
 </div>
 </details><details class="settings-group" data-group="behavior" open="">
 <summary>🏋️ Управление тренировкой</summary>
 <div class="group-body">
-<div class="checkbox-row"><input id="set-wakelock" type="checkbox"/><label for="set-wakelock">🔒 Не гасить экран<span class="hint">Экран не тухнет во время тренировки</span></label></div>
+<div class="checkbox-row"><input id="set-wakelock" type="checkbox"><label for="set-wakelock">🔒 Не гасить экран<span class="hint">Экран не тухнет во время тренировки</span></label></div>
 
-<div class="checkbox-row"><input id="set-large-run-controls" type="checkbox"/><label for="set-large-run-controls">🖐️ Крупные кнопки<span class="hint">Удобнее нажимать в зале</span></label></div><div class="checkbox-row"><input id="set-confirm-skip" type="checkbox"/><label for="set-confirm-skip">→ Подтверждать пропуск<span class="hint">Спросить перед пропуском упражнения</span></label></div><div class="checkbox-row"><input id="set-show-start-time" type="checkbox"/><label for="set-show-start-time">🕐 Показывать время старта</label></div></div>
+<div class="checkbox-row"><input id="set-large-run-controls" type="checkbox"><label for="set-large-run-controls">🖐️ Крупные кнопки<span class="hint">Удобнее нажимать в зале</span></label></div><div class="checkbox-row"><input id="set-confirm-skip" type="checkbox"><label for="set-confirm-skip">→ Подтверждать пропуск<span class="hint">Спросить перед пропуском упражнения</span></label></div><div class="checkbox-row"><input id="set-show-start-time" type="checkbox"><label for="set-show-start-time">🕐 Показывать время старта</label></div><label>Расчёт прогресса тренировки<select class="input" id="set-progress-mode"><option value="sets">По подходам</option><option value="exercises">По упражнениям</option></select></label>
+</div>
 </details><details class="settings-group" data-group="timers" open="">
 <summary>⏱ Таймеры и автозапуск</summary>
 <div class="group-body">
-<label>Расчёт прогресса тренировки<select class="input" id="set-progress-mode"><option value="sets">По подходам</option><option value="exercises">По упражнениям</option></select></label>
-<div class="checkbox-row"><input id="set-countdown" type="checkbox"/><label for="set-countdown">⏱ Обратный отсчёт</label></div>
+<div class="setting-item"><div class="checkbox-row"><input id="set-countdown" type="checkbox"><label for="set-countdown">⏱ Обратный отсчёт</label></div>
 <div class="checkbox-row"><input type="checkbox" id="set-reset-countdown"><label for="set-reset-countdown">⏱ Обратный отсчёт при сбросе<span class="hint">После подтверждения сброса запустить отсчёт и снова начать таймер или секундомер</span></label></div>
-<div class="checkbox-row"><input type="checkbox" id="set-smart-progression"><label for="set-smart-progression">📈 Умная прогрессия нагрузки</label></div>
-<div class="checkbox-row"><input type="checkbox" id="set-smart-plateau"><label for="set-smart-plateau">Анализ застоя прогресса</label></div>
-<div class="checkbox-row"><input type="checkbox" id="set-smart-decline"><label for="set-smart-decline">Анализ снижения результата</label></div>
-<div class="checkbox-row"><input type="checkbox" id="set-smart-rest"><label for="set-smart-rest">Рекомендации во время отдыха</label></div>
-<div id="countdown-interval-options" style="display:none;"><div class="sound-section"><div class="sound-section-title">Интервал отсчёта</div><div class="sound-options" id="countdown-interval-list"></div></div></div>
-<div class="checkbox-row"><input id="set-default-auto" type="checkbox"/><label for="set-default-auto">🔄 Автозапуск упражнений</label></div>
+<div class="setting-dependent" data-setting-when="set-countdown|set-reset-countdown" hidden=""><div id="countdown-interval-options" style="display:none;"><div class="sound-section"><div class="sound-section-title">Интервал отсчёта</div><div class="sound-options" id="countdown-interval-list"></div></div></div>
+</div></div><div class="checkbox-row"><input id="set-default-auto" type="checkbox"><label for="set-default-auto">🔄 Автозапуск упражнений</label></div>
 
-<div class="checkbox-row"><input id="set-overtime-stopwatch" type="checkbox"/><label for="set-overtime-stopwatch">⏱ Секундомер после «время вышло»<span class="hint">Если выкл — на экране остаётся 0:00; если вкл — идёт счёт вверх</span></label></div>
-<div class="checkbox-row"><input id="set-final-warn" type="checkbox"/><label for="set-final-warn">⚠️ Предупреждение до конца<span class="hint">Подсветка таймера и сигнал за несколько секунд до окончания</span></label></div>
-<div id="final-warn-options" style="display:none;">
+<div class="checkbox-row"><input id="set-overtime-stopwatch" type="checkbox"><label for="set-overtime-stopwatch">⏱ Секундомер после «время вышло»<span class="hint">Если выкл — на экране остаётся 0:00; если вкл — идёт счёт вверх</span></label></div>
+<div class="setting-item"><div class="checkbox-row"><input id="set-final-warn" type="checkbox"><label for="set-final-warn">⚠️ Предупреждение до конца<span class="hint">Подсветка таймера и сигнал за несколько секунд до окончания</span></label></div>
+<div class="setting-dependent" data-setting-when="set-final-warn" hidden=""><div id="final-warn-options" style="display:none;">
 <div class="sound-section">
 <div class="sound-section-title">За сколько секунд</div>
 <div class="sound-options" id="final-warn-seconds-list"></div>
 </div>
 </div>
-</div>
-</details><details class="settings-group" data-group="sound" open="">
+</div></div></div>
+</details><details class="settings-group" data-group="progression" open=""><summary>📈 Прогрессия и анализ</summary><div class="group-body"><div class="checkbox-row"><input type="checkbox" id="set-smart-progression"><label for="set-smart-progression">📈 Умная прогрессия нагрузки</label></div>
+<div class="checkbox-row"><input type="checkbox" id="set-smart-plateau"><label for="set-smart-plateau">Анализ застоя прогресса</label></div>
+<div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="set-smart-decline"><label for="set-smart-decline">Анализ снижения результата</label></div>
+<div class="setting-dependent" data-setting-when="set-smart-decline" hidden=""><div class="checkbox-row"><input type="checkbox" id="set-smart-rest"><label for="set-smart-rest">Рекомендации во время отдыха</label></div>
+</div></div></div></details><details class="settings-group" data-group="sound" open="">
 <summary>🔊 Звук и голос</summary>
 <div class="group-body">
 <div class="sound-section"><div class="sound-section-title">Режим звука</div><div class="sound-options" id="sound-mode-options"></div></div>
-<div class="sound-section"><div class="sound-section-title">Голос</div><div class="sound-options" id="voice-options"></div></div>
+<div class="setting-item setting-voice-options" data-setting-mode="voice" hidden=""><div class="sound-section"><div class="sound-section-title">Голос</div><div class="sound-options" id="voice-options"></div></div>
 <div class="sound-section"><div class="sound-section-title">Скорость речи</div><div class="sound-options" id="voice-rate-options"></div></div>
-<div id="settings-announce-voice-hint" style="display:none; margin:0 0 10px; padding:10px 12px; border-radius:12px; background:var(--warn-soft); color:var(--warn); font-size:0.78rem; line-height:1.4;">
+<div class="checkbox-row" id="announce-buttons-row"><input id="set-announce-buttons" type="checkbox"><label for="set-announce-buttons">👆 Озвучивать кнопки</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-numbers" type="checkbox"><label for="set-announce-numbers">🔢 Озвучивать номер упражнения</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-workout-name" type="checkbox"><label for="set-announce-workout-name">🔊 Озвучивать название тренировки</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-exercise-name" type="checkbox"><label for="set-announce-exercise-name">🏋️ Озвучивать название упражнения</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-exercise-goal" type="checkbox"><label for="set-announce-exercise-goal">🎯 Озвучивать цель и время упражнения</label></div>
+<div class="checkbox-row announce-opt-row"><input id="set-announce-rest-name" type="checkbox"><label for="set-announce-rest-name">🌊 Озвучивать название отдыха</label></div>
+</div><div id="settings-announce-voice-hint" style="display:none; margin:0 0 10px; padding:10px 12px; border-radius:12px; background:var(--warn-soft); color:var(--warn); font-size:0.78rem; line-height:1.4;" hidden="">
                 Галочки озвучки работают только в режиме «🗣 Озвучивать». Сейчас выбран «Пикать» — голосовые объявления отключены.
             </div>
-<div class="checkbox-row" id="announce-buttons-row"><input id="set-announce-buttons" type="checkbox"/><label for="set-announce-buttons">👆 Озвучивать кнопки</label></div>
-<div class="checkbox-row announce-opt-row"><input id="set-announce-numbers" type="checkbox"/><label for="set-announce-numbers">🔢 Озвучивать номер упражнения</label></div>
-<div class="checkbox-row announce-opt-row"><input id="set-announce-workout-name" type="checkbox"/><label for="set-announce-workout-name">🔊 Озвучивать название тренировки</label></div>
-<div class="checkbox-row announce-opt-row"><input id="set-announce-exercise-name" type="checkbox"/><label for="set-announce-exercise-name">🏋️ Озвучивать название упражнения</label></div>
-<div class="checkbox-row announce-opt-row"><input id="set-announce-exercise-goal" type="checkbox"/><label for="set-announce-exercise-goal">🎯 Озвучивать цель и время упражнения</label></div>
-<div class="checkbox-row announce-opt-row"><input id="set-announce-rest-name" type="checkbox"/><label for="set-announce-rest-name">🌊 Озвучивать название отдыха</label></div>
-<div class="checkbox-row"><input id="set-minute-beep" type="checkbox"/><label for="set-minute-beep">⏱ Пикать каждую минуту</label></div>
-<div id="minute-beep-options" style="display:none;"><div class="sound-section"><div class="sound-section-title">Интервал пиканья</div><div class="sound-options" id="minute-beep-interval-options"></div></div></div>
-<div class="sound-section"><div class="sound-section-title">Звук окончания отдыха</div><div class="sound-options" id="sound-options"></div></div>
-<div class="checkbox-row"><input id="set-continuous-beep" type="checkbox"/><label for="set-continuous-beep">🔁 Непрерывно повторять</label></div>
+<div class="setting-item"><div class="checkbox-row"><input id="set-minute-beep" type="checkbox"><label for="set-minute-beep">Звуковой сигнал по интервалу<span class="hint">Во время таймера и секундомера</span></label></div>
+<div class="setting-dependent" data-setting-when="set-minute-beep" hidden=""><div id="minute-beep-options" style="display:none;"><div class="sound-section"><div class="sound-section-title">Интервал пиканья</div><div class="sound-options" id="minute-beep-interval-options"></div></div></div>
+</div></div><div class="sound-section"><div class="sound-section-title">Звук окончания отдыха</div><div class="sound-options" id="sound-options"></div></div>
+<div class="checkbox-row"><input id="set-continuous-beep" type="checkbox"><label for="set-continuous-beep">🔁 Непрерывно повторять</label></div>
 <div class="checkbox-row disabled" id="vibration-warning" style="display:none;"><label>📳 Вибро не поддерживается</label></div></div>
 </details><details class="settings-group" data-group="strength" open="">
 <summary>⚖️ Повторы и вес</summary>
 <div class="group-body">
 <div class="settings-section-label">Запрос после подхода</div>
-<div class="checkbox-row"><input id="set-ask-reps" type="checkbox"/><label for="set-ask-reps">🔢 Спрашивать количество повторов<span class="hint">После подхода спросить, сколько повторов сделано</span></label></div>
-<div class="checkbox-row"><input id="set-auto-fill-reps" type="checkbox"/><label for="set-auto-fill-reps">🔢 Автоподстановка повторов<span class="hint">Подставить число с прошлого раза</span></label></div>
-<div class="checkbox-row"><input id="set-ask-weight" type="checkbox"/><label for="set-ask-weight">📏 Спрашивать вес после подхода<span class="hint">После подхода спросить рабочий вес</span></label></div>
-<div class="checkbox-row"><input id="set-auto-fill-weight" type="checkbox"/><label for="set-auto-fill-weight">🎯 Автоподстановка веса<span class="hint">Подставить последний вес этого упражнения</span></label></div>
-<div class="settings-section-label">Вес</div>
-<div class="checkbox-row"><input id="set-round-weight" type="checkbox"/><label for="set-round-weight">⚖️ Округлять вес<span class="hint">Вкл — до 0,1 (72.2). Выкл — до 0,001 (71.150)</span></label></div>
+<div class="setting-item"><div class="checkbox-row"><input id="set-ask-reps" type="checkbox"><label for="set-ask-reps">🔢 Спрашивать количество повторов<span class="hint">После подхода спросить, сколько повторов сделано</span></label></div>
+<div class="setting-dependent" data-setting-when="set-ask-reps" hidden=""><div class="checkbox-row"><input id="set-auto-fill-reps" type="checkbox"><label for="set-auto-fill-reps">🔢 Автоподстановка повторов<span class="hint">Подставить число с прошлого раза</span></label></div>
+</div></div><div class="setting-item"><div class="checkbox-row"><input id="set-ask-weight" type="checkbox"><label for="set-ask-weight">📏 Спрашивать вес после подхода<span class="hint">После подхода спросить рабочий вес</span></label></div>
+<div class="setting-dependent" data-setting-when="set-ask-weight" hidden=""><div class="checkbox-row"><input id="set-auto-fill-weight" type="checkbox"><label for="set-auto-fill-weight">🎯 Автоподстановка веса<span class="hint">Подставить последний вес этого упражнения</span></label></div>
+</div></div><div class="settings-section-label">Вес</div>
+<div class="checkbox-row"><input id="set-round-weight" type="checkbox"><label for="set-round-weight">⚖️ Округлять вес<span class="hint">Вкл — до 0,1 (72.2). Выкл — до 0,001 (71.150)</span></label></div>
 
 
 
@@ -580,29 +580,27 @@
 
 
 
-</div>
-</details><details class="settings-group" data-group="statistics" open=""><summary>📊 Статистика и результаты</summary><div class="group-body"><div class="checkbox-row"><input id="set-show-last-exercise" type="checkbox"/><label for="set-show-last-exercise">📈 Показывать «Прошлый раз»<span class="hint">Прошлые повторы и вес на экране подхода</span></label></div><div class="checkbox-row"><input id="set-track-prs" type="checkbox"/><label for="set-track-prs">🏆 Личные рекорды (PR)<span class="hint">Рекорды по повторам, весу и объёму</span></label></div><div class="checkbox-row"><input id="set-show-volume-stats" type="checkbox"/><label for="set-show-volume-stats">📦 Объём нагрузки (тоннаж)<span class="hint">Сумма повторы × вес на итогах</span></label></div></div></details><details class="settings-group" data-group="sharing" open=""><summary>📤 Поделиться результатами</summary><div class="group-body"><div class="checkbox-row"><input id="set-share-image-card" type="checkbox"/><label for="set-share-image-card">🖼️ Карточка при «Поделиться»<span class="hint">Изображение результата, не только текст</span></label></div></div></details><details class="settings-group" data-group="notify" open="">
-<summary>🔔 Уведомления</summary>
+<div class="checkbox-row"><input id="set-show-last-exercise" type="checkbox"><label for="set-show-last-exercise">📈 Показывать «Прошлый раз»<span class="hint">Прошлые повторы и вес на экране подхода</span></label></div></div>
+</details><details class="settings-group" data-group="statistics" open=""><summary>📊 Статистика и результаты</summary><div class="group-body"><div class="checkbox-row"><input id="set-track-prs" type="checkbox"><label for="set-track-prs">🏆 Личные рекорды (PR)<span class="hint">Рекорды по повторам, весу и объёму</span></label></div><div class="checkbox-row"><input id="set-show-volume-stats" type="checkbox"><label for="set-show-volume-stats">📦 Объём нагрузки (тоннаж)<span class="hint">Сумма повторы × вес на итогах</span></label></div></div></details><details class="settings-group" data-group="sharing" open=""><summary>📤 Поделиться результатами</summary><div class="group-body"><div class="checkbox-row"><input id="set-share-image-card" type="checkbox"><label for="set-share-image-card">🖼️ Карточка при «Поделиться»<span class="hint">Изображение результата, не только текст</span></label></div></div></details><details class="settings-group" data-group="notify" open="">
+<summary>🔔 Напоминания в приложении</summary>
 <div class="group-body">
-<div class="checkbox-row"><input id="set-notify-scheduled" type="checkbox"/><label for="set-notify-scheduled">📅 Напоминать о тренировках<span class="hint">Уведомления в боковой шторке справа</span></label></div>
-<div class="settings-row-with-sub"><div class="checkbox-row"><input id="set-measure-reminder" type="checkbox"/><label for="set-measure-reminder">📏 Напомнить сделать замер<span class="hint">Если сегодня ещё не записан вес</span></label></div><div class="sub-row notif-time-row"><label for="set-measure-time">Время:</label><input class="select" id="set-measure-time" type="time" value="12:00"/></div></div><div class="checkbox-row"><input id="set-notify-show-completed" type="checkbox"/><label for="set-notify-show-completed">✅ Показывать выполненные</label></div>
-<div class="settings-row-with-sub">
-<div class="checkbox-row" style="margin-bottom: 0; border-radius: 0;">
-<input id="set-streak-guard" type="checkbox"/>
-<label for="set-streak-guard">🔥 Стрик-гард<span class="hint">Напомним вечером, если серия под угрозой</span></label>
+<div class="settings-section-label">По расписанию</div><div class="setting-item"><div class="checkbox-row"><input id="set-notify-scheduled" type="checkbox"><label for="set-notify-scheduled">Тренировки по программе<span class="hint">Напоминания о тренировках из вашего плана</span></label></div>
+<div class="setting-dependent" data-setting-when="set-notify-scheduled" hidden=""><label class="ft-push-timing">Общее время<input class="input" type="time" id="set-plan-time"></label></div></div><div class="setting-item"><div class="checkbox-row"><input id="set-measure-reminder" type="checkbox"><label for="set-measure-reminder">Замеры веса<span class="hint">Если сегодня вес ещё не записан</span></label></div><div class="setting-dependent" data-setting-when="set-measure-reminder" hidden=""><div class="sub-row notif-time-row"><label for="set-measure-time">Время:</label><input class="select" id="set-measure-time" type="time" value="12:00"></div></div></div><div class="setting-item"><div class="checkbox-row">
+<input id="set-streak-guard" type="checkbox">
+<label for="set-streak-guard">Сохранить серию тренировок<span class="hint">Если сегодня нет тренировки, а серия от 3 дней под угрозой. Плановый отдых не прерывает серию.</span></label>
 </div>
-<div class="sub-row notif-time-row" id="streak-guard-hour-row" style="display:none;">
+<div class="setting-dependent" data-setting-when="set-streak-guard" hidden=""><div class="sub-row notif-time-row" id="streak-guard-hour-row" style="display:none;">
 <label for="set-streak-guard-hour">Время:</label>
-<input type="time" class="input" id="set-streak-guard-hour"/>
+<input type="time" class="input" id="set-streak-guard-hour">
 </div>
-</div>
-<label class="ft-push-timing">Время напоминания о тренировке<input class="input" type="time" id="set-plan-time"/></label><div class="checkbox-row"><input id="set-plan-group" type="checkbox" checked/><label for="set-plan-group">Объединять push о тренировках<span class="hint">Одно уведомление для тренировок на одно время</span></label></div><div class="checkbox-row"><input id="set-weekly-digest" type="checkbox"/><label for="set-weekly-digest">📈 Итоги недели<span class="hint">День и время в настройках напоминаний</span></label></div><label class="ft-push-timing">День итогов<select class="input" id="set-digest-day"><option value="1">Понедельник</option><option value="2">Вторник</option><option value="3">Среда</option><option value="4">Четверг</option><option value="5">Пятница</option><option value="6">Суббота</option><option value="0">Воскресенье</option></select></label><label class="ft-push-timing">Время итогов<input class="input" type="time" id="set-digest-time"/></label>
-<div class="settings-row-with-sub">
-<div class="checkbox-row" style="margin-bottom: 0; border-radius: 0;">
-<input id="set-quiet-hours" type="checkbox"/>
+</div></div><div class="setting-item"><div class="checkbox-row"><input id="set-weekly-digest" type="checkbox"><label for="set-weekly-digest">Итоги недели<span class="hint">Отчёт за неделю в выбранный день</span></label></div><div class="setting-dependent" data-setting-when="set-weekly-digest" hidden=""><label class="ft-push-timing setting-field-stack">День итогов<select class="input" id="set-digest-day"><option value="1">Понедельник</option><option value="2">Вторник</option><option value="3">Среда</option><option value="4">Четверг</option><option value="5">Пятница</option><option value="6">Суббота</option><option value="0">Воскресенье</option></select></label><label class="ft-push-timing">Время итогов<input class="input" type="time" id="set-digest-time"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input id="set-auto-backup" type="checkbox"><label for="set-auto-backup">Резервная копия<span class="hint">После 5 тренировок без копии, затем через 20 тренировок или 7 дней</span></label></div>
+<div class="setting-dependent" data-setting-when="set-auto-backup" hidden=""><label class="ft-push-timing" for="set-backup-time">Время напоминания<input class="input" id="set-backup-time" type="time"></label></div></div><div class="settings-section-label">Показ и отложенные</div><div class="checkbox-row"><input id="set-notify-show-completed" type="checkbox"><label for="set-notify-show-completed">Показывать выполненные в истории<span class="hint">В истории уведомлений о тренировках по программе</span></label></div>
+<div class="setting-item"><div class="checkbox-row">
+<input id="set-quiet-hours" type="checkbox">
 <label for="set-quiet-hours">🌙 Тихие часы<span class="hint">Не беспокоить в заданное время</span></label>
 </div>
-<div class="sub-row notif-time-row" id="quiet-hours-row" style="display:none;">
+<div class="setting-dependent" data-setting-when="set-quiet-hours" hidden=""><div class="sub-row notif-time-row" id="quiet-hours-row" style="display:none;">
 <label for="set-quiet-start">С:</label>
 <select class="select" id="set-quiet-start">
 <option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option><option value="23">23:00</option><option value="0">00:00</option>
@@ -612,87 +610,85 @@
 <option value="6">06:00</option><option value="7">07:00</option><option value="8">08:00</option><option value="9">09:00</option><option value="10">10:00</option>
 </select>
 </div>
-</div>
-<div class="sound-section"><div class="sound-section-title">Время отсрочки («Позже»)</div><div class="sound-options" id="snooze-duration-options"></div></div>
+</div></div><div class="sound-section"><div class="sound-section-title">Время отсрочки («Позже»)</div><div class="sound-options" id="snooze-duration-options"></div></div>
 <button class="btn ghost" onclick="showNotifHistory()" style="margin-top:10px;">📋 История уведомлений</button>
 <div style="color:var(--muted); font-size:0.78rem; margin-top:6px; text-align:center;">Хранятся последние 7 дней, затем удаляются автоматически</div>
 </div>
 </details><details class="settings-group" data-group="watch">
 <summary>🔔 Push-уведомления</summary>
 <div class="group-body">
-<p style="color:var(--muted);font-size:.82rem">Уведомления через VPS на iPhone и Apple Watch. На iPhone приложение должно быть установлено на экран «Домой». Локальные таймеры работают независимо.</p>
+<div class="settings-section-label">Подключение</div><div class="setting-connection"><p class="setting-note">Уведомления через VPS на iPhone и Apple Watch. На iPhone приложение должно быть установлено на экран «Домой». Локальные таймеры работают независимо.</p>
 <label for="ft-watch-url">HTTPS-адрес сервера</label>
-<input class="input" type="url" id="ft-watch-url" placeholder="https://fit.example.org" autocomplete="off" autocapitalize="off"/>
+<input class="input" type="url" id="ft-watch-url" placeholder="https://fit.example.org" autocomplete="off" autocapitalize="off">
 <label for="ft-watch-token">Ключ подключения</label>
-<input class="input" type="password" id="ft-watch-token" placeholder="Ключ из установщика" autocomplete="off"/>
+<input class="input" type="password" id="ft-watch-token" placeholder="Ключ из установщика" autocomplete="off">
 <button class="btn accent" id="ft-watch-connect" onclick="FTWatch.connect()">Подключить уведомления</button>
 <button class="btn ghost" id="ft-watch-disable" onclick="FTWatch.disable()" hidden>Отключить уведомления</button>
 <div id="ft-watch-status" role="status" style="color:var(--muted);font-size:.8rem;margin:10px 0">Не подключено</div>
-<p id="ft-watch-extra-status" style="color:var(--muted);font-size:.78rem"></p>
-<div class="sound-section-title">Таймеры</div>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-start" onchange="FTWatch.changeType('start')"/><label for="ft-watch-start">Начало упражнения</label></div>
-<label for="ft-watch-seconds-start" class="ft-push-timing">За сколько секунд до начала<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-start" value="5" onchange="FTWatch.changeTiming('start','seconds')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-work" onchange="FTWatch.changeType('work')" checked/><label for="ft-watch-work">Окончание упражнения</label></div>
-<label for="ft-watch-seconds-work" class="ft-push-timing">За сколько секунд до окончания<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-work" value="0" onchange="FTWatch.changeTiming('work','seconds')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-rest" onchange="FTWatch.changeType('rest')" checked/><label for="ft-watch-rest">Окончание отдыха</label></div>
-<label for="ft-watch-seconds-rest" class="ft-push-timing">За сколько секунд до окончания<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-rest" value="0" onchange="FTWatch.changeTiming('rest','seconds')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-warning" onchange="FTWatch.changeType('warning')" checked/><label for="ft-watch-warning">Предупреждение перед окончанием отдыха</label></div>
-<label for="ft-watch-seconds-warning" class="ft-push-timing">За сколько секунд до окончания<input class="input" type="number" inputmode="numeric" min="1" max="60" step="1" id="ft-watch-seconds-warning" value="10" onchange="FTWatch.changeTiming('warning','seconds')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-warmup" onchange="FTWatch.changeType('warmup')" checked/><label for="ft-watch-warmup">Окончание разминки</label></div>
-<label for="ft-watch-seconds-warmup" class="ft-push-timing">За сколько секунд до окончания<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-warmup" value="0" onchange="FTWatch.changeTiming('warmup','seconds')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-water" onchange="FTWatch.changeType('water')" checked/><label for="ft-watch-water">Окончание времени на воду</label></div>
-<label for="ft-watch-seconds-water" class="ft-push-timing">За сколько секунд до окончания<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-water" value="0" onchange="FTWatch.changeTiming('water','seconds')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-next" onchange="FTWatch.changeType('next')" checked/><label for="ft-watch-next">Следующий подход или упражнение</label></div>
-<label for="ft-watch-seconds-next" class="ft-push-timing">За сколько секунд до конца отдыха<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-next" value="0" onchange="FTWatch.changeTiming('next','seconds')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-pause" onchange="FTWatch.changeType('pause')" checked/><label for="ft-watch-pause">Долгая пауза</label></div>
-<label for="ft-watch-seconds-pause" class="ft-push-timing">Через сколько минут<input class="input" type="number" inputmode="numeric" min="1" max="60" step="1" id="ft-watch-seconds-pause" value="5" onchange="FTWatch.changeTiming('pause','seconds')"/></label>
-<p style="color:var(--muted);font-size:.78rem">0 — в момент события. Начало заранее возможно при обратном отсчёте; без отсчёта — в момент начала. Эти настройки не меняют таймеры.</p>
-<div class="sound-section-title">Периодические push таймера</div>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-periodic" onchange="FTWatch.changePeriodic()"/><label for="ft-watch-periodic">Оповещать о прошедшем времени</label></div>
-<label class="ft-push-timing">Интервал<select class="input" id="ft-watch-periodic-mode" onchange="FTWatch.changePeriodic()"><option value="fixed">Отдельный для push</option><option value="sound">Как интервал звукового сигнала</option></select></label>
-<label class="ft-push-timing">Каждые (секунды, 15–3600)<input class="input" type="number" min="15" max="3600" step="1" id="ft-watch-periodic-interval" value="60" onchange="FTWatch.changePeriodic()"/></label>
-<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"><button class="btn ghost" style="width:auto;padding:8px" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=15;FTWatch.changePeriodic()">15 сек</button><button class="btn ghost" style="width:auto;padding:8px" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=30;FTWatch.changePeriodic()">30 сек</button><button class="btn ghost" style="width:auto;padding:8px" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=60;FTWatch.changePeriodic()">1 мин</button><button class="btn ghost" style="width:auto;padding:8px" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=120;FTWatch.changePeriodic()">2 мин</button><button class="btn ghost" style="width:auto;padding:8px" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=180;FTWatch.changePeriodic()">3 мин</button><button class="btn ghost" style="width:auto;padding:8px" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=300;FTWatch.changePeriodic()">5 мин</button><button class="btn ghost" style="width:auto;padding:8px" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=600;FTWatch.changePeriodic()">10 мин</button></div>
-<label class="ft-push-timing">Что показывать<select class="input" id="ft-watch-periodic-display" onchange="FTWatch.changePeriodic()"><option value="both">Прошло и осталось</option><option value="elapsed">Прошло</option><option value="remaining">Осталось (для секундомера — прошло)</option></select></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-periodic-work" onchange="FTWatch.changePeriodic()"/><label for="ft-watch-periodic-work">Упражнение / секундомер</label></div>
-<label class="ft-push-timing">Свой интервал (сек; 0 — общий)<input class="input" type="number" min="0" max="3600" id="ft-watch-periodic-interval-work" value="0" onchange="FTWatch.changePeriodic()"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-periodic-rest" onchange="FTWatch.changePeriodic()"/><label for="ft-watch-periodic-rest">Отдых</label></div>
-<label class="ft-push-timing">Свой интервал (сек; 0 — общий)<input class="input" type="number" min="0" max="3600" id="ft-watch-periodic-interval-rest" value="0" onchange="FTWatch.changePeriodic()"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-periodic-warmup" onchange="FTWatch.changePeriodic()"/><label for="ft-watch-periodic-warmup">Разминка</label></div>
-<label class="ft-push-timing">Свой интервал (сек; 0 — общий)<input class="input" type="number" min="0" max="3600" id="ft-watch-periodic-interval-warmup" value="0" onchange="FTWatch.changePeriodic()"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-periodic-water" onchange="FTWatch.changePeriodic()"/><label for="ft-watch-periodic-water">Вода</label></div>
-<label class="ft-push-timing">Свой интервал (сек; 0 — общий)<input class="input" type="number" min="0" max="3600" id="ft-watch-periodic-interval-water" value="0" onchange="FTWatch.changePeriodic()"/></label>
-<p style="color:var(--muted);font-size:.78rem">Во время паузы и после окончания не отправляются. Без связи с приложением сервер ограничивает серию двумя часами.</p>
-<div class="sound-section-title">Результаты</div>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-finish" onchange="FTWatch.changeType('finish')" checked/><label for="ft-watch-finish">Тренировка завершена</label></div>
-<label for="ft-watch-seconds-finish" class="ft-push-timing">Через сколько секунд после события<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-finish" value="5" onchange="FTWatch.changeTiming('finish','seconds')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-summary" onchange="FTWatch.changeType('summary')" checked/><label for="ft-watch-summary">Краткие итоги тренировки</label></div>
-<label for="ft-watch-seconds-summary" class="ft-push-timing">Через сколько секунд после события<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-summary" value="12" onchange="FTWatch.changeTiming('summary','seconds')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-pr" onchange="FTWatch.changeType('pr')" checked/><label for="ft-watch-pr">Личные рекорды</label></div>
-<label for="ft-watch-seconds-pr" class="ft-push-timing">Через сколько секунд после события<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-pr" value="19" onchange="FTWatch.changeTiming('pr','seconds')"/></label>
-<div class="sound-section-title">Напоминания по времени</div>
-<p id="ft-watch-shared-status" style="color:var(--muted);font-size:.78rem"></p><div class="checkbox-row"><input type="checkbox" id="ft-watch-plan" onchange="FTWatch.changeType('plan')" checked/><label for="ft-watch-plan">Тренировка по расписанию</label></div>
-<label for="ft-watch-time-plan" class="ft-push-timing">Время отправки<input class="input" type="time" id="ft-watch-time-plan" value="18:00" onchange="FTWatch.changeTiming('plan','time')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-digest" onchange="FTWatch.changeType('digest')" checked/><label for="ft-watch-digest">Итоги недели</label></div>
-<label for="ft-watch-digest-day" class="ft-push-timing">День недели<select class="input" id="ft-watch-digest-day" onchange="FTWatch.changeDigestDay()"><option value="1">Понедельник</option><option value="2">Вторник</option><option value="3">Среда</option><option value="4">Четверг</option><option value="5">Пятница</option><option value="6">Суббота</option><option value="0">Воскресенье</option></select></label>
-<label for="ft-watch-time-digest" class="ft-push-timing">Время отправки<input class="input" type="time" id="ft-watch-time-digest" value="20:00" onchange="FTWatch.changeTiming('digest','time')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-measure" onchange="FTWatch.changeType('measure')" checked/><label for="ft-watch-measure">Напоминание о замерах</label></div>
-<label for="ft-watch-time-measure" class="ft-push-timing">Время отправки<input class="input" type="time" id="ft-watch-time-measure" value="12:00" onchange="FTWatch.changeTiming('measure','time')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-streak" onchange="FTWatch.changeType('streak')" checked/><label for="ft-watch-streak">Напоминание о серии тренировок</label></div>
-<label for="ft-watch-time-streak" class="ft-push-timing">Время отправки<input class="input" type="time" id="ft-watch-time-streak" value="18:00" onchange="FTWatch.changeTiming('streak','time')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-resume" onchange="FTWatch.changeType('resume')" checked/><label for="ft-watch-resume">Незавершённая тренировка</label></div>
-<label for="ft-watch-time-resume" class="ft-push-timing">Время отправки<input class="input" type="time" id="ft-watch-time-resume" value="18:00" onchange="FTWatch.changeTiming('resume','time')"/></label>
-<div class="checkbox-row"><input type="checkbox" id="ft-watch-backup" onchange="FTWatch.changeType('backup')" checked/><label for="ft-watch-backup">Напоминание о резервной копии</label></div>
-<label for="ft-watch-time-backup" class="ft-push-timing">Время отправки<input class="input" type="time" id="ft-watch-time-backup" value="18:00" onchange="FTWatch.changeTiming('backup','time')"/></label>
-<p style="color:var(--muted);font-size:.78rem">Время местное. Напоминания учитывают тихие часы и данные приложения; план и замеры синхронизируются на 7 дней вперёд. Итоги недели рассчитываются по последним синхронизированным данным.</p>
-<div id="ft-watch-delivery" role="status" style="color:var(--muted);font-size:.82rem"></div><button class="btn ghost" onclick="FTWatch.refreshStatus()">Проверить состояние доставки</button>
+<p id="ft-watch-extra-status" class="setting-note"></p>
+</div><div class="settings-section-label">Этапы тренировки</div>
+<div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-start" onchange="FTWatch.changeType('start')"><label for="ft-watch-start">Начало упражнения</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-start" hidden=""><label for="ft-watch-seconds-start" class="ft-push-timing">За сколько секунд до начала<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-start" value="5" onchange="FTWatch.changeTiming('start','seconds')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-work" onchange="FTWatch.changeType('work')" checked><label for="ft-watch-work">Окончание упражнения</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-work" hidden=""><label for="ft-watch-seconds-work" class="ft-push-timing">За сколько секунд до окончания<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-work" value="0" onchange="FTWatch.changeTiming('work','seconds')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-rest" onchange="FTWatch.changeType('rest')" checked><label for="ft-watch-rest">Окончание отдыха</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-rest" hidden=""><label for="ft-watch-seconds-rest" class="ft-push-timing">За сколько секунд до окончания<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-rest" value="0" onchange="FTWatch.changeTiming('rest','seconds')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-warning" onchange="FTWatch.changeType('warning')" checked><label for="ft-watch-warning">Предупреждение перед окончанием отдыха<span class="hint">Отдельный сигнал до окончания</span></label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-warning" hidden=""><label for="ft-watch-seconds-warning" class="ft-push-timing">За сколько секунд до окончания<input class="input" type="number" inputmode="numeric" min="1" max="60" step="1" id="ft-watch-seconds-warning" value="10" onchange="FTWatch.changeTiming('warning','seconds')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-warmup" onchange="FTWatch.changeType('warmup')" checked><label for="ft-watch-warmup">Окончание разминки</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-warmup" hidden=""><label for="ft-watch-seconds-warmup" class="ft-push-timing">За сколько секунд до окончания<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-warmup" value="0" onchange="FTWatch.changeTiming('warmup','seconds')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-water" onchange="FTWatch.changeType('water')" checked><label for="ft-watch-water">Окончание времени на воду</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-water" hidden=""><label for="ft-watch-seconds-water" class="ft-push-timing">За сколько секунд до окончания<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-water" value="0" onchange="FTWatch.changeTiming('water','seconds')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-next" onchange="FTWatch.changeType('next')" checked><label for="ft-watch-next">Следующий подход или упражнение</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-next" hidden=""><label for="ft-watch-seconds-next" class="ft-push-timing">За сколько секунд до конца отдыха<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-next" value="0" onchange="FTWatch.changeTiming('next','seconds')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-pause" onchange="FTWatch.changeType('pause')" checked><label for="ft-watch-pause">Напомнить о долгой паузе</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-pause" hidden=""><label for="ft-watch-seconds-pause" class="ft-push-timing">Через сколько минут<input class="input" type="number" inputmode="numeric" min="1" max="60" step="1" id="ft-watch-seconds-pause" value="5" onchange="FTWatch.changeTiming('pause','seconds')"></label>
+</div></div><p class="setting-note">0 — в момент события. Начало заранее возможно при обратном отсчёте; без отсчёта — в момент начала. Эти настройки не меняют таймеры.</p>
+<div class="settings-section-label">Периодические уведомления</div>
+<div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-periodic" onchange="FTWatch.changePeriodic()"><label for="ft-watch-periodic">Оповещать о прошедшем времени<span class="hint">Периодически сообщать, сколько прошло или осталось</span></label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-periodic" hidden=""><label class="ft-push-timing setting-field-stack">Источник интервала<select class="input" id="ft-watch-periodic-mode" onchange="FTWatch.changePeriodic()"><option value="fixed">Отдельный для push</option><option value="sound">Как интервал звукового сигнала</option></select></label>
+<div class="setting-fixed-period" data-setting-value="ft-watch-periodic-mode:fixed" hidden=""><label class="ft-push-timing">Общий интервал, сек<input class="input" type="number" min="15" max="3600" step="1" id="ft-watch-periodic-interval" value="60" onchange="FTWatch.changePeriodic()"></label>
+<div class="setting-presets"><button class="btn ghost setting-preset" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=15;FTWatch.changePeriodic()" type="button" data-periodic-seconds="15" aria-pressed="false">15 сек</button><button class="btn ghost setting-preset" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=30;FTWatch.changePeriodic()" type="button" data-periodic-seconds="30" aria-pressed="false">30 сек</button><button class="btn ghost setting-preset" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=60;FTWatch.changePeriodic()" type="button" data-periodic-seconds="60" aria-pressed="false">1 мин</button><button class="btn ghost setting-preset" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=120;FTWatch.changePeriodic()" type="button" data-periodic-seconds="120" aria-pressed="false">2 мин</button><button class="btn ghost setting-preset" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=180;FTWatch.changePeriodic()" type="button" data-periodic-seconds="180" aria-pressed="false">3 мин</button><button class="btn ghost setting-preset" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=300;FTWatch.changePeriodic()" type="button" data-periodic-seconds="300" aria-pressed="false">5 мин</button><button class="btn ghost setting-preset" onclick="document.getElementById('ft-watch-periodic-mode').value='fixed';document.getElementById('ft-watch-periodic-interval').value=600;FTWatch.changePeriodic()" type="button" data-periodic-seconds="600" aria-pressed="false">10 мин</button></div>
+</div><label class="ft-push-timing setting-field-stack">Текст уведомления<select class="input" id="ft-watch-periodic-display" onchange="FTWatch.changePeriodic()"><option value="both">Прошло и осталось</option><option value="elapsed">Прошло</option><option value="remaining">Осталось (для секундомера — прошло)</option></select></label>
+<div class="settings-section-label">Этапы тренировки</div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-periodic-work" onchange="FTWatch.changePeriodic()"><label for="ft-watch-periodic-work">Упражнение / секундомер</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-periodic-work" hidden=""><label class="ft-push-timing">Свой интервал, сек (0 — общий)<input class="input" type="number" min="0" max="3600" id="ft-watch-periodic-interval-work" value="0" onchange="FTWatch.changePeriodic()"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-periodic-rest" onchange="FTWatch.changePeriodic()"><label for="ft-watch-periodic-rest">Отдых</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-periodic-rest" hidden=""><label class="ft-push-timing">Свой интервал, сек (0 — общий)<input class="input" type="number" min="0" max="3600" id="ft-watch-periodic-interval-rest" value="0" onchange="FTWatch.changePeriodic()"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-periodic-warmup" onchange="FTWatch.changePeriodic()"><label for="ft-watch-periodic-warmup">Разминка</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-periodic-warmup" hidden=""><label class="ft-push-timing">Свой интервал, сек (0 — общий)<input class="input" type="number" min="0" max="3600" id="ft-watch-periodic-interval-warmup" value="0" onchange="FTWatch.changePeriodic()"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-periodic-water" onchange="FTWatch.changePeriodic()"><label for="ft-watch-periodic-water">Вода</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-periodic-water" hidden=""><label class="ft-push-timing">Свой интервал, сек (0 — общий)<input class="input" type="number" min="0" max="3600" id="ft-watch-periodic-interval-water" value="0" onchange="FTWatch.changePeriodic()"></label>
+</div></div><p class="setting-note">Во время паузы и после окончания не отправляются. Без связи с приложением сервер ограничивает серию двумя часами.</p>
+</div></div><div class="settings-section-label">Завершение и результаты</div>
+<div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-finish" onchange="FTWatch.changeType('finish')" checked><label for="ft-watch-finish">Тренировка завершена</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-finish" hidden=""><label for="ft-watch-seconds-finish" class="ft-push-timing">Через сколько секунд после события<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-finish" value="5" onchange="FTWatch.changeTiming('finish','seconds')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-summary" onchange="FTWatch.changeType('summary')" checked><label for="ft-watch-summary">Краткие итоги тренировки</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-summary" hidden=""><label for="ft-watch-seconds-summary" class="ft-push-timing">Через сколько секунд после события<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-summary" value="12" onchange="FTWatch.changeTiming('summary','seconds')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-pr" onchange="FTWatch.changeType('pr')" checked><label for="ft-watch-pr">Личные рекорды</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-pr" hidden=""><label for="ft-watch-seconds-pr" class="ft-push-timing">Через сколько секунд после события<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-pr" value="19" onchange="FTWatch.changeTiming('pr','seconds')"></label>
+</div></div><div class="settings-section-label">Запланированные напоминания</div>
+<p id="ft-watch-shared-status" class="setting-note"></p><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-plan" onchange="FTWatch.changeType('plan')" checked><label for="ft-watch-plan">Тренировки по программе<span class="hint">Общее время или индивидуальное время из редактора программы</span></label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-plan" hidden=""><label for="ft-watch-time-plan" class="ft-push-timing">Время отправки<input class="input" type="time" id="ft-watch-time-plan" value="18:00" onchange="FTWatch.changeTiming('plan','time')"></label>
+<div class="checkbox-row"><input id="set-plan-group" type="checkbox" checked><label for="set-plan-group">Объединять push о тренировках<span class="hint">Одно уведомление для тренировок на одно время</span></label></div></div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-digest" onchange="FTWatch.changeType('digest')" checked><label for="ft-watch-digest">Итоги недели</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-digest" hidden=""><label for="ft-watch-digest-day" class="ft-push-timing setting-field-stack">День недели<select class="input" id="ft-watch-digest-day" onchange="FTWatch.changeDigestDay()"><option value="1">Понедельник</option><option value="2">Вторник</option><option value="3">Среда</option><option value="4">Четверг</option><option value="5">Пятница</option><option value="6">Суббота</option><option value="0">Воскресенье</option></select></label>
+<label for="ft-watch-time-digest" class="ft-push-timing">Время отправки<input class="input" type="time" id="ft-watch-time-digest" value="20:00" onchange="FTWatch.changeTiming('digest','time')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-measure" onchange="FTWatch.changeType('measure')" checked><label for="ft-watch-measure">Напоминание о замерах</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-measure" hidden=""><label for="ft-watch-time-measure" class="ft-push-timing">Время отправки<input class="input" type="time" id="ft-watch-time-measure" value="12:00" onchange="FTWatch.changeTiming('measure','time')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-streak" onchange="FTWatch.changeType('streak')" checked><label for="ft-watch-streak">Сохранить серию тренировок<span class="hint">Если сегодня нет тренировки и серия может прерваться</span></label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-streak" hidden=""><label for="ft-watch-time-streak" class="ft-push-timing">Время отправки<input class="input" type="time" id="ft-watch-time-streak" value="18:00" onchange="FTWatch.changeTiming('streak','time')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-resume" onchange="FTWatch.changeType('resume')" checked><label for="ft-watch-resume">Незавершённая тренировка</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-resume" hidden=""><label for="ft-watch-time-resume" class="ft-push-timing">Время отправки<input class="input" type="time" id="ft-watch-time-resume" value="18:00" onchange="FTWatch.changeTiming('resume','time')"></label>
+</div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-backup" onchange="FTWatch.changeType('backup')" checked><label for="ft-watch-backup">Напоминание о резервной копии</label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-backup" hidden=""><label for="ft-watch-time-backup" class="ft-push-timing">Время отправки<input class="input" type="time" id="ft-watch-time-backup" value="18:00" onchange="FTWatch.changeTiming('backup','time')"></label>
+</div></div><p class="setting-note">Время местное. Напоминания учитывают тихие часы и данные приложения; план и замеры синхронизируются на 7 дней вперёд. Итоги недели рассчитываются по последним синхронизированным данным.</p>
+<div class="settings-section-label">Проверка доставки</div><div class="setting-connection"><div id="ft-watch-delivery" role="status" style="color:var(--muted);font-size:.82rem"></div><button class="btn ghost" onclick="FTWatch.refreshStatus()">Проверить состояние доставки</button>
 <button class="btn ghost" id="ft-watch-test" onclick="FTWatch.testPush()" disabled>Отправить тестовое уведомление</button>
-<p style="color:var(--muted);font-size:.78rem">Тест отправляется через 8 секунд, чтобы успеть заблокировать iPhone. Доставка может занять дополнительное время. Команды Siri для статуса и теста настраиваются отдельно.</p>
-</div>
+<p class="setting-note">Тест отправляется через 8 секунд, чтобы успеть заблокировать iPhone. Доставка может занять дополнительное время. Команды Siri для статуса и теста настраиваются отдельно.</p>
+</div></div>
 </details><details class="settings-group" data-group="data" open="">
-<summary>💾 Данные</summary>
+<summary>💾 Данные и резервные копии</summary>
 <div class="group-body">
-<div class="checkbox-row"><input id="set-auto-backup" type="checkbox"/><label for="set-auto-backup">💾 Напоминать о бэкапе<span class="hint">Раз в 20 тренировок или 7 дней · <span id="last-backup-info">—</span></span></label></div>
-<button class="btn accent" onclick="exportData()" style="margin-top:4px;">💾 Сделать бэкап</button>
+<p class="setting-note">Последняя резервная копия: <span id="last-backup-info">—</span></p><button class="btn accent" onclick="exportData()" style="margin-top:4px;">💾 Сделать бэкап</button>
 <button class="btn ghost" onclick="exportDataPlain()" style="margin-top:8px;">📄 Бэкап без пароля (JSON)</button>
 <button class="btn ghost" onclick="exportCSV()">📥 Экспорт истории (CSV)</button>
 <button class="btn ghost" onclick="openImportPicker('data')">📥 Импорт данных</button>
@@ -704,8 +700,8 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.170</strong><br/>
-                Данные хранятся локально.<br/>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.171</strong><br>
+                Данные хранятся локально.<br>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
 </div>
