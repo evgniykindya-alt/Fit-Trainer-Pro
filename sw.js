@@ -1,7 +1,7 @@
-const CACHE_VERSION = 'ft-v1.2.163';
+const CACHE_VERSION = 'ft-v1.2.164';
 const CACHE_PREFIX = 'fit-trainer-';
 const CACHE_NAME = 'fit-trainer-' + CACHE_VERSION;
-const PRECACHE_URLS = ['./', './index.html', './css/app.css', './js/app.js', './js/ui-icons.js', './js/import.js', './js/migration.js', './js/core.js', './js/analytics.js', './js/formatters.js', './js/history-store.js', './js/run-journal.js', './sw.js', './manifest.json', './manifest.json?v=120', './icons/fit-icon-180-v120.png', './icons/fit-icon-192-v120.png', './icons/fit-icon-512-v120.png'];
+const PRECACHE_URLS = ['./', './index.html', './css/app.css', './js/app.js', './js/watch-push.js', './js/ui-icons.js', './js/import.js', './js/migration.js', './js/core.js', './js/analytics.js', './js/formatters.js', './js/history-store.js', './js/run-journal.js', './sw.js', './manifest.json', './manifest.json?v=120', './icons/fit-icon-180-v120.png', './icons/fit-icon-192-v120.png', './icons/fit-icon-512-v120.png'];
 const NAV_TIMEOUT_MS = 1500;
 
 self.addEventListener('install', (event) => {
@@ -103,4 +103,15 @@ self.addEventListener('message', (event) => {
       caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX)).map((k) => caches.delete(k))))
     );
   }
+});
+
+self.addEventListener('push', event => {
+  let payload = {};
+  try { payload = event.data?.json() || {}; } catch(e) {}
+  const title = String(payload.title || 'Fit Trainer Pro').slice(0,100);
+  event.waitUntil(self.registration.showNotification(title, {
+    body:String(payload.body || '').slice(0,200),
+    icon:'./icons/fit-icon-192-v120.png',
+    tag:String(payload.tag || 'ft-push').slice(0,100)
+  }));
 });

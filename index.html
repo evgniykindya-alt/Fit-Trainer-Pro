@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.163">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.164">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.163</title>
+<title>Fit Trainer Pro v1.2.164</title>
 <link rel="icon" href="icons/fit-icon-192-v120.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=120">
@@ -19,7 +19,7 @@
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.163</h1>
+    <h1>💪 Fit Trainer Pro v1.2.164</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -619,6 +619,25 @@
 <button class="btn ghost" onclick="showNotifHistory()" style="margin-top:10px;">📋 История уведомлений</button>
 <div style="color:var(--muted); font-size:0.78rem; margin-top:6px; text-align:center;">Хранятся последние 7 дней, затем удаляются автоматически</div>
 </div>
+</details><details class="settings-group" data-group="watch">
+<summary>⌚ Apple Watch и Siri</summary>
+<div class="group-body">
+<p style="color:var(--muted);font-size:.82rem">Дополнительные push-уведомления через VPS. На iPhone приложение должно быть установлено на экран «Домой». Без подключения всё работает локально.</p>
+<label for="ft-watch-url">HTTPS-адрес сервера</label>
+<input class="input" type="url" id="ft-watch-url" placeholder="https://fit.example.org" autocomplete="off" autocapitalize="off"/>
+<label for="ft-watch-token">Ключ подключения</label>
+<input class="input" type="password" id="ft-watch-token" placeholder="Ключ из установщика" autocomplete="off"/>
+<button class="btn accent" id="ft-watch-connect" onclick="FTWatch.connect()">Подключить уведомления</button>
+<button class="btn ghost" id="ft-watch-disable" onclick="FTWatch.disable()" hidden>Отключить уведомления</button>
+<div id="ft-watch-status" role="status" style="color:var(--muted);font-size:.8rem;margin:10px 0">Не подключено</div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-work" onchange="FTWatch.changeType('work')" checked/><label for="ft-watch-work">Окончание упражнения</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-rest" onchange="FTWatch.changeType('rest')" checked/><label for="ft-watch-rest">Окончание отдыха</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-warmup" onchange="FTWatch.changeType('warmup')" checked/><label for="ft-watch-warmup">Окончание разминки</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-water" onchange="FTWatch.changeType('water')" checked/><label for="ft-watch-water">Окончание времени на воду</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-finish" onchange="FTWatch.changeType('finish')" checked/><label for="ft-watch-finish">Тренировка завершена</label></div>
+<button class="btn ghost" id="ft-watch-test" onclick="FTWatch.testPush()" disabled>Отправить тестовое уведомление</button>
+<p style="color:var(--muted);font-size:.78rem">Siri: команды «Статус тренировки» и «Тест Fit Trainer» можно настроить после запуска сервера. Системный таймер часов напрямую не управляется.</p>
+</div>
 </details><details class="settings-group" data-group="data" open="">
 <summary>💾 Данные</summary>
 <div class="group-body">
@@ -635,7 +654,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.163</strong><br/>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.164</strong><br/>
                 Данные хранятся локально.<br/>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
@@ -682,6 +701,7 @@
   <script src="js/formatters.js" defer></script>
   <script src="js/migration.js" defer></script>
   <script src="js/import.js" defer></script>
+  <script src="js/watch-push.js" defer></script>
   <script src="js/app.js" defer></script>
   <script src="js/ui-icons.js" defer></script>
 </body>
