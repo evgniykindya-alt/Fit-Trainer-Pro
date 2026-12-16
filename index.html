@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.164">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.166">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.164</title>
+<title>Fit Trainer Pro v1.2.166</title>
 <link rel="icon" href="icons/fit-icon-192-v120.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=120">
@@ -19,7 +19,7 @@
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.164</h1>
+    <h1>💪 Fit Trainer Pro v1.2.166</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -620,9 +620,9 @@
 <div style="color:var(--muted); font-size:0.78rem; margin-top:6px; text-align:center;">Хранятся последние 7 дней, затем удаляются автоматически</div>
 </div>
 </details><details class="settings-group" data-group="watch">
-<summary>⌚ Apple Watch и Siri</summary>
+<summary>🔔 Push-уведомления</summary>
 <div class="group-body">
-<p style="color:var(--muted);font-size:.82rem">Дополнительные push-уведомления через VPS. На iPhone приложение должно быть установлено на экран «Домой». Без подключения всё работает локально.</p>
+<p style="color:var(--muted);font-size:.82rem">Уведомления через VPS на iPhone и Apple Watch. На iPhone приложение должно быть установлено на экран «Домой». Локальные таймеры работают независимо.</p>
 <label for="ft-watch-url">HTTPS-адрес сервера</label>
 <input class="input" type="url" id="ft-watch-url" placeholder="https://fit.example.org" autocomplete="off" autocapitalize="off"/>
 <label for="ft-watch-token">Ключ подключения</label>
@@ -635,8 +635,22 @@
 <div class="checkbox-row"><input type="checkbox" id="ft-watch-warmup" onchange="FTWatch.changeType('warmup')" checked/><label for="ft-watch-warmup">Окончание разминки</label></div>
 <div class="checkbox-row"><input type="checkbox" id="ft-watch-water" onchange="FTWatch.changeType('water')" checked/><label for="ft-watch-water">Окончание времени на воду</label></div>
 <div class="checkbox-row"><input type="checkbox" id="ft-watch-finish" onchange="FTWatch.changeType('finish')" checked/><label for="ft-watch-finish">Тренировка завершена</label></div>
+<p id="ft-watch-extra-status" style="color:var(--muted);font-size:.78rem"></p>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-warning" onchange="FTWatch.changeType('warning')" checked/><label for="ft-watch-warning">За 10 секунд до окончания отдыха</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-next" onchange="FTWatch.changeType('next')" checked/><label for="ft-watch-next">Следующий подход или упражнение после отдыха</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-pause" onchange="FTWatch.changeType('pause')" checked/><label for="ft-watch-pause">Пауза дольше 5 минут</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-pr" onchange="FTWatch.changeType('pr')" checked/><label for="ft-watch-pr">Личные рекорды</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-summary" onchange="FTWatch.changeType('summary')" checked/><label for="ft-watch-summary">Краткие итоги тренировки</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-plan" onchange="FTWatch.changeType('plan')" checked/><label for="ft-watch-plan">Тренировка по расписанию</label></div>
+<label for="ft-watch-plan-time">Время напоминания по программе</label><input class="input" type="time" id="ft-watch-plan-time" value="18:00" onchange="FTWatch.changePlanTime()"/>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-digest" onchange="FTWatch.changeType('digest')" checked/><label for="ft-watch-digest">Итоги недели (воскресенье, 20:00)</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-measure" onchange="FTWatch.changeType('measure')" checked/><label for="ft-watch-measure">Напоминание о замерах</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-streak" onchange="FTWatch.changeType('streak')" checked/><label for="ft-watch-streak">Напоминание о серии тренировок</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-resume" onchange="FTWatch.changeType('resume')" checked/><label for="ft-watch-resume">Незавершённая тренировка</label></div>
+<div class="checkbox-row"><input type="checkbox" id="ft-watch-backup" onchange="FTWatch.changeType('backup')" checked/><label for="ft-watch-backup">Напоминание о резервной копии</label></div>
+<p style="color:var(--muted);font-size:.78rem">План и замеры синхронизируются на 7 дней вперёд. Итоги недели, серия, незавершённая тренировка и бэкап обновляются по локальным данным. Для напоминаний учитываются тихие часы и основные настройки уведомлений.</p>
 <button class="btn ghost" id="ft-watch-test" onclick="FTWatch.testPush()" disabled>Отправить тестовое уведомление</button>
-<p style="color:var(--muted);font-size:.78rem">Siri: команды «Статус тренировки» и «Тест Fit Trainer» можно настроить после запуска сервера. Системный таймер часов напрямую не управляется.</p>
+<p style="color:var(--muted);font-size:.78rem">Тест отправляется через 8 секунд, чтобы успеть заблокировать iPhone. Доставка может занять дополнительное время. Команды Siri для статуса и теста настраиваются отдельно.</p>
 </div>
 </details><details class="settings-group" data-group="data" open="">
 <summary>💾 Данные</summary>
@@ -654,7 +668,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.164</strong><br/>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.166</strong><br/>
                 Данные хранятся локально.<br/>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
