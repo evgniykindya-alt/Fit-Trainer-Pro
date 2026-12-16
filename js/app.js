@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.163';
+const APP_VERSION = '1.2.164';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -2285,6 +2285,7 @@ let hiddenAt = 0;
 let runStateSaveQuotaRetryDone = false;
 
 function saveRunState() {
+    if (typeof ftWatchSyncCurrent === "function") ftWatchSyncCurrent();
     if (!runState || runState.phase === 'finish') return;
     const savedAtTs = Date.now();
     const timerNow = nowMs();
@@ -2356,7 +2357,7 @@ function persistRunJournal(snapshot) {
     if (runJournalReady) FTHistoryStore.write('activeRun', activeRunJournal).then(() => { runStateSaveQuotaRetryDone = false; }, () => { if (!localOK) warn(); });
     else if (!localOK) warn();
 }
-function clearSavedRunState() { if (loadSavedRunState()) persistRunJournal(null); }
+function clearSavedRunState() { if (loadSavedRunState()) persistRunJournal(null); if (typeof FTWatch !== "undefined" && isPrimaryTab) FTWatch.sync(null,0); }
 function loadSavedRunState() { return FTRunJournal.latest(activeRunJournal, readLocalRunJournal())?.snapshot || null; }
 
 let notifGrabberBound = false;
@@ -7528,6 +7529,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 window.addEventListener('pageshow', refreshRunStartElapsed);
 
 function renderRun() {
+    if (typeof ftWatchSyncCurrent === "function") ftWatchSyncCurrent();
     syncStageArt();
     syncTimerResetButton();
     if (!runState) return;
@@ -8357,6 +8359,7 @@ async function showFinishScreen() {
     saveRunState();
     runState._finishSaving = true;
     runState.phase = 'finish';
+    if (typeof FTWatch !== 'undefined') FTWatch.finish(runState);
     document.getElementById('run-progress').hidden = true;
     stopTickInterval();
     if (runState && runState.countdownInterval) clearInterval(runState.countdownInterval);
@@ -9571,6 +9574,7 @@ function closeTopSheetCancel() {
 }
 function renderWorkoutSettingsPriority() { /* персональность на уровне тренировки */ }
 function renderSettings() {
+    if (typeof FTWatch !== "undefined") FTWatch.render();
     const pm = document.getElementById('set-progress-mode');
     pm.value = DB.settings.progressMode === 'exercises' ? 'exercises' : 'sets';
     pm.onchange = () => { DB.settings.progressMode = pm.value; saveDB('settings'); };
@@ -10762,4 +10766,9 @@ function answerSmartRest(accept) {
     if(DB.settings.smartRest===false||DB.settings.smartDecline===false||!h||s.phase!=='rest'||s.restPhase!=='between-sets'||s.restFinished||h.index!==s.index||h.set!==s.currentSet) return;
     s.smartRestOffer=null;
     if(accept) adjustRest(30); else {saveRunState();renderSmartRest();}
+}
+
+// Independent, opt-in server bridge; failures cannot alter local workout timing.
+function ftWatchSyncCurrent() {
+    try { if (typeof FTWatch !== 'undefined' && isPrimaryTab) FTWatch.sync(runState, nowMs(), !!runNavigationUndo); } catch(e) {}
 }
