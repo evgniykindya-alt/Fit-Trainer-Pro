@@ -3280,3 +3280,7 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 body[data-appearance="glass"] .notif-center-sheet .notif-toolbar {background:color-mix(in srgb,var(--text) 7%,transparent);border-radius:20px}
 body[data-appearance="native"] .notif-center-sheet .notif-toolbar {border-radius:13px}
 body[data-appearance="fitness"] .notif-center-sheet .notif-toolbar {border-radius:18px}
+
+/* Watch bridge settings respect the current theme and hidden states. */
+[data-group="watch"] [hidden] { display:none !important; }
+[data-group="watch"] label[for="ft-watch-url"], [data-group="watch"] label[for="ft-watch-token"] { display:block; font-size:.82rem; margin:9px 0 5px; color:var(--muted); }
