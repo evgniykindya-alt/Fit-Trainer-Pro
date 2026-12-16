@@ -3303,3 +3303,46 @@ body[data-appearance="fitness"] .notif-center-sheet .notif-toolbar {border-radiu
 .plan-reminder-panel label { display:flex; flex-direction:column; gap:6px; color:var(--muted); font-size:.8rem; }
 .plan-reminder-panel .input { min-width:0; width:100%; box-sizing:border-box; }
 .plan-reminder-panel[hidden],.plan-reminder-time[hidden] { display:none!important; }
+
+/* Settings: related controls share a single surface across all appearance modes. */
+#screen-settings [hidden],#screen-settings .setting-search-hidden { display:none!important; }
+#screen-settings .setting-item {
+    background:var(--card-2);border:1px solid var(--border-soft);border-radius:var(--r-sm);
+    margin:0 0 8px;min-width:0;box-sizing:border-box;overflow:hidden;
+}
+#screen-settings .setting-item > .checkbox-row {
+    background:transparent!important;background-image:none!important;box-shadow:none!important;border:0!important;
+    margin:0!important;border-radius:0!important;min-height:48px;
+}
+#screen-settings .setting-item > .checkbox-row + .checkbox-row {border-top:1px solid var(--border-soft)!important;}
+#screen-settings .setting-dependent {
+    display:flex;flex-direction:column;gap:8px;min-width:0;
+    padding:10px 12px 12px;border-top:1px solid var(--border-soft);
+}
+#screen-settings .setting-dependent .setting-item {margin:0;background:var(--card);}
+#screen-settings .setting-dependent > .checkbox-row {margin:0;background:var(--card);box-shadow:none;background-image:none;}
+#screen-settings .setting-dependent .sound-section {margin:0;}
+#screen-settings .setting-dependent .sound-section-title {margin:0 2px 8px;}
+#screen-settings .setting-dependent .ft-push-timing {margin:0;padding:0;gap:10px;}
+#screen-settings .ft-push-timing .input {background:var(--card);min-height:42px;width:112px;max-width:48%;min-width:0;flex-shrink:0;box-sizing:border-box;}
+#screen-settings .setting-field-stack {display:flex;flex-direction:column;align-items:stretch;gap:6px;}
+#screen-settings .setting-field-stack .input {width:100%;max-width:100%;text-align:left;}
+#screen-settings .setting-fixed-period {display:flex;flex-direction:column;gap:8px;}
+#screen-settings .setting-presets {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+#screen-settings .setting-presets .btn {margin:0!important;width:100%;min-width:0;padding:8px 3px!important;font-size:.81rem;min-height:38px!important;}
+#screen-settings .setting-presets .is-selected {color:var(--accent)!important;border-color:var(--accent)!important;background:var(--primary-soft)!important;}
+#screen-settings .setting-note {color:var(--muted);font-size:.78rem;line-height:1.45;margin:5px 2px 10px;overflow-wrap:anywhere;}
+#screen-settings .setting-connection {padding:12px;background:var(--card-2);border:1px solid var(--border-soft);border-radius:var(--r-sm);margin-bottom:10px;min-width:0;}
+#screen-settings .setting-connection .input {background:var(--card);width:100%;min-width:0;}
+#screen-settings .setting-connection .btn {width:100%;}
+#screen-settings .setting-voice-options {padding:10px;}
+#screen-settings .setting-voice-options .sound-section + .sound-section {margin-top:12px;}
+#screen-settings .setting-dependent .notif-time-row {padding:0!important;min-width:0;margin:0;}
+#screen-settings .setting-dependent .notif-time-row .input {min-width:0;width:100%;margin:0;background:var(--card);}
+#screen-settings .settings-section-label {margin:18px 4px 8px;}
+#screen-settings .settings-section-label:first-child {margin-top:3px;}
+#screen-settings .ft-shared-off-note {color:var(--warn);}
+#screen-settings .setting-item > .checkbox-row:has(input:disabled) {opacity:.67;}
+#screen-settings .setting-dependent .notif-time-row {display:flex;align-items:center;gap:8px;}
+#screen-settings .setting-dependent .notif-time-row label {white-space:nowrap;}
+#screen-settings .setting-dependent .notif-time-row .select {min-width:0;max-width:100%;}
