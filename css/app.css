@@ -3284,3 +3284,9 @@ body[data-appearance="fitness"] .notif-center-sheet .notif-toolbar {border-radiu
 /* Watch bridge settings respect the current theme and hidden states. */
 [data-group="watch"] [hidden] { display:none !important; }
 [data-group="watch"] label[for="ft-watch-url"], [data-group="watch"] label[for="ft-watch-token"] { display:block; font-size:.82rem; margin:9px 0 5px; color:var(--muted); }
+
+/* Push timing controls */
+.ft-push-timing{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 6px 12px;color:var(--muted);font-size:.82rem;line-height:1.35}
+.ft-push-timing .input{width:112px;min-width:100px;max-width:48%;margin:0;padding:8px 10px;font-size:.95rem;text-align:center}
+.ft-push-timing select.input{width:155px}
+.ft-push-timing .input:disabled{opacity:.5}
