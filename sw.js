@@ -1,15 +1,42 @@
-const CACHE_VERSION = 'ft-v1.2.172';
+const CACHE_VERSION = 'ft-v1.2.173';
 const CACHE_PREFIX = 'fit-trainer-';
 const CACHE_NAME = 'fit-trainer-' + CACHE_VERSION;
-const PRECACHE_URLS = ['./', './index.html', './css/app.css', './js/app.js', './js/watch-push.js', './js/ui-icons.js', './js/import.js', './js/migration.js', './js/core.js', './js/analytics.js', './js/formatters.js', './js/history-store.js', './js/run-journal.js', './sw.js', './manifest.json', './manifest.json?v=120', './icons/fit-icon-180-v120.png', './icons/fit-icon-192-v120.png', './icons/fit-icon-512-v120.png'];
-const NAV_TIMEOUT_MS = 1500;
+const RELEASE_HASHES = {
+  "./index.html": "491ad4b54170a273503f1db60d885b82ea5466a127da23e60aa49925746b865f",
+  "./css/app.css?v=1.2.173": "1df6b7a37be78e9cdb21f11116118a78dd7ea6e7ddde48bef12b36116c587a31",
+  "./js/core.js?v=1.2.173": "ebd940d65d1d3d170767e650f4471449d881ba1d49a9d7113d64609e33086e8d",
+  "./js/analytics.js?v=1.2.173": "408f703644f790ea5dbc011b67527a23f963e820ca87aac628cf5914c832a75f",
+  "./js/run-journal.js?v=1.2.173": "56d514d764e86719cd51791ea604802fe6967392ab6900fc833803b581b68108",
+  "./js/history-store.js?v=1.2.173": "0b3036b6050d708563f496283b7a47b60a4bb988cf8a7657632f5ad4494eb9e4",
+  "./js/formatters.js?v=1.2.173": "f3ced2256cc28258d208bebcb64cf4abce524619b03da0e432bb266c3c9a285a",
+  "./js/migration.js?v=1.2.173": "17843748c16ddf6ff7b0484bb5226301d51a910d40ba67a78cc9a8e38655cb0b",
+  "./js/import.js?v=1.2.173": "a82a2a07ca336e6c74cc277d166631b2be664df63c562ab9aaf7e22563320d15",
+  "./js/watch-push.js?v=1.2.173": "83498a33c0ff2825800d968a9e876e0bfe6774adb6c208ea4676c1306da8e58c",
+  "./js/app.js?v=1.2.173": "4da2433effb7f4ce58abc4763c98f7b7f5fb3e1021e8677c234ce012a32f6873",
+  "./js/ui-icons.js?v=1.2.173": "8d398b3b738e21bfa7614892f772488a4b4de0413d23b3e287c21e67eecb0934"
+};
+const PRECACHE_URLS = ['./manifest.json', './manifest.json?v=120', './icons/fit-icon-180-v120.png', './icons/fit-icon-192-v120.png', './icons/fit-icon-512-v120.png'];
 
-self.addEventListener('install', (event) => {
-  // Новый worker остаётся waiting до явного безопасного обновления из приложения.
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE_URLS.map(url => new Request(url, {cache:'reload'}))))
-  );
-});
+async function installRelease() {
+  const cache=await caches.open(CACHE_NAME);
+  try {
+    // Не активируем сборку, если Pages/CDN отдали файлы от другой версии.
+    for(const [url,expected] of Object.entries(RELEASE_HASHES)){
+      const response=await fetch(new Request(url,{cache:'reload'}));
+      if(!response.ok)throw Error('Release unavailable: '+url);
+      const bytes=await response.clone().arrayBuffer();
+      const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+      if(actual!==expected)throw Error('Release mismatch: '+url);
+      if(url==='./index.html')await cache.put('./',response.clone());
+      await cache.put(url,response);
+    }
+    await cache.addAll(PRECACHE_URLS.map(url=>new Request(url,{cache:'reload'})));
+  } catch(error) {
+    await caches.delete(CACHE_NAME);
+    throw error;
+  }
+}
+self.addEventListener('install', event => event.waitUntil(installRelease()));
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -27,14 +54,6 @@ function isNav(req) {
   return accept.includes('text/html');
 }
 
-function putCache(req, res) {
-  if (!res || !res.ok) return;
-  const len = res.headers.get('content-length');
-  if (len !== null && Number(len) < 500) return;
-  const copy = res.clone();
-  caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-}
-
 async function matchShell(req) {
   // Не читаем кэш других приложений, размещённых на том же origin.
   const cache = await caches.open(CACHE_NAME);
@@ -45,27 +64,6 @@ async function matchShell(req) {
     (await cache.match('/index.html')) ||
     null
   );
-}
-
-function fetchTimeout(req, ms) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), ms);
-  return fetch(req, { signal: ctrl.signal })
-    .then((res) => { clearTimeout(t); return res; })
-    .catch((err) => { clearTimeout(t); throw err; });
-}
-
-async function isGoodHtml(res) {
-  if (!res || !res.ok) return false;
-  try {
-    const text = await res.clone().text();
-    if (!text || text.length < 800) return false;
-    if (!/<html/i.test(text)) return false;
-    if (/<title>\s*404/i.test(text)) return false;
-    return true;
-  } catch (e) {
-    return false;
-  }
 }
 
 self.addEventListener('fetch', (event) => {

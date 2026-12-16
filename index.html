@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.172">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.173">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.172</title>
+<title>Fit Trainer Pro v1.2.173</title>
 <link rel="icon" href="icons/fit-icon-192-v120.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=120">
 
 <link rel="apple-touch-icon" sizes="180x180" href="icons/fit-icon-180-v120.png">
-  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/app.css?v=1.2.173">
 </head>
 <body>
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.172</h1>
+    <h1>💪 Fit Trainer Pro v1.2.173</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -626,6 +626,7 @@
 <button class="btn ghost" id="ft-watch-disable" onclick="FTWatch.disable()" hidden>Отключить уведомления</button>
 <div id="ft-watch-status" role="status" style="color:var(--muted);font-size:.8rem;margin:10px 0">Не подключено</div>
 <p id="ft-watch-extra-status" class="setting-note"></p>
+<p id="ft-watch-client-status" class="setting-note"></p>
 </div><div class="settings-section-label">Этапы тренировки</div>
 <div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-start" onchange="FTWatch.changeType('start')"><label for="ft-watch-start">Начало упражнения</label></div>
 <div class="setting-dependent" data-setting-when="ft-watch-start" hidden=""><label for="ft-watch-seconds-start" class="ft-push-timing">За сколько секунд до начала<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-start" value="5" onchange="FTWatch.changeTiming('start','seconds')"></label>
@@ -709,7 +710,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.172</strong><br>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.173</strong><br>
                 Данные хранятся локально.<br>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
@@ -749,15 +750,15 @@
 
 <div id="toast-container"></div>
 
-  <script src="js/core.js" defer></script>
-  <script src="js/analytics.js" defer></script>
-  <script src="js/run-journal.js" defer></script>
-  <script src="js/history-store.js" defer></script>
-  <script src="js/formatters.js" defer></script>
-  <script src="js/migration.js" defer></script>
-  <script src="js/import.js" defer></script>
-  <script src="js/watch-push.js" defer></script>
-  <script src="js/app.js" defer></script>
-  <script src="js/ui-icons.js" defer></script>
+  <script src="js/core.js?v=1.2.173" defer></script>
+  <script src="js/analytics.js?v=1.2.173" defer></script>
+  <script src="js/run-journal.js?v=1.2.173" defer></script>
+  <script src="js/history-store.js?v=1.2.173" defer></script>
+  <script src="js/formatters.js?v=1.2.173" defer></script>
+  <script src="js/migration.js?v=1.2.173" defer></script>
+  <script src="js/import.js?v=1.2.173" defer></script>
+  <script src="js/watch-push.js?v=1.2.173" defer></script>
+  <script src="js/app.js?v=1.2.173" defer></script>
+  <script src="js/ui-icons.js?v=1.2.173" defer></script>
 </body>
 </html>
