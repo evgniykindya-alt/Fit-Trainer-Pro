@@ -16,7 +16,7 @@
   }
   const bound=(v,min,max,d)=>Number.isInteger(Number(v))&&v!==null&&v!==''?Math.max(min,Math.min(max,Number(v))):d;
   const defaultSeconds={work:0,rest:0,warmup:0,water:0,warning:10,next:0,start:5,pause:5,finish:5,summary:12,pr:19};
-  const labels={periodic:'интервал таймера',work:'упражнение',rest:'отдых',warmup:'разминка',water:'вода',warning:'предупреждение',next:'следующий подход',pause:'пауза',start:'начало упражнения',finish:'завершение тренировки',summary:'итоги тренировки',pr:'рекорд',plan:'тренировка по плану',digest:'итоги недели',measure:'замеры',streak:'серия',resume:'незавершённая тренировка',backup:'бэкап',test:'тест'};
+  const labels={periodic:'интервал таймера',work:'упражнение',rest:'отдых',warmup:'разминка',water:'вода',warning:'предупреждение',next:'следующий подход',pause:'пауза',start:'начало упражнения',finish:'завершение тренировки',summary:'итоги тренировки',pr:'рекорд',plan:'тренировки по программе',digest:'итоги недели',measure:'замеры',streak:'сохранение серии тренировок',resume:'незавершённая тренировка',backup:'бэкап',test:'тест'};
   const defaultTimes={plan:'18:00',measure:'12:00',digest:'20:00',streak:'18:00',resume:'18:00',backup:'18:00'};
   const clockValue=(s,d)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(s||'')?s:d;
   function startId(s){return [Number(s.startTime)||0,s.index,s.currentSet||1].join(':');}
@@ -97,8 +97,10 @@
     for(const k of Object.keys(defaultSeconds)){const el=$('ft-watch-seconds-'+k);if(el){el.value=String(cfg.seconds[k]);el.disabled=cfg.types[k]===false;}}
     const shared=root.ftReminderPreferences?.();
     const master=shared?.masters||{};
-    for(const k of Object.keys(defaultTimes)){const c=$('ft-watch-'+k);if(c){c.disabled=master[k]===false; c.title=c.disabled?'Включите обычное напоминание в настройках уведомлений':'';}}
-    const note=$('ft-watch-shared-status');if(note)note.textContent=Object.keys(master).filter(k=>master[k]===false).length?'Отключены в обычных уведомлениях: '+Object.keys(master).filter(k=>master[k]===false).map(k=>labels[k]).join(', ')+'.':'Время синхронизировано с обычными напоминаниями.';
+    for(const k of Object.keys(defaultTimes)){const c=$('ft-watch-'+k);if(c){c.disabled=master[k]===false; c.title=c.disabled?'Включите напоминание в разделе «Напоминания в приложении»':'';
+      const label=c.parentElement?.querySelector('label');if(label){let note=label.querySelector('.ft-shared-off-note');if(!note){note=document.createElement('span');note.className='hint ft-shared-off-note';note.textContent='Выключено в напоминаниях приложения';label.appendChild(note);}note.hidden=!c.disabled;}
+    }}
+    const note=$('ft-watch-shared-status');if(note)note.textContent=Object.keys(master).filter(k=>master[k]===false).length?'Выключены в напоминаниях приложения: '+Object.keys(master).filter(k=>master[k]===false).map(k=>labels[k]).join(', ')+'.':'Общее время совпадает с напоминаниями приложения.';
     if($('ft-watch-periodic')){$('ft-watch-periodic').checked=!!cfg.periodic.enabled;$('ft-watch-periodic-mode').value=cfg.periodic.mode;$('ft-watch-periodic-interval').value=cfg.periodic.interval;$('ft-watch-periodic-display').value=cfg.periodic.display;for(const k of Object.keys(cfg.periodic.phases)){$('ft-watch-periodic-'+k).checked=!!cfg.periodic.phases[k];$('ft-watch-periodic-interval-'+k).value=cfg.periodic.intervals[k];$('ft-watch-periodic-interval-'+k).disabled=!cfg.periodic.phases[k];}$('ft-watch-periodic-interval').disabled=cfg.periodic.mode==='sound';}
     for(const k of Object.keys(defaultTimes)){const el=$('ft-watch-time-'+k);if(el){el.value=shared?.times?.[k]||cfg.times[k];el.disabled=cfg.types[k]===false||master[k]===false;}}
     if($('ft-watch-digest-day')){$('ft-watch-digest-day').value=String(shared?.digestDay??cfg.digestDay);$('ft-watch-digest-day').disabled=cfg.types.digest===false||master.digest===false;}
@@ -106,6 +108,7 @@
     capabilityHint();refreshCapability();
     $('ft-watch-connect').hidden=cfg.enabled;$('ft-watch-disable').hidden=!cfg.enabled;$('ft-watch-test').disabled=!cfg.enabled;
     status(cfg.enabled?'Push включён. Для проверки отправьте тест.':'Не подключено. Локальные таймеры работают независимо.');
+    root.ftRefreshSettingsVisibility?.();
   }
   function capabilityHint(){const e=$('ft-watch-extra-status');if(e)e.textContent=cfg.enabled?(cfg.serverVersion>=4?'Сервер 1.4 · все настройки доступны':cfg.serverVersion>=3?'Сервер 1.3 · для периодических push обновите до 1.4':'Для всех категорий нужен сервер 1.4'):'Для новых настроек нужен сервер 1.4.';}
   function showDelivery(r){
@@ -211,7 +214,7 @@
     const el=$(kind==='seconds'?'ft-watch-seconds-'+k:'ft-watch-time-'+k);
     if(kind==='seconds')cfg.seconds[k]=bound(el.value,k==='pause'||k==='warning'?1:0,60,defaultSeconds[k]);
     else {cfg.times[k]=clockValue(el.value,defaultTimes[k]);root.ftSetReminderPreference?.(k,cfg.times[k]);}
-    el.value=kind==='seconds'?String(cfg.seconds[k]):cfg.times[k];write();lastKey='';scheduleKey='';root.ftWatchSyncCurrent?.();root.ftSyncPushReminders?.();
+    el.value=kind==='seconds'?String(cfg.seconds[k]):cfg.times[k];write();root.ftRefreshSettingsVisibility?.();lastKey='';scheduleKey='';root.ftWatchSyncCurrent?.();root.ftSyncPushReminders?.();
   }
   function changeDigestDay(){cfg.digestDay=bound($('ft-watch-digest-day').value,0,6,0);write();root.ftSetReminderPreference?.('digestDay',cfg.digestDay);root.ftSyncPushReminders?.();}
   function changePeriodic(){cfg.periodic={enabled:$('ft-watch-periodic').checked,mode:$('ft-watch-periodic-mode').value,interval:bound($('ft-watch-periodic-interval').value,15,3600,60),display:$('ft-watch-periodic-display').value,phases:Object.fromEntries(Object.keys(periodicDefaults.phases).map(k=>[k,$('ft-watch-periodic-'+k).checked])),intervals:Object.fromEntries(Object.keys(periodicDefaults.phases).map(k=>[k,Number($('ft-watch-periodic-interval-'+k).value)>0?bound($('ft-watch-periodic-interval-'+k).value,15,3600,60):0]))};write();lastKey='';render();root.ftWatchSyncCurrent?.();}

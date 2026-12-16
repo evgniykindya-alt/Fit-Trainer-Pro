@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.170';
+const APP_VERSION = '1.2.171';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -2386,7 +2386,7 @@ function getActiveNotifications() {
             if (+new Date() >= +ftReminderDate(new Date(),ftReminderPreferences().times.streak)) {
                 const key = `streak-guard-${todayKey}`;
                 const isDismissed = !!(dismissed[key] && dismissed[key] > now);
-                list.push({ type: 'streak', key, title: `Не потеряй стрик! ${streak} ${pluralDays(streak)} подряд`, dismissed: isDismissed, icon: '🔥' });
+                list.push({ type: 'streak', key, title: `Сохраните серию тренировок! ${streak} ${pluralDays(streak)} подряд`, dismissed: isDismissed, icon: '🔥' });
             }
         }
     }
@@ -2533,7 +2533,7 @@ function notifOpenEntry(key) {
         if (/^\d{4}-\d{2}-\d{2}$/.test(week)) { showWeekActivityDetail(week, h.summary); return; }
     }
     const msg = kind === 'streak' ? `${h.title}\n\nНа момент напоминания серия тренировок была под угрозой. Это сохранённое уведомление.` : `${h.title || 'Тренировка'}${h.program ? '\nПрограмма: '+h.program : ''}\n\nУведомление от ${new Date(h.ts).toLocaleString('ru-RU')}`;
-    customConfirm(msg,{title:kind==='streak'?'🔥 Стрик-гард':'Уведомление',okText:'Понятно',cancelText:'Закрыть',danger:false});
+    customConfirm(msg,{title:kind==='streak'?'🔥 Сохранить серию тренировок':'Уведомление',okText:'Понятно',cancelText:'Закрыть',danger:false});
 }
 async function notifHide(key,btn) {
     if (btn.disabled) return;
@@ -2719,7 +2719,17 @@ function openNotifSettings(btn) {
 }
 function showNotifHistory() {
     if(document.getElementById("notif-history-overlay")) return;
-    const hist = notifArchive();
+    const planCache=new Map();
+    const completed=h=>{
+        const dateKey=h.kind==='plan'&&String(h.key).match(/^plan-(\d{4}-\d{2}-\d{2})-/)?.[1];
+        if(!dateKey)return false;
+        if(!planCache.has(dateKey)){
+            const date=parseDateKey(dateKey);
+            planCache.set(dateKey,new Set(planSlots(date).filter(t=>getPlanStatus(t.wid,date,t.occurrence).status==='done').map(t=>t.key)));
+        }
+        return planCache.get(dateKey).has(h.key);
+    };
+    const hist = notifArchive().map(h=>({...h,completed:completed(h)})).filter(h=>DB.settings.notifyShowCompleted!==false||!h.completed);
     const ov = document.createElement('div');
     ov.className = 'notif-side-overlay';
     ov.id='notif-history-overlay';
@@ -2731,11 +2741,11 @@ function showNotifHistory() {
             const d = new Date(h.ts);
             const dateStr = d.toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
             const icon = h.key && h.key.startsWith('streak') ? '🔥' : (h.key && h.key.startsWith('digest') ? '📈' : '🔔');
-            const action = h.type === 'cancel' ? 'Отменено' : h.type === 'dismiss' ? 'Скрыто' : h.type === 'read' ? 'Прочитано' : 'Получено';
+            const action = h.completed ? 'Выполнено' : h.type === 'cancel' ? 'Отменено' : h.type === 'dismiss' ? 'Скрыто' : h.type === 'read' ? 'Прочитано' : 'Получено';
             return `<${h.kind==='digest'?'button':'div'} class="notif-item notif-entry" ${h.kind==='digest'?`data-key="${escapeHtml(h.key)}" onclick="notifOpenEntry(this.dataset.key)"`:'style="cursor:default"'}><span class="notif-status">${icon}</span><span class="notif-body"><span class="notif-name">${escapeHtml(h.title || 'Уведомление')}</span><span class="notif-sub">${action} · ${dateStr}</span></span>${h.kind==='digest'?'<span>›</span>':''}</${h.kind==='digest'?'button':'div'}>`;
         }).join('');
     }
-    ov.innerHTML = `<div class="notif-side-sheet" style="max-height:80vh;"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">📋 История уведомлений</h2><div style="color:var(--muted); font-size:0.8rem; text-align:center; margin-bottom:8px;">До 500 уведомлений</div><div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">${listHtml}</div><button class="btn danger" onclick="clearNotifHistory(this)" ${hist.length?'':'disabled'}>🗑 Очистить историю</button><button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button></div>`;
+    ov.innerHTML = `<div class="notif-side-sheet" style="max-height:80vh;"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">📋 История уведомлений</h2><div style="color:var(--muted); font-size:0.8rem; text-align:center; margin-bottom:8px;">До 500 уведомлений</div><div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">${listHtml}</div><button class="btn danger" onclick="clearNotifHistory(this)" ${notifArchive().length?'':'disabled'}>🗑 Очистить историю</button><button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button></div>`;
     document.body.appendChild(ov);
     setupSideSwipe(ov.querySelector('.notif-side-sheet'), ov);
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
@@ -9539,25 +9549,53 @@ function openSettingsActions() {
     ov.addEventListener('click', (e) => { if (e.target === ov) closeTopSheet(); });
 }
 
+// Keep search visibility separate from functional visibility. Clearing a search
+// never reveals an inactive setting or changes the stored preferences.
+function ftRefreshSettingsVisibility() {
+    const screen=document.getElementById('screen-settings');
+    if(!screen)return;
+    for(const panel of screen.querySelectorAll('[data-setting-when]')){
+        const controls=panel.dataset.settingWhen.split('|').map(id=>document.getElementById(id)).filter(Boolean);
+        const visible=controls.some(c=>c.checked&&!c.disabled);
+        panel.hidden=!visible;
+        if(!panel.id)panel.id='setting-options-'+panel.dataset.settingWhen.replace(/\|/g,'-');
+        controls.forEach(c=>{c.setAttribute('aria-controls',panel.id);c.setAttribute('aria-expanded',String(visible));});
+    }
+    for(const panel of screen.querySelectorAll('[data-setting-value]')){
+        const [id,value]=panel.dataset.settingValue.split(':');
+        panel.hidden=document.getElementById(id)?.value!==value;
+    }
+    for(const panel of screen.querySelectorAll('[data-setting-mode]'))panel.hidden=DB.settings.soundMode!==panel.dataset.settingMode;
+    const interv=document.getElementById('ft-watch-periodic-interval');
+    const mode=document.getElementById('ft-watch-periodic-mode');
+    for(const btn of screen.querySelectorAll('[data-periodic-seconds]')){
+        const active=mode?.value==='fixed'&&Number(interv?.value)===Number(btn.dataset.periodicSeconds);
+        btn.setAttribute('aria-pressed',String(active));btn.classList.toggle('is-selected',active);
+    }
+}
 function filterSettings(q) {
     q = (q || '').toLowerCase().trim();
-    const DYNAMIC_IDS = ['minute-beep-options', 'countdown-interval-options', 'final-warn-options', 'quiet-hours-row', 'streak-guard-hour-row', 'vibration-warning'];
     document.querySelectorAll('#screen-settings .settings-group').forEach(group => {
         const body = group.querySelector('.group-body');
         if (!body) return;
-        let any = false;
-        Array.from(body.children).forEach(row => {
-            if (row.id && DYNAMIC_IDS.includes(row.id)) return;
-            if (!q) { row.style.display = ''; return; }
-            const text = (row.textContent || '').toLowerCase();
-            const match = text.includes(q);
-            row.style.display = match ? '' : 'none';
-            if (match) any = true;
-        });
-        if (!q) { group.style.display = ''; return; }
-        group.style.display = any ? '' : 'none';
-        if (any) group.open = true;
+        const summaryMatch=!!q&&group.querySelector('summary')?.textContent.toLowerCase().includes(q);
+        let any=false,sectionMatch=false,heading=null,headingHasMatch=false;
+        const finishHeading=()=>{if(heading)heading.classList.toggle('setting-search-hidden',!!q&&!headingHasMatch&&!sectionMatch&&!summaryMatch);};
+        for(const row of body.children){
+            if(row.classList.contains('settings-section-label')||row.classList.contains('sound-section-title')){
+                finishHeading();heading=row;headingHasMatch=false;sectionMatch=!!q&&row.textContent.toLowerCase().includes(q);
+                row.classList.toggle('setting-search-hidden',!!q&&!sectionMatch&&!summaryMatch);
+                continue;
+            }
+            const match=!q||summaryMatch||sectionMatch||(row.textContent||'').toLowerCase().includes(q);
+            row.classList.toggle('setting-search-hidden',!match);
+            if(match){any=true;headingHasMatch=true;}
+        }
+        finishHeading();
+        group.classList.toggle('setting-search-hidden',!!q&&!any);
+        if(q&&any)group.open=true;
     });
+    ftRefreshSettingsVisibility();
 }
 function setWorkoutSettingsPriority(mode, opts) {
     if (mode !== 'global' && mode !== 'workout') return;
@@ -9681,7 +9719,7 @@ function renderSettings() {
     if (sgEl) sgEl.checked = !!DB.settings.streakGuard;
     const sghEl = document.getElementById('set-streak-guard-hour');
     if (sghEl) sghEl.value = ftReminderPreferences().times.streak;
-    for(const [id,key] of [['set-plan-time','plan'],['set-digest-time','digest'],['set-digest-day','digestDay']]){const e=document.getElementById(id);if(e){const pref=ftReminderPreferences();e.value=key==='digestDay'?String(pref.digestDay):pref.times[key];e.onchange=()=>{ftSetReminderPreference(key,e.value);FTWatch.render();updateNotifGrabber();};}}
+    for(const [id,key] of [['set-plan-time','plan'],['set-digest-time','digest'],['set-digest-day','digestDay'],['set-backup-time','backup']]){const e=document.getElementById(id);if(e){const pref=ftReminderPreferences();e.value=key==='digestDay'?String(pref.digestDay):pref.times[key];e.onchange=()=>{ftSetReminderPreference(key,e.value);FTWatch.render();updateNotifGrabber();};}}
     const pg=document.getElementById('set-plan-group');if(pg){pg.checked=DB.settings.planReminderGroup!==false;pg.onchange=()=>{DB.settings.planReminderGroup=pg.checked;saveDB('settings');ftSyncPushReminders();};}
     const sghRow = document.getElementById('streak-guard-hour-row');
     if (sghRow) sghRow.style.display = DB.settings.streakGuard ? 'flex' : 'none';
@@ -9768,11 +9806,11 @@ function renderSettings() {
             if (id === 'set-countdown' || id === 'set-reset-countdown') renderCountdownIntervals();
             if (id === 'set-show-activity') renderStreakBanner();
             if (id === 'set-show-bottom-nav') { applyNavVisibility(); updateNotifGrabber(); }
-            if (['set-notify-scheduled','set-streak-guard','set-weekly-digest','set-auto-backup'].includes(id)) { updateNotifGrabber(); FTWatch.render(); }
+            if (['set-notify-scheduled','set-streak-guard','set-weekly-digest','set-auto-backup','set-notify-show-completed'].includes(id)) { updateNotifGrabber(); FTWatch.render(); }
             if (id === 'set-wakelock') { if (!runState?.workout?.quickStart) { if (DB.settings.wakeLock) { if (runState && runState.phase !== 'finish') acquireWakeLock(); } else releaseWakeLock(); } }
             if (id === 'set-compact-workouts') applyCompactWorkouts();
             if (id === 'set-streak-guard') { const row = document.getElementById('streak-guard-hour-row'); if (row) row.style.display = el.checked ? 'flex' : 'none'; }
-            if (id === 'set-quiet-hours') { const row = document.getElementById('quiet-hours-row'); if (row) row.style.display = el.checked ? 'flex' : 'none'; }
+            if (id === 'set-quiet-hours') { updateNotifGrabber(); const row = document.getElementById('quiet-hours-row'); if (row) row.style.display = el.checked ? 'flex' : 'none'; }
         };
     });
     const sgHour = document.getElementById('set-streak-guard-hour');
@@ -9781,11 +9819,17 @@ function renderSettings() {
     if (qsSel) qsSel.onchange = () => { DB.settings.quietHoursStart = parseInt(qsSel.value); saveDB('settings'); };
     const qeSel = document.getElementById('set-quiet-end');
     if (qeSel) qeSel.onchange = () => { DB.settings.quietHoursEnd = parseInt(qeSel.value); saveDB('settings'); };
+    const screen=document.getElementById('screen-settings');
+    if(screen&&!screen.dataset.dependencyBound){
+        screen.dataset.dependencyBound='1';
+        screen.addEventListener('change',ftRefreshSettingsVisibility);
+    }
+    ftRefreshSettingsVisibility();
 }
 function updateBackupInfo() {
     const el = document.getElementById('last-backup-info');
     if (!el) return;
-    if (DB.settings.lastBackupAt) { el.textContent = `Последний: ${formatDate(new Date(DB.settings.lastBackupAt))}`; }
+    if (DB.settings.lastBackupAt) { el.textContent = formatDate(new Date(DB.settings.lastBackupAt)); }
     else { el.textContent = 'Ещё не делался'; }
 }
 function updateAnnounceVisibility() {
@@ -9831,7 +9875,7 @@ function renderSoundModeOptions() {
     if (!c) return;
     const modes = [{ v: 'voice', name: '🗣 Озвучивать', desc: 'Голосом' }, { v: 'beep', name: '🔔 Пикать', desc: 'Короткие сигналы' }];
     c.innerHTML = modes.map(m => { const sel = DB.settings.soundMode === m.v; return `<div class="sound-option ${sel ? 'selected' : ''}" onclick="selectSoundMode('${m.v}')"><div class="radio"></div><div class="sound-info"><div class="sound-name">${m.name}</div><div class="sound-desc">${m.desc}</div></div></div>`; }).join('');
-    updateAnnounceVisibility();
+    updateAnnounceVisibility();ftRefreshSettingsVisibility();
 }
 function selectSoundMode(mode) {
     if (!['voice','beep'].includes(mode)) return;
@@ -10877,7 +10921,7 @@ function ftSetReminderPreference(k,v){
         else if(['plan','streak','digest','resume','backup'].includes(k)){(s.reminderTimes||={})[k]=v;if(k==='streak')s.streakGuardHour=Number(v.slice(0,2));}
     }
     saveDB('settings');ftSyncPushReminders();
-    for(const [id,key] of [['set-measure-time','measure'],['set-streak-guard-hour','streak'],['set-plan-time','plan'],['set-digest-time','digest'],['set-digest-day','digestDay']]){const e=document.getElementById(id);if(e&&key===k)e.value=String(v);}
+    for(const [id,key] of [['set-measure-time','measure'],['set-streak-guard-hour','streak'],['set-plan-time','plan'],['set-digest-time','digest'],['set-digest-day','digestDay'],['set-backup-time','backup']]){const e=document.getElementById(id);if(e&&key===k)e.value=String(v);}
 }
 function ftBuildPushReminders() {
     try {
