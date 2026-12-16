@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.172';
+const APP_VERSION = '1.2.173';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -73,19 +73,25 @@ async function checkForAppUpdate() {
     if (!('serviceWorker' in navigator) || !swRegistrationGlobal) return 'unavailable';
     try {
         await swRegistrationGlobal.update();
-        // Даём установке нового worker немного времени завершиться.
-        if (swRegistrationGlobal.installing) {
-            await new Promise((resolve) => {
-                const worker = swRegistrationGlobal.installing;
-                if (!worker) return resolve();
-                const timeout = setTimeout(resolve, 1800);
-                worker.addEventListener('statechange', () => {
-                    if (worker.state === 'installed' || worker.state === 'redundant') {
-                        clearTimeout(timeout);
-                        resolve();
-                    }
-                });
+        // Большая сборка может загружаться дольше на мобильной сети.
+        const installing = swRegistrationGlobal.installing;
+        if (installing) {
+            const state = await new Promise(resolve => {
+                let timeout;
+                const done = () => {
+                    clearTimeout(timeout);
+                    installing.removeEventListener('statechange', onState);
+                    resolve(installing.state);
+                };
+                const onState = () => {
+                    if (['installed','activated','redundant'].includes(installing.state)) done();
+                };
+                timeout = setTimeout(done, 12000);
+                installing.addEventListener('statechange', onState);
+                onState();
             });
+            if (state === 'redundant') return 'failed';
+            if (state === 'installing') return 'downloading';
         }
         if (swRegistrationGlobal.waiting) {
             return isSafeToApplyAppUpdate() ? 'waiting' : 'deferred';
@@ -10191,6 +10197,10 @@ document.addEventListener('touchstart', (e) => {
                     }, 10000);
                 } else if (updateResult === 'deferred') {
                     indicator.textContent = 'Обновление отложено до завершения работы';
+                } else if (updateResult === 'failed') {
+                    indicator.textContent = 'Обновление не готово · повторите позже';
+                } else if (updateResult === 'downloading') {
+                    indicator.textContent = 'Обновление загружается · повторите позже';
                 } else if (updateResult === 'offline') {
                     indicator.textContent = 'Данные обновлены · нет связи для проверки версии';
                 } else if (updateResult === 'unavailable') {

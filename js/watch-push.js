@@ -95,7 +95,7 @@
   let outbox=[];try{const q=JSON.parse(localStorage.getItem(Q)||'[]');if(Array.isArray(q))outbox=q.filter(x=>x?.created>Date.now()-300000).slice(-32);}catch{}
   let eventBusy=false,eventRetry=null;
   let revision=0;try{revision=Number(localStorage.getItem(R))||0;}catch{}
-  let lastKey='',pending=null,busy=false,retry=null,epoch=0,latest=null,initialized=false,finishSent='',pause=null,capAt=0,capBusy=false,scheduleKey='',schedulePending=null,scheduleBusy=false,scheduleRetry=null;
+  let lastKey='',pending=null,busy=false,retry=null,epoch=0,latest=null,initialized=false,finishSent='',pause=null,capAt=0,capBusy=false,capVerified=false,scheduleKey='',schedulePending=null,scheduleBusy=false,scheduleRetry=null;
   function write(){localStorage.setItem(K,JSON.stringify(cfg));}
   function nextRevision(){revision=Math.max(Date.now()*1000,revision+1);try{localStorage.setItem(R,String(revision));}catch{}return revision;}
   function endpoint(url){const u=new URL(url.trim());if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.pathname!=='/')throw Error('Введите HTTPS-адрес сервера без пути.');return u.origin;}
@@ -126,7 +126,16 @@
     status(cfg.enabled?'Push включён. Для проверки отправьте тест.':'Не подключено. Локальные таймеры работают независимо.');
     root.ftRefreshSettingsVisibility?.();
   }
-  function capabilityHint(){const e=$('ft-watch-extra-status');if(e)e.textContent=cfg.enabled?(cfg.serverVersion>=5?'Сервер 1.5 · все настройки доступны':cfg.serverVersion>=4?'Сервер 1.4 · для push сверх таймера обновите до 1.5':cfg.serverVersion>=3?'Сервер 1.3 · для периодических push обновите до 1.4':'Для всех категорий нужен сервер 1.4'):'Для push сверх таймера нужен сервер 1.5.';}
+  function capabilityHint(){
+    const e=$('ft-watch-extra-status'), client=$('ft-watch-client-status');
+    if(client)client.textContent='Модуль push: 1.2.173';
+    if(!e)return;
+    const sv=cfg.serverVersion;
+    if(!cfg.enabled){e.textContent='Для push сверх таймера нужен сервер 1.5.';return;}
+    const name=sv>0?'1.'+(sv):'не определена';
+    const note=sv>=5?'все настройки доступны':sv>=4?'для push сверх таймера обновите до 1.5':sv>=3?'для периодических push обновите до 1.4':'для всех настроек нужен сервер 1.5';
+    e.textContent=capVerified?'Сервер '+name+' · '+note:sv?'Последний известный сервер '+name+' · проверка соединения необходима':'Версия сервера ещё не проверена';
+  }
   function showDelivery(r){
     const e=$('ft-watch-delivery');if(!e)return;
     const last=r.delivery?.at(-1);e.textContent=!r.subscribed?'На сервере нет подписки. Переподключите уведомления.':last?('Последняя отправка: '+new Date(last.at).toLocaleTimeString()+' · '+(last.ok?'принято push-сервисом':'ошибка '+last.code)+' · '+(labels[last.type]||last.type)+(r.queued?' · в очереди: '+r.queued:'')):'Подписка на сервере есть. Событий пока нет.';
@@ -134,10 +143,10 @@
   async function refreshCapability(force=false){
     if(!cfg.enabled||capBusy||(!force&&Date.now()-capAt<30000))return;
     const e=epoch;capAt=Date.now();capBusy=true;
-    try{const r=await api('status');if(e!==epoch)return;revision=Math.max(revision,r.revision||0);const v=r.extendedPush===true,sv=Number(r.version)||0;
+    try{const r=await api('status');if(e!==epoch)return;revision=Math.max(revision,r.revision||0);const v=r.extendedPush===true,sv=Number(r.version)||0;capVerified=true;
       if(cfg.extended!==v||cfg.serverVersion!==sv){cfg.extended=v;cfg.serverVersion=sv;write();lastKey='';scheduleKey='';root.ftWatchSyncCurrent?.();root.ftSyncPushReminders?.();}
       capabilityHint();showDelivery(r);
-    }catch(e){const d=$('ft-watch-delivery');if(d)d.textContent='Не удалось проверить сервер: '+e.message;}finally{capBusy=false;}
+    }catch(e){capVerified=false;capabilityHint();const d=$('ft-watch-delivery');if(d)d.textContent='Не удалось проверить сервер: '+e.message;}finally{capBusy=false;}
   }
   function fromUI(){return {...cfg,url:endpoint($('ft-watch-url').value),token:$('ft-watch-token').value.trim(),types:cfg.types,enabled:false};}
   function keyBytes(s){const a=atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'='));return Uint8Array.from(a,c=>c.charCodeAt(0));}
@@ -154,12 +163,12 @@
       const expected=keyBytes(k.publicKey);let sub=await reg.pushManager.getSubscription();
       if(sub){const existing=sub.options.applicationServerKey;if(!existing||!Uint8Array.from(new Uint8Array(existing)).every((v,i)=>v===expected[i])||existing.byteLength!==expected.length){await sub.unsubscribe();sub=null;}}
       if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:expected});
-      await api('subscribe',sub.toJSON(),c);cfg={...c,enabled:true,extended:s.extendedPush===true,serverVersion:Number(s.version)||0};write();epoch++;lastKey='';render();status('Подписка создана. Отправьте тестовое уведомление.');root.ftWatchSyncCurrent?.();root.ftSyncPushReminders?.();
+      await api('subscribe',sub.toJSON(),c);cfg={...c,enabled:true,extended:s.extendedPush===true,serverVersion:Number(s.version)||0};capVerified=true;write();epoch++;lastKey='';render();status('Подписка создана. Отправьте тестовое уведомление.');root.ftWatchSyncCurrent?.();root.ftSyncPushReminders?.();
     }catch(e){status(e.message||'Ошибка подключения');}finally{btn.disabled=false;}
   }
   async function disable(){
     const btn=$('ft-watch-disable');btn.disabled=true;
-    try{await api('unsubscribe',{});cfg.enabled=false;epoch++;pending=null;schedulePending=null;lastKey='';scheduleKey='';pause=null;outbox=[];saveOutbox();clearTimeout(eventRetry);clearTimeout(retry);clearTimeout(scheduleRetry);write();try{const reg=await navigator.serviceWorker.getRegistration();const sub=await reg?.pushManager.getSubscription();await sub?.unsubscribe();}catch{}render();}
+    try{await api('unsubscribe',{});cfg.enabled=false;capVerified=false;epoch++;pending=null;schedulePending=null;lastKey='';scheduleKey='';pause=null;outbox=[];saveOutbox();clearTimeout(eventRetry);clearTimeout(retry);clearTimeout(scheduleRetry);write();try{const reg=await navigator.serviceWorker.getRegistration();const sub=await reg?.pushManager.getSubscription();await sub?.unsubscribe();}catch{}render();}
     catch{status('Не удалось отключить на сервере. Повторите при наличии сети.');}finally{btn.disabled=false;}
   }
   async function testPush(){const btn=$('ft-watch-test');btn.disabled=true;try{await api('test',{});status('Тест запланирован через 8 секунд. Заблокируйте iPhone сейчас.');}catch(e){status(e.message);}finally{btn.disabled=!cfg.enabled;}}
