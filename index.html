@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.171">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.172">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.171</title>
+<title>Fit Trainer Pro v1.2.172</title>
 <link rel="icon" href="icons/fit-icon-192-v120.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=120">
@@ -19,7 +19,7 @@
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.171</h1>
+    <h1>💪 Fit Trainer Pro v1.2.172</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -659,6 +659,15 @@
 </div></div><div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-periodic-water" onchange="FTWatch.changePeriodic()"><label for="ft-watch-periodic-water">Вода</label></div>
 <div class="setting-dependent" data-setting-when="ft-watch-periodic-water" hidden=""><label class="ft-push-timing">Свой интервал, сек (0 — общий)<input class="input" type="number" min="0" max="3600" id="ft-watch-periodic-interval-water" value="0" onchange="FTWatch.changePeriodic()"></label>
 </div></div><p class="setting-note">Во время паузы и после окончания не отправляются. Без связи с приложением сервер ограничивает серию двумя часами.</p>
+</div></div><div class="settings-section-label">После окончания таймера</div>
+<div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-overtime" onchange="FTWatch.changeOvertime()"><label for="ft-watch-overtime">Время вышло и время сверх таймера<span class="hint">Push в момент окончания и повторно, пока этап ожидает подтверждения</span></label></div>
+<div class="setting-dependent" data-setting-when="ft-watch-overtime" hidden>
+<label class="ft-push-timing setting-field-stack">Повторять уведомление<select class="input" id="ft-watch-overtime-interval" onchange="FTWatch.changeOvertime()"><option value="30">Каждые 30 сек.</option><option value="60" selected>Каждую минуту</option><option value="120">Каждые 2 мин.</option><option value="180">Каждые 3 мин.</option><option value="300">Каждые 5 мин.</option><option value="600">Каждые 10 мин.</option></select></label>
+<div class="settings-section-label">Для каких этапов</div>
+<div class="checkbox-row"><input id="ft-watch-overtime-rest" type="checkbox" onchange="FTWatch.changeOvertime()"><label for="ft-watch-overtime-rest">Отдых</label></div>
+<div class="checkbox-row"><input id="ft-watch-overtime-work" type="checkbox" onchange="FTWatch.changeOvertime()"><label for="ft-watch-overtime-work">Упражнение по таймеру</label></div>
+<div class="checkbox-row"><input id="ft-watch-overtime-water" type="checkbox" onchange="FTWatch.changeOvertime()"><label for="ft-watch-overtime-water">Вода</label></div>
+<p class="setting-note">Пример: «Время вышло · отдых», затем «Отдых: +1 мин». Повторы работают при ожидании подтверждения (режим «Непрерывно повторять» в настройках звука); отсчёт на экране включается настройкой «Секундомер после время вышло». При автоматическом переходе — только окончание. Повторы прекращаются после перехода, паузы или завершения при синхронизации с сервером; максимум 2 часа после окончания. Нужен сервер 1.5.</p>
 </div></div><div class="settings-section-label">Завершение и результаты</div>
 <div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="ft-watch-finish" onchange="FTWatch.changeType('finish')" checked><label for="ft-watch-finish">Тренировка завершена</label></div>
 <div class="setting-dependent" data-setting-when="ft-watch-finish" hidden=""><label for="ft-watch-seconds-finish" class="ft-push-timing">Через сколько секунд после события<input class="input" type="number" inputmode="numeric" min="0" max="60" step="1" id="ft-watch-seconds-finish" value="5" onchange="FTWatch.changeTiming('finish','seconds')"></label>
@@ -700,7 +709,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.171</strong><br>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.172</strong><br>
                 Данные хранятся локально.<br>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
