@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.171';
+const APP_VERSION = '1.2.172';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -2129,6 +2129,7 @@ async function resetRunTimer() {
         if (runState === s && s.phase === type && s.index === index && s.currentSet === set && canResetRunTimer(s)) {
             if (ok) {
                 if (type === 'rest') s.restResetSeconds = 0;
+                s[`${type}PushAttempt`] = null; // a confirmed reset starts a new push series
                 s[`${type}ElapsedBeforePause`] = 0;
                 s[`${type}Duration`] = duration || 0;
                 s[`${type}BeepPlayed`] = false;
@@ -2301,6 +2302,7 @@ function saveRunState() {
         resetCountdownPhase: runState.resetCountdownPhase || null,
         countdownValue: countdownMs === null ? null : Math.ceil(countdownMs / 1000),
         countdownRemainingMs: countdownMs,
+        workPushAttempt: runState.workPushAttempt || null, restPushAttempt: runState.restPushAttempt || null,
         workDuration: runState.workDuration,
         currentSet: runState.currentSet || 1,
         restPhase: runState.restPhase || null,
@@ -2815,6 +2817,7 @@ function restoreRunState(saved) {
         warmupElapsedBeforePause: saved.warmupElapsedBeforePause || 0,
         warmupPaused: restoredWarmupPaused, warmupStartTime: null,
         countdownInterval: null, restOvertimeInterval: null, tickInterval: null,
+        workPushAttempt: saved.workPushAttempt || null, restPushAttempt: saved.restPushAttempt || null,
         workStartTime: null, workDuration: FTRunJournal.duration(saved.workDuration, FTCore.workDuration(workout.exercises[saved.index || 0])), workElapsedBeforePause: saved.workElapsedBeforePause || 0, workPaused: true,
         restStartTime: null, restElapsedBeforePause: saved.restElapsedBeforePause || 0, restPaused: true,
         restDuration: saved.restDuration || 0, restBeepPlayed: saved.restBeepPlayed ?? true,
@@ -6375,6 +6378,7 @@ function startTimer(type, duration) {
     if (!runState) return;
     if (type === 'rest' || type === 'work') runState[`_${type}EndSpoken`] = false;
     runState[`${type}StartTime`] = nowMs();
+    runState[`${type}PushAttempt`] = [Number(runState.startTime)||0,runState.index,runState.currentSet,type,Date.now(),Math.random().toString(36).slice(2,9)].join(':');
     runState[`${type}ElapsedBeforePause`] = 0;
     runState[`${type}Paused`] = false;
     runState[`${type}Duration`] = duration || 0;
@@ -6392,6 +6396,7 @@ function pauseTimer(type) {
 function resumeTimer(type) {
     if (!runState || (!runState[`${type}Paused`] && Number.isFinite(runState[`${type}StartTime`]))) return;
     runState[`${type}StartTime`] = nowMs();
+    if(!runState[`${type}PushAttempt`])runState[`${type}PushAttempt`] = [Number(runState.startTime)||0,runState.index,runState.currentSet,type,Date.now()].join(':');
     runState[`${type}Paused`] = false;
     ensureTicker();
 }
@@ -10854,7 +10859,7 @@ function answerSmartRest(accept) {
 
 // Independent, opt-in server bridge; failures cannot alter local workout timing.
 function ftWatchSyncCurrent() {
-    try { if (typeof FTWatch !== 'undefined' && isPrimaryTab) FTWatch.sync(runState, nowMs(), !!runNavigationUndo, getEffectiveSetting('minuteBeepInterval')||60); } catch(e) {}
+    try { if (typeof FTWatch !== 'undefined' && isPrimaryTab) FTWatch.sync(runState, nowMs(), !!runNavigationUndo, getEffectiveSetting('minuteBeepInterval')||60, !!getEffectiveSetting('continuousBeep')); } catch(e) {}
 }
 
 // Schedule reminders on the VPS from the currently synced local data.
