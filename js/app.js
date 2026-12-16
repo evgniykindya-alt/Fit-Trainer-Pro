@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.164';
+const APP_VERSION = '1.2.166';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -1386,6 +1386,7 @@ async function initHistoryStorage() {
 }
 function saveDB(key) {
     if (importStaging) return Promise.resolve(false);
+    if (['history','settings','programs','workouts','measurements'].includes(key)) setTimeout(ftSyncPushReminders,300);
     if (key === 'history') invalidateActivityCache();
     if (historyStoreReady) {
         return FTHistoryStore.write(key, DB[key]).then(() => true, e => { console.error(e); showToast(e.conflict ? '⚠️ Данные изменены в другой вкладке. Экспортируйте копию перед перезагрузкой.' : '⚠️ Данные не сохранены. Экспортируйте резервную копию.', 8000); return false; });
@@ -2439,6 +2440,7 @@ function measurementReminderDue(now,time,records) {
 }
 function getVisibleNotifications() { return getActiveNotifications().filter(n => !n.dismissed && !notifHidden(n)); }
 function updateNotifGrabber() {
+    ftSyncPushReminders();
     const grabber = document.getElementById('notif-grabber');
     if (!grabber) return;
     // Hide only while an overlay is open or on run/editor screens
@@ -8453,6 +8455,10 @@ async function showFinishScreen() {
     } catch(e) { showToast('⚠️ Результат не записан на диск. Экспортируйте резервную копию.', 10000); }
     finally { finishingSession._finishSaving = false; }
     if (runState !== finishingSession) return;
+    try {
+        FTWatch.event('summary',record.id,record.workoutName+' · '+formatTime(record.totalDuration)+' · упражнений: '+record.exercisesCount+(record.totalVolume>0?' · объём '+record.totalVolume+' кг':''));
+        ftSyncPushReminders();
+    } catch(e) {}
 
     const noteItems = [];
     runState.workout.exercises.forEach((el, i) => {
@@ -8503,6 +8509,7 @@ async function showFinishScreen() {
             DB.history = savedHist;
         }
         if (prItems.length) {
+            try { FTWatch.event('pr',record.id,prItems.map(p=>p.name+': '+p.label+' '+p.value).join(' · ')); } catch(e) {}
             prHtml = `<div class="card" style="margin-top:12px; border:1px solid var(--warn); background:linear-gradient(135deg,var(--warn-soft),var(--card));">
                 <div style="font-weight:800; font-size:1.05rem; margin-bottom:10px; text-align:center;">🏆 Новые рекорды</div>
                 ${prItems.map(p => `<div style="display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid var(--border-soft);">
@@ -9949,6 +9956,7 @@ function disableBackupReminder(btn) {
 }
 const NOTIF_DISMISSED_KEY = 'ft_notif_dismissed';
 function checkScheduledNotifications() {
+    ftSyncPushReminders();
     if (runState) return;
     if (hasOpenOverlay()) {
         const center=document.querySelector('.notif-center-sheet')?.closest('.notif-side-overlay');
@@ -10771,4 +10779,50 @@ function answerSmartRest(accept) {
 // Independent, opt-in server bridge; failures cannot alter local workout timing.
 function ftWatchSyncCurrent() {
     try { if (typeof FTWatch !== 'undefined' && isPrimaryTab) FTWatch.sync(runState, nowMs(), !!runNavigationUndo); } catch(e) {}
+}
+
+// Schedule reminders on the VPS from the currently synced local data.
+// Never change local settings, history or timers from this bridge.
+var ftReminderDebounce;
+function ftSyncPushReminders() {
+    clearTimeout(ftReminderDebounce);
+    ftReminderDebounce=setTimeout(ftBuildPushReminders,200);
+}
+function ftBuildPushReminders() {
+    try {
+        if(typeof FTWatch==='undefined'||!isPrimaryTab||importStaging)return;
+        const prefs=FTWatch.preferences(); if(!prefs)return;
+        const now=new Date(),ms=+now, settings=DB.settings, items=[];
+        const enabled=k=>prefs.types[k]!==false;
+        const quiet=h=>{const a=settings.quietHoursStart??22,b=settings.quietHoursEnd??8;return settings.quietHours&&a!==b&&(a<b?h>=a&&h<b:h>=a||h<b);};
+        const dateAt=(d,clock)=>{const a=new Date(d),m=String(clock).match(/^([01]\d|2[0-3]):([0-5]\d)$/);a.setHours(m?+m[1]:18,m?+m[2]:0,0,0);return a;};
+        const add=(type,id,d,body)=>{if(enabled(type)&&+d>=ms-10000&&!quiet(d.getHours())&&!(settings.dismissedUntil?.[id]>ms))items.push({type,id,due:+d,body});};
+        const today=formatDateKey(now), dates=getTrainingDates(), saved=loadSavedRunState();
+        for(let i=0;i<7;i++){
+            const day=new Date(now);day.setDate(day.getDate()+i);const key=formatDateKey(day);
+            if(enabled('plan')&&settings.notifyScheduledWorkouts){
+                const slots=planSlots(day).filter(t=>t.workout&&!t.cancelled&&['pending','future'].includes(getPlanStatus(t.wid,day,t.occurrence).status)&&!(i===0&&saved?.workoutId===t.wid&&formatDateKey(new Date(saved.startTime))===today));
+                if(slots.length)add('plan','push-plan-'+key,dateAt(day,prefs.planTime),slots.map(t=>t.workout.name).join(' · '));
+            }
+            if(enabled('measure')&&settings.measureReminder&&!DB.measurements.some(m=>m.date===key&&Number(m.weight)>0))
+                add('measure','measure-'+key,dateAt(day,settings.measureReminderTime||'12:00'),'Сегодня ещё не было замера веса');
+            if(enabled('digest')&&settings.weeklyDigest&&day.getDay()===0){
+                const week=startOfWeekMonday(day),end=addDays(week,7);
+                const records=DB.history.filter(r=>new Date(r.startTime)>=week&&new Date(r.startTime)<end);
+                if(records.length)add('digest','digest-'+formatDateKey(week),dateAt(day,'20:00'),records.length+' '+pluralWorkouts(records.length)+' · '+formatTime(records.reduce((n,r)=>n+(Number(r.totalDuration)||0),0)));
+            }
+        }
+        if(settings.streakGuard&&!dates.has(today)&&!isRestDate(now)){
+            const streak=calculateStreak(dates);
+            if(streak>=3)add('streak','streak-guard-'+today,dateAt(now,String(settings.streakGuardHour||18).padStart(2,'0')+':00'),streak+' '+pluralDays(streak)+' подряд');
+        }
+        // Remind once per day at the configured reminder hour if a session is saved.
+        if(saved?.phase&&saved.phase!=='finish'&&!runState)add('resume','resume-'+String(saved.startTime||saved.workoutId)+'-'+today,dateAt(now,prefs.planTime),saved.workoutName||'Продолжите тренировку');
+        const last=settings.lastBackupAt||0,count=DB.history.length-(settings.lastBackupRecordCount||0);
+        if(settings.autoBackupReminder&&DB.history.length&&!saved&&!runState){
+            const due=last?count>=20||ms-last>=7*86400000:DB.history.length>=5;
+            if(due)add('backup','backup-'+today,dateAt(now,prefs.planTime),'Сохраните данные, чтобы не потерять прогресс');
+        }
+        FTWatch.reminders(items);
+    } catch(e) {}
 }
