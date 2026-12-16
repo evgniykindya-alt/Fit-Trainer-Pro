@@ -219,7 +219,7 @@
   function reminders(items){
     refreshCapability();
     if(!cfg.enabled||!cfg.extended)return;
-    const list=items.filter(j=>cfg.types[j.type]!==false&&j.due>Date.now()-10000).map(j=>({...j,body:String(j.body).slice(0,120)}));
+    const list=items.filter(j=>cfg.types[j.type]!==false&&j.due>Date.now()-10000).map(j=>({...j,body:String(j.body).slice(0,j.type==='plan'?200:120)}));
     const key=JSON.stringify(list);if(key===scheduleKey)return;
     scheduleKey=key;schedulePending={revision:nextRevision(),jobs:list};flushSchedule();
   }

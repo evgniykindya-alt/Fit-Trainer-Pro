@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.169';
+const APP_VERSION = '1.2.170';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -481,7 +481,7 @@ DB.settings = Object.assign({
     announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
     themeMode: 'auto', appearanceStyle: 'glass', stageMotion: true, voiceRate: 1, voiceURI: null,
     announceButtons: false,
-    notifyScheduledWorkouts: true, notifyShowCompleted: true,
+    notifyScheduledWorkouts: true, planReminderGroup: true, notifyShowCompleted: true,
     showActivityCalendar: true,
     autoBackupReminder: true, lastBackupAt: 0, lastBackupRecordCount: 0,
     askReps: true, askWeight: false,
@@ -2424,7 +2424,8 @@ function getActiveNotifications() {
         for (const t of planSlots(new Date())) {
             if (!t.workout || getPlanStatus(t.wid,new Date(),t.occurrence).status !== 'pending') continue;
             if (saved && formatDateKey(new Date(saved.startTime))===todayKey && saved.workoutId === t.wid && !list.some(n=>n.type==='plan' && n.workout.id===t.wid) && !list.some(n=>n.type==='resume' && n.planMatched)) { const resume=list.find(n=>n.type==='resume'); if(resume){resume.planMatched=true;continue;} }
-            list.push({...t,type:'plan',dismissed:!!(dismissed[t.key] && dismissed[t.key]>now)});
+            const reminderClock=ftPlanReminderClock(t.reminder,ftReminderPreferences().times.plan);if(!reminderClock)continue;
+            list.push({...t,reminderClock,type:'plan',dismissed:!!(dismissed[t.key] && dismissed[t.key]>now)});
         }
     }
     if (DB.settings.measureReminder && !isQuietHours() && measurementReminderDue(new Date(), DB.settings.measureReminderTime, DB.measurements)) {
@@ -2614,7 +2615,7 @@ function openNotifCenter() {
     let html = visible.map(n=>{
         const title = escapeHtml(n.title || n.workout?.name || 'Тренировка');
         const key = escapeHtml(n.key);
-        const sub = n.dismissed?'Отложено до '+new Date(DB.settings.dismissedUntil[n.key]).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):n.type==='measure'?'':n.type==='streak'?'Вечернее напоминание':n.type==='digest'?'Посмотреть отчёт':n.type==='resume'?'Незавершённая тренировка':escapeHtml(n.program?.name || 'План на сегодня');
+        const sub = n.dismissed?'Отложено до '+new Date(DB.settings.dismissedUntil[n.key]).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):n.type==='measure'?'':n.type==='streak'?'Вечернее напоминание':n.type==='digest'?'Посмотреть отчёт':n.type==='resume'?'Незавершённая тренировка':escapeHtml((n.program?.name || 'План на сегодня')+(n.reminderClock?' · '+n.reminderClock:''));
         const expandable=['plan','resume','measure','digest','streak'].includes(n.type);
         const training=['plan','resume'].includes(n.type);
         const body=`<span class="notif-status">${n.type==='resume'?(normalizeAppearanceStyle(DB.settings.appearanceStyle)==='original'?'💪':'<svg class="notif-resume-art" viewBox="0 0 40 40" aria-hidden="true"><g class="notif-resume-lift" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 20H35 M9 13V27 M14 9V31 M26 9V31 M31 13V27"/></g></svg>'):n.type==='plan'&&normalizeAppearanceStyle(DB.settings.appearanceStyle)!=='original'?'<svg class="notif-plan-art" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="28" height="27" rx="5"/><path d="M11 4V11 M25 4V11 M4 15H32 M10 21H14 M10 27H14"/><circle cx="28" cy="28" r="9" class="notif-plan-clock"/><path d="M28 28V22" class="notif-plan-hand"/><path d="M28 28H32"/></svg>':(n.icon || '📅')}</span><span class="notif-body"><span class="notif-name">${title}</span>${sub?`<span class="notif-sub">${sub}</span>`:''}</span>`;
@@ -2627,7 +2628,7 @@ function openNotifCenter() {
     const actionBtns=`<button class="notif-toolbar-btn" ${visible.length?'':'disabled'} onclick="${restore?'restoreSnoozedNotifications':'snoozeAllNotifications'}(this)"><svg viewBox="0 0 24 24" aria-hidden="true">${restore?'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>':'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}</svg><span>${restore?'Включить':`Позже (${hours} ч)`}</span></button>`;
     const ov = document.createElement('div');
     ov.className = 'notif-side-overlay';
-    ov.dataset.notifSignature=visible.map(n=>n.key+':'+n.dismissed).join('|');
+    ov.dataset.notifSignature=visible.map(n=>n.key+':'+n.dismissed+':'+(n.reminderClock||'')).join('|');
     ov.innerHTML = `<div class="notif-side-sheet notif-center-sheet">
         <div class="notif-side-grabber" id="active-notif-grabber"><div class="notif-side-grabber-bar"></div></div>
         <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; flex-shrink: 0;">
@@ -4099,11 +4100,11 @@ function planSlots(date) {
         if (!week) return;
         const dk = programWeekDayKey(week,date);
         const local = {};
-        (week.days[dk] || []).forEach(wid => {
+        (week.days[dk] || []).forEach((wid,position) => {
             const index = local[wid] || 0; local[wid] = index+1;
             const occurrence = counts[wid] || 0; counts[wid] = occurrence+1;
             const key = `plan-${dateKey}-${program.id}-${wid}-${index}`;
-            slots.push({key, wid, occurrence, index, program, workout:DB.workouts.find(w=>w.id===wid), isDeload:!!week.deloadDays?.[dk], cancelled:!!DB.settings.cancelledPlans?.[key]});
+            slots.push({key, wid, occurrence, index, program, reminder:ftPlanReminderValue(week.planReminders?.[dk]?.[position]), workout:DB.workouts.find(w=>w.id===wid), isDeload:!!week.deloadDays?.[dk], cancelled:!!DB.settings.cancelledPlans?.[key]});
         });
     });
     return slots;
@@ -5327,9 +5328,10 @@ function copyWeek(idx) {
     if (!src) return;
     let newStart = formatDateKey(addDays(parseDateKey(src.startDate), 7));
     while(editorProgram.weeks.some(w=>w.startDate<=formatDateKey(addDays(parseDateKey(newStart),6))&&formatDateKey(addDays(parseDateKey(w.startDate),6))>=newStart)) newStart=formatDateKey(addDays(parseDateKey(newStart),7));
-    const newWeek = { startDate: newStart, days: {}, deloadDays: {}, restDays:{...src.restDays} };
+    const newWeek = { startDate: newStart, days: {}, deloadDays: {}, restDays:{...src.restDays}, planReminders:{} };
     DAY_KEYS.forEach(k => {
         newWeek.days[k] = [...(src.days[k] || [])];
+        newWeek.planReminders[k] = ftPlanReminderList(src,k);
         newWeek.deloadDays[k] = !!(src.deloadDays && src.deloadDays[k]);
     });
     editorProgram.weeks.push(newWeek); editorProgram.weeks.sort((a,b)=>a.startDate.localeCompare(b.startDate));
@@ -5367,6 +5369,26 @@ function restoreDayPlan(weekIdx,dayKey,idx) {
     refreshDayEditor(weekIdx,dayKey);renderProgramWeeksList();renderHomeTodayBanner();updateNotifGrabber();
     showToast('Тренировка восстановлена');return true;
 }
+function dayReminderLabel(value,common) {
+    return value==='off'?'Без напоминания':value||('Общее · '+common);
+}
+function toggleDayReminder(button) {
+    const row=button.closest('.plan-reminder-row'), panel=row.querySelector('.plan-reminder-panel'), open=panel.hidden;
+    row.parentElement.querySelectorAll('.plan-reminder-panel').forEach(p=>{p.hidden=true;p.closest('.plan-reminder-row').querySelector('.plan-reminder-trigger').setAttribute('aria-expanded','false');});
+    panel.hidden=!open;button.setAttribute('aria-expanded',String(open));
+}
+function updateDayReminder(control,weekIdx,dayKey,idx) {
+    const row=control.closest('.plan-reminder-row'), mode=row.querySelector('.plan-reminder-mode'), time=row.querySelector('.plan-reminder-time');
+    const common=ftReminderPreferences().times.plan;
+    const value=mode.value==='off'?'off':mode.value==='custom'?(ftPlanReminderValue(time.value)||common):null;
+    const week=editorProgram.weeks[weekIdx];if(!week||idx<0||idx>=week.days[dayKey].length)return;
+    ftPlanReminderMutable(week,dayKey)[idx]=value;
+    if(mode.value==='custom')time.value=value;
+    time.hidden=mode.value!=='custom';
+    const trigger=row.querySelector('.plan-reminder-trigger');
+    trigger.querySelector('span').textContent=dayReminderLabel(value,common);
+    trigger.classList.toggle('is-off',value==='off');
+}
 function renderDaySelected(weekIdx, dayKey) {
     const w = editorProgram.weeks[weekIdx];
     const ids = (w && w.days[dayKey]) || [];
@@ -5375,8 +5397,13 @@ function renderDaySelected(weekIdx, dayKey) {
         const wo = DB.workouts.find(x => x.id === wid);
         const name = wo ? wo.name : '(удалено)';
         if(editorDayCancelled(weekIdx,dayKey,idx)) return `<div class="sound-option plan-cancelled-card" data-day-index="${idx}"><div class="sound-info"><div class="sound-name">${idx+1}. ${escapeHtml(name)}</div><div class="plan-cancelled-label">⊘ Отменена</div></div><button type="button" class="btn ghost small plan-restore-btn" onclick="event.stopPropagation();restoreDayPlan(${weekIdx}, '${dayKey}', ${idx})">↶ Восстановить</button></div>`;
+        const value=ftPlanReminderValue(w.planReminders?.[dayKey]?.[idx]), common=ftReminderPreferences().times.plan;
+        const mode=value==='off'?'off':value?'custom':'common';
+        const trigger=`<button type="button" class="plan-reminder-trigger ${value==='off'?'is-off':''}" aria-label="Настроить напоминание" aria-expanded="false" onclick="toggleDayReminder(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>${dayReminderLabel(value,common)}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`;
+        const change=`updateDayReminder(this,${weekIdx},'${dayKey}',${idx})`;
+        const panel=`<div class="plan-reminder-panel" hidden><label>Напоминание<select class="input plan-reminder-mode" onchange="${change}"><option value="common" ${mode==='common'?'selected':''}>Общее время (${common})</option><option value="custom" ${mode==='custom'?'selected':''}>Своё время</option><option value="off" ${mode==='off'?'selected':''}>Выключено</option></select></label><input type="time" class="input plan-reminder-time" aria-label="Время напоминания" value="${mode==='custom'?value:common}" ${mode==='custom'?'':'hidden'} onchange="${change}"><button type="button" class="btn ghost small" onclick="toggleDayReminder(this.closest('.plan-reminder-row').querySelector('.plan-reminder-trigger'))">Готово</button></div>`;
         const btnStyle = 'width:32px;height:32px;background:var(--card);border:1px solid var(--border-soft);border-radius:8px;color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;';
-        return `<div class="sound-option selected" data-day-index="${idx}" style="cursor:default; padding:8px 10px; gap:6px;"><div class="sound-info"><div class="sound-name" style="font-size:0.9rem;">${idx + 1}. ${escapeHtml(name)}</div></div><button class="icon-btn" onclick="event.stopPropagation(); moveDayWorkout(${weekIdx}, '${dayKey}', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''} aria-label="Выше" style="${btnStyle}${idx === 0 ? 'opacity:0.4;' : ''}">↑</button><button class="icon-btn" onclick="event.stopPropagation(); moveDayWorkout(${weekIdx}, '${dayKey}', ${idx}, 1)" ${idx === ids.length - 1 ? 'disabled' : ''} aria-label="Ниже" style="${btnStyle}${idx === ids.length - 1 ? 'opacity:0.4;' : ''}">↓</button><button class="icon-btn" onclick="event.stopPropagation(); removeDayWorkout(${weekIdx}, '${dayKey}', ${idx})" aria-label="Убрать" style="${btnStyle}color:var(--danger);">✕</button></div>`;
+        return `<div class="sound-option selected plan-reminder-row" data-day-index="${idx}" style="cursor:default; padding:8px 10px; gap:6px;"><div class="sound-info"><div class="sound-name" style="font-size:0.9rem;">${idx + 1}. ${escapeHtml(name)}</div>${trigger}</div><button class="icon-btn" onclick="event.stopPropagation(); moveDayWorkout(${weekIdx}, '${dayKey}', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''} aria-label="Выше" style="${btnStyle}${idx === 0 ? 'opacity:0.4;' : ''}">↑</button><button class="icon-btn" onclick="event.stopPropagation(); moveDayWorkout(${weekIdx}, '${dayKey}', ${idx}, 1)" ${idx === ids.length - 1 ? 'disabled' : ''} aria-label="Ниже" style="${btnStyle}${idx === ids.length - 1 ? 'opacity:0.4;' : ''}">↓</button><button class="icon-btn" onclick="event.stopPropagation(); removeDayWorkout(${weekIdx}, '${dayKey}', ${idx})" aria-label="Убрать" style="${btnStyle}color:var(--danger);">✕</button>${panel}</div>`;
     }).join('');
 }
 function renderDayAvailable(weekIdx, dayKey) {
@@ -5408,7 +5435,7 @@ function openDayEditor(weekIdx, dayKey) {
     ov.id = 'day-editor-overlay';
     ov.innerHTML = `<div class="notif-side-sheet" style="max-height: 85vh;"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">${title}</h2><div style="color:var(--muted); font-size:0.85rem; text-align:center; flex-shrink:0;" id="day-count-label">${editorDayCount(weekIdx,dayKey)}</div><div class="sheet-scroll-area" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right: 4px;"><div class="deload-day-toggle"><input type="checkbox" id="day-rest-checkbox" ${week.restDays?.[dayKey]?'checked':''} onchange="toggleDayRest(${weekIdx}, '${dayKey}', this)"><label for="day-rest-checkbox">🌿 День отдыха</label></div><div class="deload-day-toggle"><input type="checkbox" id="day-deload-checkbox" ${isDeload ? 'checked' : ''} onchange="toggleDayDeload(${weekIdx}, '${dayKey}', this.checked)"><label for="day-deload-checkbox" style="cursor:pointer; flex:1; font-size:0.85rem;">🏷 Разгрузочный день (снизить нагрузку на 35%)</label></div><div style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px;">Выбрано (в порядке выполнения)</div><div style="display:flex; flex-direction:column; gap:6px;" id="day-selected-list">${renderDaySelected(weekIdx, dayKey)}</div><div style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:6px;">Доступные</div><div style="display:flex; flex-direction:column; gap:6px;" id="day-available-list">${renderDayAvailable(weekIdx, dayKey)}</div></div><div class="sheet-fixed-bottom" style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 4px;"><button class="btn accent" onclick="closeDayEditor()">Готово</button></div></div>`;
     document.body.appendChild(ov);
-    bindFitReorder(ov.querySelector('#day-selected-list'), '[data-day-index]', (from,to)=>{const arr=editorProgram.weeks[weekIdx].days[dayKey];if(arr.some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){showToast("Сначала восстановите отменённые тренировки для изменения порядка");return;}arr.splice(to,0,arr.splice(from,1)[0]);refreshDayEditor(weekIdx,dayKey);});
+    bindFitReorder(ov.querySelector('#day-selected-list'), '[data-day-index]', (from,to)=>{const arr=editorProgram.weeks[weekIdx].days[dayKey];if(arr.some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){showToast("Сначала восстановите отменённые тренировки для изменения порядка");return;}ftMovePlanSlot(editorProgram.weeks[weekIdx],dayKey,from,to);refreshDayEditor(weekIdx,dayKey);});
     setupSideSwipe(ov.querySelector('.notif-side-sheet'), ov);
     ov.addEventListener('click', (e) => { if (e.target === ov) closeDayEditor(); });
 }
@@ -5417,7 +5444,7 @@ async function toggleDayRest(weekIdx,dayKey,box){
     if(box.checked && w.days[dayKey]?.some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){box.checked=false;showToast("Сначала восстановите отменённые тренировки");return;}
     if(box.checked && w.days[dayKey]?.length){box.disabled=true;const ok=await customConfirm('Заменить тренировки этого дня отдыхом?',{okText:'День отдыха'});box.disabled=false;if(!ok){box.checked=false;return;}}
     (w.restDays ||= {})[dayKey]=box.checked;
-    if(box.checked){w.days[dayKey]=[];(w.deloadDays ||= {})[dayKey]=false;}
+    if(box.checked){ftPlanReminderMutable(w,dayKey).length=0;w.days[dayKey]=[];(w.deloadDays ||= {})[dayKey]=false;}
     document.getElementById('day-editor-overlay')?.remove();openDayEditor(weekIdx,dayKey);
 }
 function toggleDayDeload(weekIdx, dayKey, checked) {
@@ -5426,9 +5453,9 @@ function toggleDayDeload(weekIdx, dayKey, checked) {
     if (!w.deloadDays) w.deloadDays = {};
     w.deloadDays[dayKey] = !!checked; if(checked && w.restDays){w.restDays[dayKey]=false;const box=document.getElementById("day-rest-checkbox");if(box)box.checked=false;}
 }
-function addDayWorkout(weekIdx, dayKey, workoutId) { const w = editorProgram.weeks[weekIdx]; if (!w) return; if (!w.days[dayKey]) w.days[dayKey] = []; w.days[dayKey].push(workoutId); if(w.restDays)w.restDays[dayKey]=false; const box=document.getElementById("day-rest-checkbox");if(box)box.checked=false; refreshDayEditor(weekIdx, dayKey); }
-function removeDayWorkout(weekIdx, dayKey, idx) { const w = editorProgram.weeks[weekIdx]; if (!w || !w.days[dayKey]) return; if(w.days[dayKey].some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){showToast("Сначала восстановите отменённые тренировки");return;} const arr = w.days[dayKey], oldDeload = w.deloadDays?.[dayKey], removed = arr.splice(idx, 1); if (!removed.length) return; showUndoToast('Тренировка удалена из дня', () => { if (!editorProgram?.weeks.includes(w) || w.days[dayKey] !== arr) return; arr.splice(Math.min(idx, arr.length), 0, removed[0]); if (w.deloadDays) w.deloadDays[dayKey] = oldDeload; if (document.getElementById('day-editor-overlay')) refreshDayEditor(weekIdx, dayKey); else renderProgramWeeksList(); }); if (w.days[dayKey].length === 0 && w.deloadDays && w.deloadDays[dayKey]) { w.deloadDays[dayKey] = false; } refreshDayEditor(weekIdx, dayKey); }
-function moveDayWorkout(weekIdx, dayKey, idx, dir) { const w = editorProgram.weeks[weekIdx]; if (!w || !w.days[dayKey]) return; const arr = w.days[dayKey]; if(arr.some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){showToast("Сначала восстановите отменённые тренировки для изменения порядка");return;} const j = idx + dir; if (j < 0 || j >= arr.length) return; [arr[idx], arr[j]] = [arr[j], arr[idx]]; refreshDayEditor(weekIdx, dayKey); }
+function addDayWorkout(weekIdx, dayKey, workoutId) { const w = editorProgram.weeks[weekIdx]; if (!w) return; if (!w.days[dayKey]) w.days[dayKey] = []; ftPlanReminderMutable(w,dayKey).push(null); w.days[dayKey].push(workoutId); if(w.restDays)w.restDays[dayKey]=false; const box=document.getElementById("day-rest-checkbox");if(box)box.checked=false; refreshDayEditor(weekIdx, dayKey); }
+function removeDayWorkout(weekIdx, dayKey, idx) { const w = editorProgram.weeks[weekIdx]; if (!w || !w.days[dayKey]) return; if(w.days[dayKey].some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){showToast("Сначала восстановите отменённые тренировки");return;} const arr = w.days[dayKey], oldDeload = w.deloadDays?.[dayKey]; if(idx<0||idx>=arr.length)return; const reminder=ftPlanReminderMutable(w,dayKey).splice(idx,1)[0], removed = arr.splice(idx, 1); showUndoToast('Тренировка удалена из дня', () => { if (!editorProgram?.weeks.includes(w) || w.days[dayKey] !== arr) return; ftPlanReminderMutable(w,dayKey).splice(Math.min(idx,arr.length),0,reminder); arr.splice(Math.min(idx, arr.length), 0, removed[0]); if (w.deloadDays) w.deloadDays[dayKey] = oldDeload; if (document.getElementById('day-editor-overlay')) refreshDayEditor(weekIdx, dayKey); else renderProgramWeeksList(); }); if (w.days[dayKey].length === 0 && w.deloadDays && w.deloadDays[dayKey]) { w.deloadDays[dayKey] = false; } refreshDayEditor(weekIdx, dayKey); }
+function moveDayWorkout(weekIdx, dayKey, idx, dir) { const w = editorProgram.weeks[weekIdx]; if (!w || !w.days[dayKey]) return; const arr = w.days[dayKey]; if(arr.some((_,i)=>editorDayCancelled(weekIdx,dayKey,i))){showToast("Сначала восстановите отменённые тренировки для изменения порядка");return;} const j = idx + dir; if (j < 0 || j >= arr.length) return; ftMovePlanSlot(w,dayKey,idx,j); refreshDayEditor(weekIdx, dayKey); }
 function closeDayEditor() { const o = document.getElementById('day-editor-overlay'); if (o) o.remove(); renderProgramWeeksList(); }
 function saveProgram() {
     const name = document.getElementById('program-name').value.trim();
@@ -9433,7 +9460,7 @@ async function resetAllSettings() {
         alarmSound: 'alarm', hiddenBuiltins: [], minuteBeep: false, minuteBeepInterval: 60,
         announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
         themeMode: 'auto', appearanceStyle: 'glass', stageMotion: true, voiceRate: 1, voiceURI: null, announceButtons: false,
-        notifyScheduledWorkouts: true, notifyShowCompleted: true, showActivityCalendar: true,
+        notifyScheduledWorkouts: true, planReminderGroup: true, notifyShowCompleted: true, showActivityCalendar: true,
         autoBackupReminder: true, lastBackupAt: 0, lastBackupRecordCount: 0, askReps: true, askWeight: false,
         showLastExercise: true, autoFillWeight: true, autoFillReps: true, trackPRs: true, shareImageCard: true,
         hiddenMenuItems: [], hiddenBottomNavItems: [], showBottomNav: true, accordions: {}, dismissedUntil: {},
@@ -9655,6 +9682,7 @@ function renderSettings() {
     const sghEl = document.getElementById('set-streak-guard-hour');
     if (sghEl) sghEl.value = ftReminderPreferences().times.streak;
     for(const [id,key] of [['set-plan-time','plan'],['set-digest-time','digest'],['set-digest-day','digestDay']]){const e=document.getElementById(id);if(e){const pref=ftReminderPreferences();e.value=key==='digestDay'?String(pref.digestDay):pref.times[key];e.onchange=()=>{ftSetReminderPreference(key,e.value);FTWatch.render();updateNotifGrabber();};}}
+    const pg=document.getElementById('set-plan-group');if(pg){pg.checked=DB.settings.planReminderGroup!==false;pg.onchange=()=>{DB.settings.planReminderGroup=pg.checked;saveDB('settings');ftSyncPushReminders();};}
     const sghRow = document.getElementById('streak-guard-hour-row');
     if (sghRow) sghRow.style.display = DB.settings.streakGuard ? 'flex' : 'none';
     const wdEl = document.getElementById('set-weekly-digest');
@@ -9966,7 +9994,7 @@ function checkScheduledNotifications() {
         const center=document.querySelector('.notif-center-sheet')?.closest('.notif-side-overlay');
         if(center && document.querySelectorAll('.notif-side-overlay').length===1 && !document.querySelector('.bottom-sheet-overlay')) {
             const current=getActiveNotifications().filter(n=>!notifHidden(n));
-            const signature=current.map(n=>n.key+':'+n.dismissed).join('|');
+            const signature=current.map(n=>n.key+':'+n.dismissed+':'+(n.reminderClock||'')).join('|');
             if(center.dataset.notifSignature!==signature) refreshNotifCenter();
         }
         return;
@@ -9979,7 +10007,7 @@ function checkScheduledNotifications() {
     const hist = notifRemember(visible);
     const fresh = visible.filter(n=>{
         const h=hist.find(h=>h.key===n.key);
-        return h && h.type==='show' && !h.autoAt && (n.type!=='plan'||Date.now()>=+ftReminderDate(new Date(),ftReminderPreferences().times.plan));
+        return h && h.type==='show' && !h.autoAt && (n.type!=='plan'||Date.now()>=+ftReminderDate(new Date(),n.reminderClock||ftReminderPreferences().times.plan));
     });
     if (!fresh.length) return;
     fresh.forEach(n=>{ const h=hist.find(h=>h.key===n.key); h.autoAt=Date.now(); });
@@ -10796,6 +10824,45 @@ function ftReminderDate(d,clock) {
     const a=new Date(d),m=String(clock).match(/^([01]\d|2[0-3]):([0-5]\d)$/);
     a.setHours(m?+m[1]:18,m?+m[2]:0,0,0);return a;
 }
+function ftPlanReminderValue(value) {
+    return value==='off'||(typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(value))?value:null;
+}
+function ftPlanReminderList(week,day) {
+    const source=week.planReminders?.[day];
+    return (week.days?.[day]||[]).map((_,i)=>ftPlanReminderValue(Array.isArray(source)?source[i]:null));
+}
+function ftPlanReminderMutable(week,day) {
+    const values=ftPlanReminderList(week,day);
+    if(!week.planReminders||typeof week.planReminders!=='object'||Array.isArray(week.planReminders))week.planReminders={};
+    week.planReminders[day]=values;return values;
+}
+function ftMovePlanSlot(week,day,from,to) {
+    const ids=week.days[day];if(!ids||from<0||to<0||from>=ids.length||to>=ids.length)return;
+    const times=ftPlanReminderMutable(week,day);
+    times.splice(to,0,times.splice(from,1)[0]);ids.splice(to,0,ids.splice(from,1)[0]);
+}
+function ftPlanReminderClock(value,common) {
+    const v=ftPlanReminderValue(value);return v==='off'?null:v||common;
+}
+function ftGroupPlanJobs(jobs,dateKey) {
+    const buckets=new Map();
+    for(const job of jobs){if(!buckets.has(job.due))buckets.set(job.due,[]);buckets.get(job.due).push(job);}
+    return Array.from(buckets,([due,group])=>{
+        const count=group.length;
+        let body=String(group[0].body);
+        if(count>1){
+            body=count+' '+pluralWorkouts(count)+':\n';
+            for(let i=0;i<count;i++){
+                const name=String(group[i].body).replace(/[\r\n]+/g,' ').trim();
+                const rest=count-i-1,tail=rest?'\n… ещё '+rest:'';
+                const line=(i?'\n':'')+name;
+                if(body.length+line.length+tail.length>200){body+=(i?'\n':'')+'… ещё '+(count-i);break;}
+                body+=line;
+            }
+        }
+        return {type:'plan',id:'plan-group-'+dateKey+'-'+due,due,body};
+    });
+}
 function ftDigestWeek(day,weekday) { return startOfWeekMonday(weekday===0?day:addDays(day,-7)); }
 function ftReminderPreferences(){
     const s=DB.settings,t=s.reminderTimes||{};
@@ -10820,23 +10887,25 @@ function ftBuildPushReminders() {
         const enabled=k=>push.types[k]!==false&&prefs.masters[k]!==false;
         const quiet=h=>{const a=settings.quietHoursStart??22,b=settings.quietHoursEnd??8;return settings.quietHours&&a!==b&&(a<b?h>=a&&h<b:h>=a||h<b);};
         const dateAt=(d,clock)=>ftReminderDate(d,clock);
-        const add=(type,id,d,body,expires=Infinity)=>{
+        const add=(type,id,d,body,expires=Infinity,target=items)=>{
             if(!enabled(type)||settings.notifHidden?.[id])return;
             const snooze=Number(settings.dismissedUntil?.[id])||0;
             let due=Math.max(+d,snooze),when=new Date(due);
             if(quiet(when.getHours())){const end=settings.quietHoursEnd??8;if(when.getHours()>=end)when.setDate(when.getDate()+1);when.setHours(end,0,0,0);due=+when;}
-            if(due>=ms-10000&&due<expires&&!quiet(when.getHours()))items.push({type,id:snooze>+d?id+':snooze:'+snooze:id,due,body});
+            if(due>=ms-10000&&due<expires&&!quiet(when.getHours()))target.push({type,id:snooze>+d?id+':snooze:'+snooze:id,due,body});
         };
         const today=formatDateKey(now), dates=getTrainingDates(), saved=loadSavedRunState();
         for(let i=0;i<7;i++){
             const day=addDays(now,i),key=formatDateKey(day),endDay=+dateAt(addDays(day,1),'00:00');
             if(enabled('plan')){
                 const slots=planSlots(day).filter(t=>t.workout&&!t.cancelled&&['pending','future'].includes(getPlanStatus(t.wid,day,t.occurrence).status));
-                let matched=false;
+                let matched=false;const planJobs=[];
                 for(const t of slots){
                     if(!matched&&i===0&&saved?.workoutId===t.wid&&formatDateKey(new Date(saved.startTime))===today){matched=true;continue;}
-                    add('plan',t.key,dateAt(day,prefs.times.plan),t.workout.name,endDay);
+                    const clock=ftPlanReminderClock(t.reminder,prefs.times.plan);
+                    if(clock)add('plan',t.key,dateAt(day,clock),t.workout.name,endDay,planJobs);
                 }
+                items.push(...(settings.planReminderGroup===false?planJobs:ftGroupPlanJobs(planJobs,key)));
             }
             if(enabled('measure')&&!DB.measurements.some(m=>m.date===key&&Number(m.weight)>0))
                 add('measure','measure-'+key,dateAt(day,prefs.times.measure),'Сегодня ещё не было замера веса',endDay);
