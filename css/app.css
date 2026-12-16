@@ -3290,3 +3290,16 @@ body[data-appearance="fitness"] .notif-center-sheet .notif-toolbar {border-radiu
 .ft-push-timing .input{width:112px;min-width:100px;max-width:48%;margin:0;padding:8px 10px;font-size:.95rem;text-align:center}
 .ft-push-timing select.input{width:155px}
 .ft-push-timing .input:disabled{opacity:.5}
+
+/* Per-slot plan reminders: second line, no additional horizontal column. */
+.sound-option.plan-reminder-row { display:grid; grid-template-columns:minmax(0,1fr) repeat(3,32px); align-items:center; }
+.plan-reminder-row .sound-name { overflow-wrap:anywhere; }
+.plan-reminder-trigger { display:inline-flex; align-items:center; gap:4px; max-width:100%; min-height:28px; padding:2px 0; border:0; background:none; color:var(--accent); font:inherit; font-size:.75rem; text-align:left; cursor:pointer; }
+.plan-reminder-trigger svg { width:14px; height:14px; flex-shrink:0; }
+.plan-reminder-trigger span { min-width:0; overflow-wrap:anywhere; }
+.plan-reminder-trigger.is-off { color:var(--muted); }
+.plan-reminder-trigger[aria-expanded="true"] svg:last-child { transform:rotate(90deg); }
+.plan-reminder-panel { grid-column:1/-1; display:flex; flex-direction:column; gap:8px; padding:10px; background:var(--card); border:1px solid var(--border-soft); border-radius:12px; }
+.plan-reminder-panel label { display:flex; flex-direction:column; gap:6px; color:var(--muted); font-size:.8rem; }
+.plan-reminder-panel .input { min-width:0; width:100%; box-sizing:border-box; }
+.plan-reminder-panel[hidden],.plan-reminder-time[hidden] { display:none!important; }
