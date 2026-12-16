@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'ft-v1.2.168';
+const CACHE_VERSION = 'ft-v1.2.169';
 const CACHE_PREFIX = 'fit-trainer-';
 const CACHE_NAME = 'fit-trainer-' + CACHE_VERSION;
 const PRECACHE_URLS = ['./', './index.html', './css/app.css', './js/app.js', './js/watch-push.js', './js/ui-icons.js', './js/import.js', './js/migration.js', './js/core.js', './js/analytics.js', './js/formatters.js', './js/history-store.js', './js/run-journal.js', './sw.js', './manifest.json', './manifest.json?v=120', './icons/fit-icon-180-v120.png', './icons/fit-icon-192-v120.png', './icons/fit-icon-512-v120.png'];
@@ -108,9 +108,14 @@ self.addEventListener('message', (event) => {
 self.addEventListener('push', event => {
   let payload = {};
   try { payload = event.data?.json() || {}; } catch(e) {}
-  const title = String(payload.title || 'Fit Trainer Pro').slice(0,100);
+  // iOS already supplies the web app name as the sender. Keep the title about the event.
+  const incomingTitle = String(payload.title || '').trim();
+  const isTest = payload.tag === 'ft-test';
+  const genericTitle = !incomingTitle || /^fit\s*trainer(?:\s*pro)?$/i.test(incomingTitle);
+  const title = (isTest ? 'Проверка подключения' : genericTitle ? 'Уведомление' : incomingTitle).slice(0,100);
+  const body = isTest ? 'Уведомления работают.' : String(payload.body || '');
   event.waitUntil(self.registration.showNotification(title, {
-    body:String(payload.body || '').slice(0,200),
+    body:body.slice(0,200),
     icon:'./icons/fit-icon-192-v120.png',
     tag:String(payload.tag || 'ft-push').slice(0,100)
   }));
