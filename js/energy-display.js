@@ -48,5 +48,42 @@
         }
         return {sync,wake:()=>sync(true),touch:()=>{const cfg=normalize(read().settings);if(cfg.enabled&&(!dim||cfg.wakeTouch))sync(true);},suspend:()=>{clear();session=null;key=null;last=now();ended=false;paint(false,normalize(read().settings));},isDim:()=>dim};
     }
-    return {defaults,normalize,phaseInfo,createController};
+    // Keep the shield visible until click, not pointerdown/touchstart. A press
+    // started in dim mode is never forwarded even if the timer restores brightness
+    // automatically before the release. A new press clears the old gesture.
+    function bindWakeInput(doc,get,hasPointerEvents=true){
+        let guardedPress=false;
+        const consume=e=>{if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();};
+        const start=e=>{
+            const ctrl=get();guardedPress=!!ctrl?.isDim();
+            if(guardedPress){e.stopImmediatePropagation();return;}
+            ctrl?.touch();
+        };
+        doc.addEventListener(hasPointerEvents?'pointerdown':'touchstart',start,{capture:true,passive:true});
+        if(hasPointerEvents)doc.addEventListener('touchstart',e=>{
+            if(guardedPress||get()?.isDim()){guardedPress=true;e.stopImmediatePropagation();}
+        },{capture:true,passive:true});
+        doc.addEventListener('touchmove',e=>{
+            const ctrl=get();
+            if(guardedPress||ctrl?.isDim()){e.stopImmediatePropagation();return;}
+            ctrl?.touch();
+        },{capture:true,passive:true});
+        doc.addEventListener('click',e=>{
+            const ctrl=get(),manual=!!e.target?.closest?.('#ft-energy-wake');
+            const dim=!!ctrl?.isDim(),blocked=guardedPress||dim||manual;
+            guardedPress=false;
+            if(!blocked)return;
+            consume(e);
+            if(dim){if(manual)ctrl.wake();else ctrl.touch();}
+        },true);
+        doc.addEventListener('keydown',e=>{
+            const ctrl=get();guardedPress=false;
+            if(!ctrl?.isDim()){ctrl?.wake();return;}
+            consume(e);
+            if(e.key==='Tab'){doc.getElementById('ft-energy-wake')?.focus();return;}
+            if(e.target?.closest?.('#ft-energy-wake')&&(e.key==='Enter'||e.key===' '))ctrl.wake();
+            else ctrl.touch();
+        },true);
+    }
+    return {defaults,normalize,phaseInfo,createController,bindWakeInput};
 });

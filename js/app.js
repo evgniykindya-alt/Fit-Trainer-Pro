@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.188';
+const APP_VERSION = '1.2.189';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -603,14 +603,11 @@ let runState = null;
 let ftEnergyController = null;
 var ftEnergyReady = true;
 /* @ft-block b058 */
-// No wake lock requests, no event cancellation: existing controls keep their normal action.
+// No wake lock requests; consume wake gestures only while the display is dimmed.
 window.addEventListener('load',()=>{
     if(typeof FTEnergyDisplay==='undefined')return;
     const get=()=>ftEnergyGetController();
-    document.addEventListener('pointerdown',()=>get()?.touch(),{capture:true,passive:true});
-    document.addEventListener('touchstart',()=>get()?.touch(),{capture:true,passive:true});
-    document.addEventListener('touchmove',()=>get()?.touch(),{capture:true,passive:true});
-    document.addEventListener('keydown',()=>get()?.wake(),{capture:true});
+    FTEnergyDisplay.bindWakeInput(document,get,'PointerEvent' in window);
     document.addEventListener('focusin',()=>ftEnergySync(),true);
     document.addEventListener('focusout',()=>setTimeout(ftEnergySync,0),true);
     document.addEventListener('visibilitychange',ftEnergyWake);
@@ -702,7 +699,8 @@ const NOTIF_DISMISSED_KEY = 'ft_notif_dismissed';
 document.addEventListener('touchstart', (e) => {
     if(e.target.closest('#day-selected-list [data-day-index]')) return;
     const sheet = e.target.closest('.notif-side-sheet');
-    if (!sheet) return;
+    // Comparison uses its own grabber handler; do not treat vertical content scrolling as dismissal.
+    if (!sheet || sheet.classList.contains('ft-comparison-sheet')) return;
     const grip = e.target.closest('.notif-side-grabber');
     if (!grip && sheet.scrollTop > 0) return;
     let startX = e.touches[0].clientX;
