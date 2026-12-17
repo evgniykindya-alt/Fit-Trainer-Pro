@@ -3401,7 +3401,7 @@ body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.
 .ft-diagnostics .stat-row{gap:10px;align-items:flex-start}
 .ft-diagnostics .stat-value{text-align:right;white-space:normal;overflow-wrap:anywhere}
 
-/* 1.2.180: diagnostics only — scroll results, keep actions outside the scrolling list. */
+/* 1.2.182: diagnostics only — scroll results, keep actions outside the scrolling list. */
 .notif-side-overlay.ft-diagnostics-overlay {
     height:100vh;
     height:100dvh;
