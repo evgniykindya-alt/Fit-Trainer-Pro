@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.173">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.174">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.173</title>
+<title>Fit Trainer Pro v1.2.174</title>
 <link rel="icon" href="icons/fit-icon-192-v120.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=120">
 
 <link rel="apple-touch-icon" sizes="180x180" href="icons/fit-icon-180-v120.png">
-  <link rel="stylesheet" href="css/app.css?v=1.2.173">
+  <link rel="stylesheet" href="css/app.css?v=1.2.174">
 </head>
 <body>
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.173</h1>
+    <h1>💪 Fit Trainer Pro v1.2.174</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -481,6 +481,33 @@
 <div class="checkbox-row"><input type="checkbox" id="stage-motion-option" onchange="selectStageMotion(this.checked)"><label for="stage-motion-option">Анимации тренировок</label></div><div class="sound-section"><div class="sound-section-title">Размер шрифта</div><div class="sound-options" id="font-size-options"></div></div>
 
 </div>
+</details><details class="settings-group" data-group="energy-display">
+<summary>🌙 Энергосбережение экрана</summary>
+<div class="group-body">
+<div class="setting-item"><div class="checkbox-row"><input type="checkbox" id="set-energy-enabled"><label for="set-energy-enabled">Автоматическое затемнение<span class="hint">Только во время тренировки. Таймеры, звук и push продолжают работать.</span></label></div>
+<div class="setting-dependent" data-setting-when="set-energy-enabled" hidden>
+<label for="set-energy-brightness" class="ft-energy-range-label">Яркость интерфейса <output id="set-energy-brightness-value">30%</output></label>
+<input id="set-energy-brightness" type="range" min="10" max="100" step="5" value="30">
+<label for="set-energy-delay">Затемнять после бездействия<select class="input" id="set-energy-delay"><option value="5">5 секунд</option><option value="10">10 секунд</option><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 минута</option><option value="120">2 минуты</option></select></label>
+<div class="ft-energy-preview" aria-hidden="true"><div class="ft-energy-preview-face"><span>ОТДЫХ</span><strong>01:24</strong></div><div class="ft-energy-preview-shade"></div></div>
+<p class="setting-note">Пример затемнения. Системная яркость iPhone не изменяется.</p>
+<div class="checkbox-row"><input type="checkbox" id="set-energy-black"><label for="set-energy-black">Чёрный фон<span class="hint">Применяется только при затемнении, в том числе в светлой теме.</span></label></div>
+<div class="checkbox-row"><input type="checkbox" id="set-energy-motionOff"><label for="set-energy-motionOff">Отключать декоративные анимации</label></div>
+<div class="settings-section-label">Затемнять во время</div>
+<div class="setting-item">
+<div class="checkbox-row"><input type="checkbox" id="set-energy-work"><label for="set-energy-work">Упражнения</label></div>
+<div class="checkbox-row"><input type="checkbox" id="set-energy-rest"><label for="set-energy-rest">Отдыха</label></div>
+<div class="checkbox-row"><input type="checkbox" id="set-energy-warmup"><label for="set-energy-warmup">Разминки</label></div>
+<div class="checkbox-row"><input type="checkbox" id="set-energy-water"><label for="set-energy-water">Времени на воду</label></div>
+</div>
+<div class="settings-section-label">Восстановление яркости</div>
+<div class="setting-item">
+<div class="checkbox-row"><input type="checkbox" id="set-energy-wakeTouch"><label for="set-energy-wakeTouch">При касании экрана</label></div>
+<div class="checkbox-row"><input type="checkbox" id="set-energy-wakeEnd"><label for="set-energy-wakeEnd">Когда время вышло</label></div>
+<p class="setting-note">При паузе, переходе к другому этапу или открытии меню яркость восстанавливается. Кнопка «Яркость» доступна на затемнённом экране.</p>
+</div></div></div>
+<p class="setting-note">Чтобы экран не блокировался автоматически, отдельно включите «Не гасить экран» в управлении тренировкой.</p>
+</div>
 </details><details class="settings-group" data-group="home" open="">
 <summary>🏠 Главный экран и списки</summary>
 <div class="group-body">
@@ -710,7 +737,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.173</strong><br>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.174</strong><br>
                 Данные хранятся локально.<br>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
@@ -749,16 +776,19 @@
 </div>
 
 <div id="toast-container"></div>
+<div id="ft-energy-shade" aria-hidden="true" hidden></div>
+<button type="button" class="ft-energy-wake" id="ft-energy-wake" hidden onclick="ftEnergyWake()" aria-label="Восстановить яркость">☀ Яркость</button>
 
-  <script src="js/core.js?v=1.2.173" defer></script>
-  <script src="js/analytics.js?v=1.2.173" defer></script>
-  <script src="js/run-journal.js?v=1.2.173" defer></script>
-  <script src="js/history-store.js?v=1.2.173" defer></script>
-  <script src="js/formatters.js?v=1.2.173" defer></script>
-  <script src="js/migration.js?v=1.2.173" defer></script>
-  <script src="js/import.js?v=1.2.173" defer></script>
-  <script src="js/watch-push.js?v=1.2.173" defer></script>
-  <script src="js/app.js?v=1.2.173" defer></script>
-  <script src="js/ui-icons.js?v=1.2.173" defer></script>
+  <script src="js/core.js?v=1.2.174" defer></script>
+  <script src="js/analytics.js?v=1.2.174" defer></script>
+  <script src="js/run-journal.js?v=1.2.174" defer></script>
+  <script src="js/history-store.js?v=1.2.174" defer></script>
+  <script src="js/formatters.js?v=1.2.174" defer></script>
+  <script src="js/migration.js?v=1.2.174" defer></script>
+  <script src="js/import.js?v=1.2.174" defer></script>
+  <script src="js/watch-push.js?v=1.2.174" defer></script>
+  <script src="js/energy-display.js?v=1.2.174" defer></script>
+  <script src="js/app.js?v=1.2.174" defer></script>
+  <script src="js/ui-icons.js?v=1.2.174" defer></script>
 </body>
 </html>
