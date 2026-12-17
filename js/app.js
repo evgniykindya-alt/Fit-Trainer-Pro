@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.173';
+const APP_VERSION = '1.2.174';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -485,7 +485,7 @@ DB.settings = Object.assign({
     alarmSound: 'alarm', hiddenBuiltins: [],
     minuteBeep: false, minuteBeepInterval: 60,
     announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
-    themeMode: 'auto', appearanceStyle: 'glass', stageMotion: true, voiceRate: 1, voiceURI: null,
+    themeMode: 'auto', appearanceStyle: 'glass', stageMotion: true, energyDisplay: {enabled:false}, voiceRate: 1, voiceURI: null,
     announceButtons: false,
     notifyScheduledWorkouts: true, planReminderGroup: true, notifyShowCompleted: true,
     showActivityCalendar: true,
@@ -3179,6 +3179,7 @@ function showScreen(id) {
     if (prevId === 'screen-measurements' && id !== 'screen-measurements') exitMeasurementsBulkMode();
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     targetScreen.classList.add('active');
+    if (typeof ftEnergySync === 'function') ftEnergySync();
     document.querySelector('.app-container').scrollTop = 0;
     applyNavVisibility();
     if (id !== 'screen-settings' && previewCtx) { try { previewCtx.close(); } catch(e) {} previewCtx = null; }
@@ -6249,6 +6250,84 @@ function saveCurrentRunAsTemplate() {
 }
 
 let runState = null;
+let ftEnergyController = null;
+var ftEnergyReady = true;
+function ftEnergyGetController() {
+    if(!ftEnergyReady)return null;
+    if (ftEnergyController || typeof FTEnergyDisplay === 'undefined') return ftEnergyController;
+    ftEnergyController = FTEnergyDisplay.createController({
+        read: () => ({
+            settings: DB.settings.energyDisplay,
+            session: runState,
+            active: !document.hidden && document.getElementById('screen-run')?.classList.contains('active'),
+            blocked: !!(document.querySelector('.notif-side-overlay,.bottom-sheet-overlay,.multi-tab-warning,dialog[open]') ||
+                document.activeElement?.matches('input,textarea,select,[contenteditable="true"]') ||
+                (runNavigationUndo && runNavigationUndo.session === runState))
+        }),
+        apply: (dim,cfg) => {
+            const shade=document.getElementById('ft-energy-shade'),button=document.getElementById('ft-energy-wake');
+            if(!shade||!button)return;
+            shade.style.setProperty('--ft-energy-opacity',String(1-cfg.brightness/100));
+            shade.hidden=!dim;
+            button.hidden=!dim;
+            document.body.classList.toggle('ft-energy-black',dim&&cfg.black);
+            document.documentElement.classList.toggle('ft-energy-black',dim&&cfg.black);
+            document.body.classList.toggle('ft-energy-motion',dim&&cfg.motionOff);
+        }
+    });
+    return ftEnergyController;
+}
+function ftEnergySync() { ftEnergyGetController()?.sync(); }
+function ftEnergyWake() { ftEnergyGetController()?.wake(); }
+function renderEnergyDisplaySettings() {
+    if(typeof FTEnergyDisplay==='undefined')return;
+    const cfg=FTEnergyDisplay.normalize(DB.settings.energyDisplay);
+    const get=key=>document.getElementById('set-energy-'+key);
+    const preview=document.querySelector('.ft-energy-preview');
+    function updatePreview(current){
+        const label=document.getElementById('set-energy-brightness-value');
+        if(label)label.textContent=current.brightness+'%';
+        preview?.style.setProperty('--ft-energy-preview-opacity',String(1-current.brightness/100));
+        preview?.classList.toggle('is-black',current.black);
+    }
+    function persist(){
+        const next={};
+        for(const [key,value] of Object.entries(FTEnergyDisplay.defaults)){
+            const el=get(key);if(!el)continue;
+            next[key]=typeof value==='boolean'?el.checked:Number(el.value);
+        }
+        DB.settings.energyDisplay=FTEnergyDisplay.normalize(next);
+        updatePreview(DB.settings.energyDisplay);
+        saveDB('settings');
+        ftEnergyWake();
+        ftRefreshSettingsVisibility();
+    }
+    for(const [key,value] of Object.entries(cfg)){
+        const el=get(key);if(!el)continue;
+        if(typeof value==='boolean')el.checked=value;else el.value=String(value);
+        el.onchange=persist;
+    }
+    const slider=get('brightness');if(slider)slider.oninput=()=>updatePreview({...cfg,black:get('black').checked,brightness:Number(slider.value)});
+    updatePreview(cfg);
+}
+// No wake lock requests, no event cancellation: existing controls keep their normal action.
+window.addEventListener('load',()=>{
+    if(typeof FTEnergyDisplay==='undefined')return;
+    const get=()=>ftEnergyGetController();
+    document.addEventListener('pointerdown',()=>get()?.touch(),{capture:true,passive:true});
+    document.addEventListener('touchstart',()=>get()?.touch(),{capture:true,passive:true});
+    document.addEventListener('touchmove',()=>get()?.touch(),{capture:true,passive:true});
+    document.addEventListener('keydown',()=>get()?.wake(),{capture:true});
+    document.addEventListener('focusin',()=>ftEnergySync(),true);
+    document.addEventListener('focusout',()=>setTimeout(ftEnergySync,0),true);
+    document.addEventListener('visibilitychange',ftEnergyWake);
+    window.addEventListener('pageshow',ftEnergyWake);
+    window.addEventListener('pagehide',()=>ftEnergyGetController()?.suspend());
+    // Modals are appended to body; do not dim interactive sheets.
+    if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{if(DB.settings.energyDisplay?.enabled)ftEnergySync();}).observe(document.body,{childList:true});
+    ftEnergySync();
+});
+
 let runNavigationUndo = null;
 let runReturnScreen = 'screen-home';
 const RING_CIRCUMFERENCE = 2 * Math.PI * 54;
@@ -6778,6 +6857,7 @@ function toggleWarmupPause() {
 function onWarmupFinished() {
     if (!runState || runState.warmupFinished) return;
     runState.warmupFinished = true;
+    if (typeof ftEnergySync === "function") ftEnergySync();
     const elapsed = getCurrentElapsed('warmup');
     const dur = runState.warmupDuration || elapsed;
     runState.warmupSeconds = (runState.warmupSeconds || 0) + Math.min(elapsed, dur);
@@ -7278,6 +7358,7 @@ function confirmBanner() { confirmRestFinished(); }
 function onRestFinished() {
     if (!runState || runState.phase !== 'rest' || runState.restFinished) return;
     runState.restFinished = true;
+    if (typeof ftEnergySync === "function") ftEnergySync();
     if (getEffectiveSetting('continuousBeep')) {
         runState.restFinished = true; runState.restOvertime = 0;
         stopExerciseAlarm();
@@ -7412,6 +7493,7 @@ function _updateSetTimeRing(el, t) {
     }
     if (remaining <= 0 && !runState.setFinishing && !runState.workPaused && !runState._menuOpen && !finishExerciseInProgress) {
         runState.setFinishing = true;
+        if (typeof ftEnergySync === "function") ftEnergySync();
         const session = runState;
         Promise.resolve(finishExercise()).finally(() => { if (runState === session) session.setFinishing = false; });
     }
@@ -7543,6 +7625,7 @@ function onExerciseTimerFinished() {
     if (!runState || runState.phase !== 'work' || runState.timerFinished) return;
     if (getEffectiveSetting('continuousBeep')) {
         runState.timerFinished = true;
+        if (typeof ftEnergySync === "function") ftEnergySync();
         stopRestAlarm();
         startExerciseAlarm();
         updateTimersUI();
@@ -7551,6 +7634,7 @@ function onExerciseTimerFinished() {
         saveRunState();
     } else {
         runState.timerFinished = true;
+        if (typeof ftEnergySync === "function") ftEnergySync();
         playEndBeep();
         if (isVoiceMode()) { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} speakCritical('упражнение сделано'); }
         if (navigator.vibrate && !runState.isMuted) navigator.vibrate([200, 100, 200]);
@@ -7579,6 +7663,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 window.addEventListener('pageshow', refreshRunStartElapsed);
 
 function renderRun() {
+    if (typeof ftEnergySync === "function") ftEnergySync();
     if (typeof ftWatchSyncCurrent === "function") ftWatchSyncCurrent();
     syncStageArt();
     syncTimerResetButton();
@@ -7973,6 +8058,7 @@ function forceClearRunState(preserve = false) {
         });
     } catch(e) {}
     runState = null;
+    if(typeof ftEnergySync === 'function') ftEnergySync();
     if (!preserve) clearSavedRunState();
 }
 function ensureNoStuckRunState() {
@@ -8409,6 +8495,7 @@ async function showFinishScreen() {
     saveRunState();
     runState._finishSaving = true;
     runState.phase = 'finish';
+    if (typeof ftEnergySync === 'function') ftEnergySync();
     if (typeof FTWatch !== 'undefined') FTWatch.finish(runState);
     document.getElementById('run-progress').hidden = true;
     stopTickInterval();
@@ -9480,7 +9567,7 @@ async function resetAllSettings() {
         workoutSettingsPriority: 'workout',
         alarmSound: 'alarm', hiddenBuiltins: [], minuteBeep: false, minuteBeepInterval: 60,
         announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
-        themeMode: 'auto', appearanceStyle: 'glass', stageMotion: true, voiceRate: 1, voiceURI: null, announceButtons: false,
+        themeMode: 'auto', appearanceStyle: 'glass', stageMotion: true, energyDisplay: {enabled:false}, voiceRate: 1, voiceURI: null, announceButtons: false,
         notifyScheduledWorkouts: true, planReminderGroup: true, notifyShowCompleted: true, showActivityCalendar: true,
         autoBackupReminder: true, lastBackupAt: 0, lastBackupRecordCount: 0, askReps: true, askWeight: false,
         showLastExercise: true, autoFillWeight: true, autoFillReps: true, trackPRs: true, shareImageCard: true,
@@ -9658,6 +9745,7 @@ function closeTopSheetCancel() {
 }
 function renderWorkoutSettingsPriority() { /* персональность на уровне тренировки */ }
 function renderSettings() {
+    if (typeof renderEnergyDisplaySettings === "function") renderEnergyDisplaySettings();
     if (typeof FTWatch !== "undefined") FTWatch.render();
     const pm = document.getElementById('set-progress-mode');
     pm.value = DB.settings.progressMode === 'exercises' ? 'exercises' : 'sets';
