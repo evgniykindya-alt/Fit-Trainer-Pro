@@ -1,0 +1,80 @@
+{
+  "ort-mjs": [
+    {
+      "file": "ort-mjs.gz.part1",
+      "size": 9962,
+      "sha": "ff2db97bee66459073b9ccd99d312bb7406ecbb4e514f4258074fb8cc16fb15b"
+    }
+  ],
+  "ort-wasm": [
+    {
+      "file": "ort-wasm.gz.part1",
+      "size": 2957285,
+      "sha": "47440896c7f3a72e4d7e83fcb11e27dafbe4336f12b710c4160c5dbbe6bd59c1"
+    }
+  ],
+  "predictor": [
+    {
+      "file": "predictor.gz.part1",
+      "size": 2977431,
+      "sha": "a3b5a8351a8ccd5eeffff65e5b4870bab6cee996010fa5f66a8635c16dd16a2f"
+    }
+  ],
+  "acoustic": [
+    {
+      "file": "acoustic.gz.part1",
+      "size": 16000000,
+      "sha": "e6352e0defbf9ec60b4815717cc437c62f617a9aea5f62c9c17110b498424f22"
+    },
+    {
+      "file": "acoustic.gz.part2",
+      "size": 5490332,
+      "sha": "20131feeed02748583bc8d4b519ec34952927e824561e6f0c098bd9e918759ad"
+    }
+  ],
+  "vocoder": [
+    {
+      "file": "vocoder.gz.part1",
+      "size": 16000000,
+      "sha": "a727c3998b0bb1945dff7deef91e40064f6645662055d460a01d56287627bf5f"
+    },
+    {
+      "file": "vocoder.gz.part2",
+      "size": 11158222,
+      "sha": "5d6df23bfd03739c04ef445ff76f0a246fb9bf972cf5339fd281c085268cd7d4"
+    }
+  ],
+  "bert": [
+    {
+      "file": "bert.gz.part1",
+      "size": 16000000,
+      "sha": "ce2dc67184c660ffce97efac3561a155ed0a88c099e6c821ebe148a293eaf970"
+    },
+    {
+      "file": "bert.gz.part2",
+      "size": 4368789,
+      "sha": "52d2555494d349d922d173c6dc31a17a279669924b6d24008b0bd6028b33939e"
+    }
+  ],
+  "stress-json": [
+    {
+      "file": "stress-json.gz.part1",
+      "size": 1242782,
+      "sha": "53cf8d42aad83220e7207b0cce60091af9fc7a2e11f60b17eea459d198921e18"
+    }
+  ],
+  "stress-bin": [
+    {
+      "file": "stress-bin.gz.part1",
+      "size": 2099765,
+      "sha": "3e90abe1d5ea0d32a03dff266dc251d7666e2a49837a6ff9ca7567cec9b7ec66"
+    }
+  ],
+  "tts-meta": [
+    {
+      "file": "tts-meta.gz.part1",
+      "size": 1492,
+      "sha": "a7d9c64c60f05909f68416503674b2156cde8b2ace3c2ec7b0f55d66ed368330"
+    }
+  ]
+}
