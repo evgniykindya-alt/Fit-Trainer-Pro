@@ -234,6 +234,7 @@ async function offerResumeSavedSession() {
     updateNotifGrabber();
 }
 function restoreRunState(saved) {
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.unlock();
     if (pendingRunDiscard) return;
     const source = saved.workoutSnapshot || DB.workouts.find(w => String(w.id) === String(saved.workoutId));
     let workout = source ? JSON.parse(JSON.stringify(source)) : null;
@@ -282,6 +283,7 @@ function restoreRunState(saved) {
         _removedExercises: saved.removedExercises || [],
         isTemp: !!(saved.isTemp || !DB.workouts.some(w => String(w.id) === String(saved.workoutId)))
     };
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.prepareRun();
     if (runState.countdownInterval) { try { clearInterval(runState.countdownInterval); } catch(e) {} runState.countdownInterval = null; }
     document.getElementById('run-title').innerText = workout.name;
     acquireWakeLock(); enableExitProtection();
@@ -370,6 +372,7 @@ function recordRestStage(session, now) {
 
 /* @ft-start b066 */
 async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.unlock();
     if (importStaging) { showToast("Дождитесь окончания импорта"); return; }
     if (startWorkoutInProgress || pendingRunDiscard) return;
     // Clear stuck finish / orphan state (same reliability as 1.2.1)
@@ -463,6 +466,7 @@ async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
         runReturnScreen = origin.screen;
         runState.returnOrigin = origin;
         acquireWakeLock(); enableExitProtection();
+        if(typeof FTLocalVoice!=='undefined') FTLocalVoice.prepareRun();
         renderRun(); showScreen('screen-run'); saveRunState();
         if (workoutForRun.autoStart) setTimeout(() => {
             if (runState && runState.phase === 'ready' && !runState.workoutNameAnnounced && !runState._flowStarting) { beginCurrentElementFlow(true); }
@@ -528,6 +532,7 @@ function beginCurrentElementFlow(fromAuto = false) {
     if (runState._flowStarting) return;
     if (runState._queueEditing || runState._menuOpen) return;
     unlockAudio(); saveRunState();
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.prepareRun();
     if (!runState.workoutNameAnnounced) {
         runState.workoutNameAnnounced = true;
         const announceName = getEffectiveSetting('announceWorkoutName');
@@ -537,13 +542,14 @@ function beginCurrentElementFlow(fromAuto = false) {
             const readyEl = document.getElementById('phase-ready');
             if (readyEl) { const btn = readyEl.querySelector('button.btn.accent'); if (btn) { btn.disabled = true; btn.innerText = '🔊 ...'; } }
             try {
-                speechSynthesis.cancel();
+                speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
                 const u = new SpeechSynthesisUtterance(wName);
                 applyVoiceToUtterance(u);
                 let proceeded = false;
                 const session = runState, index = session.index, element = session.workout.exercises[index];
                 const proceed = () => { if (proceeded) return; proceeded = true; session._flowStarting = false; if (!FTRunJournal.readyTargetMatches(runState, session, index, element)) return; proceedWithElement(fromAuto); };
                 u.onend = proceed; u.onerror = proceed; setTimeout(proceed, 4000);
+                if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(wName,()=>speechSynthesis.speak(u),1,true,proceed))return;
                 speechSynthesis.speak(u);
                 return;
             } catch(e) { runState._flowStarting = false; }
@@ -608,7 +614,7 @@ function onWarmupFinished() {
     const elapsed = getCurrentElapsed('warmup');
     const dur = runState.warmupDuration || elapsed;
     runState.warmupSeconds = (runState.warmupSeconds || 0) + Math.min(elapsed, dur);
-    if (isVoiceMode()) { try { speechSynthesis.cancel(); } catch(e) {} speakCritical('разминка завершена'); }
+    if (isVoiceMode()) { try { speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {} speakCritical('разминка завершена',true); }
     else playBeep(620, 0.2);
     if (navigator.vibrate && !(runState && runState.isMuted)) navigator.vibrate([200]);
     setRingProgress('ring-warmup', 1, 'danger');
@@ -991,7 +997,7 @@ function beginRunNavigationUndo(label) {
         if (runNavigationUndo !== pending || runState !== session || Date.now() >= pending.deadline) { if (runNavigationUndo === pending) commitRunNavigation(); return; }
         runNavigationUndo = null; clearTimeout(pending.timeout); pending.toast?.remove();
         stopTickInterval(); clearInterval(session.countdownInterval); stopRestAlarm(); stopExerciseAlarm();
-        try { speechSynthesis.cancel(); } catch(e) {}
+        try { speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {}
         runState = {...snapshot, tickInterval:null, countdownInterval:null, restOvertimeInterval:null, _flowStarting:false};
         for (const type of ['work','rest','warmup']) {
             if (snapshot.phase === type && snapshot[`${type}WasRunning`] && !snapshot[`${type}Paused`]) runState[`${type}StartTime`] = nowMs();
@@ -1112,7 +1118,7 @@ function onRestFinished() {
         saveRunState();
     } else {
         playEndBeep();
-        if (isVoiceMode()) { try { speechSynthesis.cancel(); } catch(e) {} speakCritical('отдых закончен'); }
+        if (isVoiceMode()) { try { speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {} speakCritical('отдых закончен',true); }
         if (navigator.vibrate && !(runState && runState.isMuted)) navigator.vibrate([200, 100, 200]);
         confirmRestFinished();
     }
@@ -1265,6 +1271,7 @@ function isWorkoutActive() {
     return ['ready','work','rest','countdown','warmup'].includes(runState.phase);
 }
 function forceClearRunState(preserve = false) {
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
     if (runNavigationUndo) { clearTimeout(runNavigationUndo.timeout); runNavigationUndo.toast?.remove(); runNavigationUndo = null; }
     if (runState?._finishSaving) return;
     if (preserve && isWorkoutActive()) saveRunState();

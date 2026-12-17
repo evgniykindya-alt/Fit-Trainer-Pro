@@ -113,9 +113,11 @@ function renderVoiceOptions() {
         html += `<div class="sound-option ${sel ? 'selected' : ''}" onclick="selectVoice('${safe}')"><div class="radio"></div><div class="sound-info"><div class="sound-name">${escapeHtml(v.name || 'Голос')}</div><div class="sound-desc">${v.lang}</div></div><button class="preview-btn" onclick="event.stopPropagation(); previewVoice('${safe}')" aria-label="Прослушать">▶</button></div>`;
     });
     c.innerHTML = html;
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.render();
 }
-function selectVoice(uri) { DB.settings.voiceURI = uri || null; saveDB('settings'); renderVoiceOptions(); if (isVoiceMode()) speakCritical('голос выбран'); }
+function selectVoice(uri) { if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); DB.settings.voiceURI = uri || null; saveDB('settings'); renderVoiceOptions(); if (isVoiceMode()) speakCritical('голос выбран'); }
 function previewVoice(uri) {
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
     try {
         speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance('Приготовься. Одна минута');
@@ -259,6 +261,7 @@ function renderSoundModeOptions() {
     updateAnnounceVisibility();ftRefreshSettingsVisibility();
 }
 function selectSoundMode(mode) {
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
     if (!['voice','beep'].includes(mode)) return;
     DB.settings.soundMode = mode;
     saveDB('settings');

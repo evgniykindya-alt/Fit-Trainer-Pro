@@ -221,7 +221,7 @@ function updateTimersUI() {
     const isWorkTimer = phase === 'work' && FTCore.workDuration(workEl)>0;
     if (getEffectiveSetting('minuteBeep') && (phase === 'work' || (phase === 'rest' && !runState.restBannerMode) || phase === 'warmup')) {
         const paused = runState[`${phase}Paused`];
-        if (!paused && !(phase === 'warmup' && runState.warmupFinished)) {
+        if (!paused && !runState._menuOpen && !(phase === 'warmup' && runState.warmupFinished) && !(phase === 'work' && runState.timerFinished) && !(phase === 'rest' && runState.restFinished)) {
             const interval = getEffectiveSetting('minuteBeepInterval') || 60;
             const isCountdown = (phase === 'rest' && runState.restDuration>0) || (phase === 'warmup' && runState.warmupMode === 'timer') || isWorkTimer;
             const tt = (phase === 'rest') ? (runState.restDuration>0?getRemainingTime('rest'):getCurrentElapsed('rest')) : (phase === 'warmup' ? (runState.warmupMode === 'timer' ? getRemainingTime('warmup') : getCurrentElapsed('warmup')) : (isWorkTimer ? getRemainingTime('work') : getCurrentElapsed('work')));
@@ -229,13 +229,16 @@ function updateTimersUI() {
             let trigger = false;
             if (isCountdown) { const prevBucket = Math.ceil(runState.lastBeepTargetTime / interval); const currBucket = Math.ceil(tt / interval); if (currBucket < prevBucket && tt > 0) trigger = true; }
             else { const prevBucket = Math.floor(runState.lastBeepTargetTime / interval); const currBucket = Math.floor(tt / interval); if (currBucket > prevBucket && tt > 0) trigger = true; }
-            if (trigger) {
+            const localHidden=typeof FTLocalVoice!=='undefined' && FTLocalVoice.active() && isVoiceMode() && document.hidden;
+            // Keep the last spoken bucket while hidden so only the latest time is announced on return.
+            const finalWarning=isCountdown && getFinalWarnSeconds()>0 && tt<=getFinalWarnSeconds();
+            if (trigger && !localHidden && !finalWarning) {
                 if (isVoiceMode() && !runState.isMuted) {
                     const seconds = Math.max(0, Math.round(tt));
-                    speakCritical(formatSpokenElapsed(seconds, isCountdown));
+                    speakCritical(formatSpokenElapsed(seconds, isCountdown),true,{seconds,countdown:isCountdown});
                 } else if (!runState.isMuted) playBeep(1000, 0.15);
             }
-            runState.lastBeepTargetTime = tt;
+            if(!localHidden)runState.lastBeepTargetTime = tt;
         }
     }
     if (phase === 'work') {
@@ -310,7 +313,7 @@ function onExerciseTimerFinished() {
         runState.timerFinished = true;
         if (typeof ftEnergySync === "function") ftEnergySync();
         playEndBeep();
-        if (isVoiceMode()) { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} speakCritical('упражнение сделано'); }
+        if (isVoiceMode()) { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {} speakCritical('упражнение сделано',true); }
         if (navigator.vibrate && !runState.isMuted) navigator.vibrate([200, 100, 200]);
         saveRunState();
         scheduleFinishedExercise();

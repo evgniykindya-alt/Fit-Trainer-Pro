@@ -153,6 +153,7 @@ function renderQuickStartSettingsSheet() {
     if (voiceSelect) {
         voiceSelect.add(new Option('Системный голос',''));
         for (const v of availableVoices) voiceSelect.add(new Option(v.name+' ('+v.lang+')',v.voiceURI));
+        if(typeof FTLocalVoice!=='undefined') for(const v of FTLocalVoice.options()) voiceSelect.add(new Option(v.name,v.voiceURI));
         if (q.voiceURI && !Array.from(voiceSelect.options).some(o=>o.value===q.voiceURI)) voiceSelect.add(new Option('Сохранённый голос',q.voiceURI));
         voiceSelect.value = q.voiceURI || '';
     }
@@ -163,6 +164,7 @@ function getQuickStartWorkoutSettings() {
 }
 
 async function quickStartPreset(type) {
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.unlock();
     if (importStaging || startWorkoutInProgress || pendingRunDiscard) return;
     startWorkoutInProgress = true;
     try {
@@ -295,6 +297,7 @@ function startTempWorkout(workout, origin = captureRunOrigin()) {
     acquireWakeLock();
     enableExitProtection();
     try { _restoreRunHeaderForNewWorkout(); } catch(e) {}
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.prepareRun();
     renderRun();
     showScreen('screen-run');
     saveRunState();
@@ -341,6 +344,7 @@ function openQuickTimerSheet() {
 }
 
 async function startCustomQuickTimer() {
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.unlock();
     if (importStaging || startWorkoutInProgress || isWorkoutActive() || runState?._finishSaving) return;
     startWorkoutInProgress = true;
     try {

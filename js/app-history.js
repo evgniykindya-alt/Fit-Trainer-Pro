@@ -31,6 +31,7 @@ function workoutFeelingActivity(rows) {
 }
 
 async function showFinishScreen() {
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
     if (!runState || runState.phase === 'finish') return;
     if (runNavigationUndo?.session === runState) {
         runNavigationUndo.finish = true; stopTickInterval(); hideAllPhases();

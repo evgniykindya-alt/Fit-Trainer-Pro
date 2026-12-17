@@ -101,7 +101,7 @@ function toggleTimerMute() {
     if (runState.isMuted) {
         stopRestAlarm();
         stopExerciseAlarm();
-        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
         if (navigator.vibrate) navigator.vibrate(0);
     } else {
         if (runState.phase === 'rest' && runState.restFinished && !runState.restBannerMode && getEffectiveSetting('continuousBeep')) startRestAlarm();
@@ -109,22 +109,29 @@ function toggleTimerMute() {
     }
     saveRunState();
 }
-function speak(text) { if (!isVoiceMode() || !('speechSynthesis' in window) || (runState && runState.isMuted)) return; try { const u = new SpeechSynthesisUtterance(text); applyVoiceToUtterance(u); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch(e) {} }
-function speakCritical(text) { if (!isVoiceMode() || !('speechSynthesis' in window) || (runState && runState.isMuted)) return; try { const u = new SpeechSynthesisUtterance(text); applyVoiceToUtterance(u); u.rate = (getEffectiveSetting('voiceRate') || 1) * 1.1; speechSynthesis.speak(u); } catch(e) {} }
+function speak(text) {
+    if (!isVoiceMode() || (runState && runState.isMuted)) return;
+    const fallback=()=>{if(!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}};
+    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(text,fallback,1,true))return;
+    fallback();
+}
+function speakCritical(text, immediate = false, duration = null) {
+    if (!isVoiceMode() || (runState && runState.isMuted)) return;
+    const fallback=()=>{if(!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);u.rate=(getEffectiveSetting('voiceRate')||1)*1.1;if(immediate)speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}};
+    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(text,fallback,1.1,false,null,immediate,duration))return;
+    fallback();
+}
 function speakAtElementStart(text) { speak(text); }
 function cleanButtonText(text) {
     if (!text) return '';
     return String(text).replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2190}-\u{21FF}\u{2900}-\u{297F}]/gu, '').replace(/[^\p{L}\p{N}\s.,!?+\-]/gu, '').replace(/\s+/g, ' ').trim();
 }
 function speakButton(text) {
-    if (!getEffectiveSetting('announceButtons') || !isVoiceMode() || !('speechSynthesis' in window) || (runState && runState.isMuted)) return;
-    const clean = cleanButtonText(text); if (!clean) return;
-    try {
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(clean.substring(0, 50));
-        applyVoiceToUtterance(u); u.rate = Math.min((getEffectiveSetting('voiceRate') || 1) * 1.25, 2);
-        speechSynthesis.speak(u);
-    } catch(e) {}
+    if (!getEffectiveSetting('announceButtons') || !isVoiceMode() || (runState && runState.isMuted)) return;
+    const clean = cleanButtonText(text).substring(0,50); if (!clean) return;
+    const fallback=()=>{if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(clean);applyVoiceToUtterance(u);u.rate=Math.min((getEffectiveSetting('voiceRate')||1)*1.25,2);speechSynthesis.speak(u);}catch(e){}};
+    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(clean,fallback,1.25,true))return;
+    fallback();
 }
 /* @ft-end b027 */
 
@@ -151,7 +158,7 @@ async function playEndBeep() {
 }
 function announcePause() { if (isBeepMode()) playBeep(400, 0.15); }
 function announceResume() { if (isBeepMode()) playBeep(620, 0.15); }
-function announceFinalCount(n) { if (runState && runState.isMuted) return; if (isVoiceMode()) speakCritical(String(n)); else playBeep(600, 0.1); }
+function announceFinalCount(n) { if (runState && runState.isMuted) return; if (isVoiceMode()) speakCritical(String(n),true); else playBeep(600, 0.1); }
 /* @ft-end b028 */
 
 /* @ft-start b029 */
@@ -229,10 +236,10 @@ async function startRestAlarm() {
             }
         } catch(e) {}
     } else {
-        try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {}
-        if (!session._restEndSpoken) { session._restEndSpoken = true; speakCritical('отдых закончен'); }
+        try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {}
+        if (!session._restEndSpoken) { session._restEndSpoken = true; speakCritical('отдых закончен',true); }
         let cnt = 0;
-        const vn = () => { if (cnt >= 20) return; if (!active()) return; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} speakCritical('время вышло'); cnt++; restVoiceTimeout = setTimeout(vn, 5000); };
+        const vn = () => { if (cnt >= 20) return; if (!active()) return; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {} speakCritical('время вышло',true); cnt++; restVoiceTimeout = setTimeout(vn, 5000); };
         restVoiceTimeout = setTimeout(vn, 3500);
     }
     if (active() && navigator.vibrate) { const vp = []; for (let i = 0; i < 30; i++) vp.push(150,100,150,600); navigator.vibrate(vp); }
@@ -240,7 +247,7 @@ async function startRestAlarm() {
 function stopRestAlarm() {
     restAlarmGeneration++;
     if (restAlarmTimeout) { clearTimeout(restAlarmTimeout); restAlarmTimeout = null; }
-    if (restVoiceTimeout) { clearTimeout(restVoiceTimeout); restVoiceTimeout = null; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} }
+    if (restVoiceTimeout) { clearTimeout(restVoiceTimeout); restVoiceTimeout = null; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {} }
     if (navigator.vibrate) navigator.vibrate(0);
 }
 
@@ -260,14 +267,14 @@ async function startExerciseAlarm() {
             }
         } catch(e) {}
     } else {
-        try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {}
-        if (!session._workEndSpoken) { session._workEndSpoken = true; speakCritical('упражнение сделано'); }
+        try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {}
+        if (!session._workEndSpoken) { session._workEndSpoken = true; speakCritical('упражнение сделано',true); }
         let cnt = 0;
         const vn = () => {
             if (cnt >= 20) return;
             if (!active()) return;
-            try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {}
-            speakCritical('время вышло');
+            try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {}
+            speakCritical('время вышло',true);
             cnt++;
             exerciseVoiceTimeout = setTimeout(vn, 5000);
         };
@@ -278,7 +285,7 @@ async function startExerciseAlarm() {
 function stopExerciseAlarm() {
     exerciseAlarmGeneration++;
     if (exerciseAlarmTimeout) { clearTimeout(exerciseAlarmTimeout); exerciseAlarmTimeout = null; }
-    if (exerciseVoiceTimeout) { clearTimeout(exerciseVoiceTimeout); exerciseVoiceTimeout = null; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} }
+    if (exerciseVoiceTimeout) { clearTimeout(exerciseVoiceTimeout); exerciseVoiceTimeout = null; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {} }
     if (navigator.vibrate) navigator.vibrate(0);
 }
 function previewAlarmSound(key) {
@@ -382,6 +389,7 @@ function startTimer(type, duration) {
     ensureTicker(); updateTimersUI();
 }
 function pauseTimer(type) {
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
     if (!runState || runState[`${type}Paused`]) return;
     const e = FTRunJournal.elapsed(runState, type, nowMs());
     runState[`${type}ElapsedBeforePause`] = e;
