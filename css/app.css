@@ -3347,10 +3347,10 @@ body[data-appearance="fitness"] .notif-center-sheet .notif-toolbar {border-radiu
 #screen-settings .setting-dependent .notif-time-row label {white-space:nowrap;}
 #screen-settings .setting-dependent .notif-time-row .select {min-width:0;max-width:100%;}
 
-/* Energy display mode: a pointer-transparent shade, independent of workout timing. */
-#ft-energy-shade{position:fixed;inset:0;z-index:20000;background:#000;opacity:var(--ft-energy-opacity,0);pointer-events:none;transition:opacity .16s linear}
+/* Energy display: the shade shields controls until the wake gesture is consumed. */
+#ft-energy-shade{position:fixed;inset:0;z-index:20000;background:#000;opacity:var(--ft-energy-opacity,0);pointer-events:auto;touch-action:none;transition:opacity .16s linear}
 #ft-energy-shade[hidden],#ft-energy-wake[hidden]{display:none!important}
-#ft-energy-wake{position:fixed;bottom:calc(12px + var(--sab));left:50%;transform:translateX(-50%);z-index:20001;padding:8px 14px;min-height:44px;border:1px solid #ffffff36;border-radius:22px;background:#161616;color:#bbb;font:inherit;font-size:.8rem;cursor:pointer}
+#ft-energy-wake{position:fixed;bottom:calc(12px + var(--sab));left:50%;transform:translateX(-50%);z-index:20001;padding:8px 14px;min-height:44px;border:1px solid #ffffff36;border-radius:22px;background:#161616;color:#bbb;font:inherit;font-size:.8rem;cursor:pointer;touch-action:none}
 html.ft-energy-black,body.ft-energy-black{background:#000!important}
 body.ft-energy-black #screen-run{
  --bg:#000;--card:#111;--card-2:#181818;--card-3:#232323;
@@ -3451,3 +3451,9 @@ body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.
 
 /* Optional local voice catalog */
 .ft-local-voice{cursor:default;align-items:flex-start}.ft-local-voice .sound-info{min-width:0;flex:1}.ft-local-voice-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.ft-local-voice-actions .btn{width:auto;min-width:0;flex:1 1 auto;min-height:36px;padding:7px 9px;font-size:.78rem;white-space:nowrap}.ft-local-voice-actions .btn:disabled{opacity:.5}#local-voice-status:not(:empty){padding:8px 2px;overflow-wrap:anywhere}
+
+/* Comparison: fixed header/footer, only the content scrolls. */
+.notif-side-sheet.ft-comparison-sheet{display:flex;flex-direction:column;box-sizing:border-box;min-height:0;max-height:85vh;max-height:85dvh;overflow:visible;flex-shrink:1}
+.ft-comparison-sheet > .sheet-scroll-area{flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;display:block;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.ft-comparison-sheet > :is(.notif-side-grabber,.sheet-title,[data-close]){flex:0 0 auto}
+.ft-comparison-sheet > [data-close]{position:static;width:100%;margin:0;min-height:44px}
