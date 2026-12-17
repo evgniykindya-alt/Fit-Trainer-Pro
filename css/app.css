@@ -3400,3 +3400,51 @@ body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.
 .ft-compare-live{font-size:.85rem;font-weight:650;text-align:center;padding:6px;color:var(--accent)}
 .ft-diagnostics .stat-row{gap:10px;align-items:flex-start}
 .ft-diagnostics .stat-value{text-align:right;white-space:normal;overflow-wrap:anywhere}
+
+/* 1.2.177: diagnostics only — scroll results, keep actions outside the scrolling list. */
+.notif-side-overlay.ft-diagnostics-overlay {
+    height:100vh;
+    height:100dvh;
+}
+.notif-side-overlay.ft-diagnostics-overlay > .notif-side-sheet.ft-diagnostics-sheet {
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+    max-height:85vh!important;
+    max-height:min(85dvh,calc(100dvh - max(16px,env(safe-area-inset-top,0px)) - max(16px,env(safe-area-inset-bottom,0px)) - 16px))!important;
+    overflow:hidden;
+}
+.ft-diagnostics-sheet > .sheet-title { flex:0 0 auto; }
+.ft-diagnostics-sheet > .ft-diagnostics {
+    flex:1 1 auto;
+    min-height:0;
+    min-width:0;
+    overflow-y:auto;
+    overflow-x:hidden;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-y:contain;
+    touch-action:pan-y;
+}
+.ft-diagnostics-sheet > .ft-diagnostics .stat-row { flex-shrink:0; }
+.ft-diagnostics-sheet .stat-row > :is(.stat-label,.stat-value) {
+    min-width:0;
+    overflow-wrap:anywhere;
+}
+.ft-diagnostics-sheet > .ft-diagnostics-actions {
+    flex:0 0 auto;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+.ft-diagnostics-sheet > .ft-diagnostics-actions > .btn {
+    flex:0 0 auto;
+    margin:0;
+}
+/* On very short viewports, such as landscape, make the entire dialog scroll instead. */
+@media(max-height:440px) {
+    .notif-side-overlay.ft-diagnostics-overlay > .notif-side-sheet.ft-diagnostics-sheet {
+        overflow-y:auto;
+        -webkit-overflow-scrolling:touch;
+    }
+    .ft-diagnostics-sheet > .ft-diagnostics {flex:0 0 auto;overflow:visible;}
+}
