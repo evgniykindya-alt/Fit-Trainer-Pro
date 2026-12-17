@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.180';
+const APP_VERSION = '1.2.182';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -336,6 +336,7 @@ window.addEventListener('beforeunload', (e) => {
 });
 
 let audioCtx = null;
+let audioResumeJob=null, audioResumeFailed=false, audioFreshGesture=false;
 /* @ft-block b026 */
 let timerResetPending = false;
 /* @ft-block b027 */
@@ -858,7 +859,7 @@ document.addEventListener('visibilitychange', () => {
         const previousVoiceStage=ftVoiceHiddenStage;ftVoiceHiddenStage=null;
         const localVoice=typeof FTLocalVoice!=='undefined' && FTLocalVoice.active() && isVoiceMode();
         const finishedVoiceStage=localVoice && previousVoiceStage && runState===previousVoiceStage.session && runState.index===previousVoiceStage.index && runState.currentSet===previousVoiceStage.set && runState.phase===previousVoiceStage.phase && !previousVoiceStage.finished && !!runState[previousVoiceStage.flag];
-        if(localVoice){FTLocalVoice.stop();try{speechSynthesis.cancel();}catch(e){}}
+        if(localVoice){FTLocalVoice.stop();audioFreshGesture=/iPhone|iPad|iPod/i.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);unlockAudio();FTLocalVoice.foreground();}
         hiddenAt = 0;
         if (runState?.phase === 'countdown') {
             FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), !!runState.countdownWasHidden);

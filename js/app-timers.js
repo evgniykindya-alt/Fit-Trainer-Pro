@@ -8,19 +8,32 @@ function disableExitProtection() { exitProtectionActive = false; }
 /* @ft-end b025 */
 
 /* @ft-start b026 */
-async function getAudioCtx() {
+async function getAudioCtx(gesture = false) {
     try {
-        if (!audioCtx || audioCtx.state === 'closed') audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') { try { await audioCtx.resume(); } catch(e) {} }
-    } catch(e) {}
-    return audioCtx;
+        if(gesture===true && audioCtx && (audioFreshGesture || (audioCtx.state!=='running' && (audioCtx.state==='interrupted'||audioResumeFailed)))){
+            if(typeof FTLocalVoice!=='undefined') FTLocalVoice.resetOutput();
+            const stale=audioCtx;audioCtx=null;audioResumeFailed=false;audioResumeJob=null;
+            try{Promise.resolve(stale.close()).catch(()=>{});}catch(e){}
+        }
+        if(gesture===true)audioFreshGesture=false;
+        if (!audioCtx || audioCtx.state === 'closed') {audioCtx = new (window.AudioContext || window.webkitAudioContext)();audioResumeJob=null;audioResumeFailed=false;}
+        const ctx=audioCtx;
+        if(ctx.state==='running'){audioResumeFailed=false;return ctx;}
+        if(!audioResumeJob||gesture===true){
+            const attempt=Promise.race([Promise.resolve(ctx.resume()).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,240))]);
+            audioResumeJob=attempt;
+            attempt.finally(()=>{if(audioResumeJob===attempt){audioResumeJob=null;audioResumeFailed=ctx.state!=='running';}});
+        }
+        await audioResumeJob;
+        return audioCtx;
+    } catch(e) {audioResumeFailed=true;return audioCtx;}
 }
-async function unlockAudio() {
-    try {
-        if (audioCtx && audioCtx.state === 'closed') audioCtx = null;
-        const ctx = await getAudioCtx();
-        if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) { try { await ctx.resume(); } catch(e) {} }
-    } catch(e) {}
+async function unlockAudio(event) {
+    // Resume is called inside the user gesture, before any async work.
+    const job=getAudioCtx(event?.isTrusted===true);
+    if(typeof FTLocalVoice!=='undefined' && event?.isTrusted===true)FTLocalVoice.retryAudio();
+    await job;
+    if(typeof FTLocalVoice!=='undefined' && event?.isTrusted===true)FTLocalVoice.retryAudio();
 }
 function applyVoiceToUtterance(u) {
     try {

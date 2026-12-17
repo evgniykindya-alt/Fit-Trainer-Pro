@@ -724,6 +724,7 @@ function startCountdown(remaining) {
 function speakTimerDuration(sec) {
     sec = Math.max(0, Math.floor(sec || 0));
     if (sec === 0) { speakCritical('ноль минут'); return; }
+    if(sec<3600){speakCritical(formatSpokenElapsed(sec).replace(/^(прошла|прошло) /,'') ,false,{seconds:sec,plain:true});return;}
     const h = Math.floor(sec / 3600);
     const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
@@ -764,7 +765,7 @@ function startExerciseNow() {
     if (doGoal) {
         if (el.type === 'reps' || timedReps(el)) {
             const reps = el.targetReps || 10;
-            goalPart = `цель ${reps} ${pluralReps(reps)}`;
+            goalPart = `Цель: ${reps} ${pluralReps(reps)}`;
         } else if (el.type === 'timer') {
             goalPart = '';
         } else if (el.type === 'sets') {
@@ -1190,6 +1191,7 @@ function undoLastElement() {
     runState.restFinished = false; runState.restOvertime = 0; runState.restPhase = null;
     runState.timerFinished = false;
     runState.phase = 'ready';
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.prepareRun();
     saveRunState(); renderRun();
     scheduleReadyFlow(100, false);
 }
