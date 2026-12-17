@@ -3457,3 +3457,11 @@ body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.
 .ft-comparison-sheet > .sheet-scroll-area{flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;display:block;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .ft-comparison-sheet > :is(.notif-side-grabber,.sheet-title,[data-close]){flex:0 0 auto}
 .ft-comparison-sheet > [data-close]{position:static;width:100%;margin:0;min-height:44px}
+
+/* Scoped workout controls use the existing editor cards; collapsed panels do not occupy space. */
+.ft-scoped-row[hidden],#quick-start-settings-content [data-quick-mode][hidden]{display:none!important}
+.ft-scope-fields{min-width:0;margin-top:8px}
+.ft-scope-fields .individual-group,.ft-element-scope .individual-group{margin:6px 0}
+.ft-scoped-row{min-width:0;gap:8px}
+.ft-scoped-row>span{min-width:0;overflow-wrap:anywhere}
+.ft-scoped-row>select{min-width:0;width:100%}
