@@ -76,6 +76,7 @@ const FTLocalVoice = (() => {
         return [];
     }
     function parsePack(b,id){
+        if(b.byteLength<4)throw Error('Повреждённая голосовая база');
         const dv=new DataView(b),size=dv.getUint32(0,true);
         if(size<2||size>1000000||size+4>=b.byteLength)throw Error('Повреждённая голосовая база');
         const h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,size))),pcm=new DataView(b,4+size);

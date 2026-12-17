@@ -272,19 +272,28 @@ function toggleFinishNote() {
     block.style.display = opening ? 'block' : 'none';
     toggle.setAttribute('aria-expanded', String(opening));
 }
-function saveWorkoutNote(recordId) {
+async function saveWorkoutNote(recordId) {
     const ta = document.getElementById('finish-note');
-    if (!ta) return;
     const r = DB.history.find(x => x.id === recordId);
-    if (r) {
-        r.workoutNote = ta.value;
-        saveDB('history');
+    if (!ta || !r || ta._ftSaving) return;
+    const value = ta.value, old = r.workoutNote;
+    const btn = document.querySelector('#finish-note-block button');
+    ta._ftSaving = true;
+    if (btn) btn.disabled = true;
+    r.workoutNote = value;
+    try {
+        if (!await saveDB('history')) {
+            if (r.workoutNote === value) { if (old === undefined) delete r.workoutNote; else r.workoutNote = old; }
+            return;
+        }
         showToast('📝 Заметка сохранена');
+        // Keep a newly typed draft open if it changed while saving.
+        if (document.getElementById('finish-note') !== ta || ta.value !== value) return;
         const block = document.getElementById('finish-note-block');
         const toggle = document.getElementById('finish-note-toggle');
         if (block) block.style.display = 'none';
         if (toggle) { toggle.setAttribute('aria-expanded', 'false'); toggle.innerText = '📝 Заметка ✓'; }
-    }
+    } finally { ta._ftSaving = false; if (btn) btn.disabled = false; }
 }
 /* @ft-end b074 */
 

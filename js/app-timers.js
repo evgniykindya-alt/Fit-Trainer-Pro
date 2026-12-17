@@ -234,10 +234,10 @@ function playPatternStep(ctx, step) {
     }
 }
 async function startRestAlarm() {
-    if (!runState || getEffectiveSetting('soundMode')==='off' || runState.isMuted || runState.phase !== 'rest' || !runState.restFinished) return;
+    if (!runState || getEffectiveSetting('soundMode')==='off' || runState.isMuted || runState.phase !== 'rest' || !runState.restFinished || runState.restPaused || runState._menuOpen) return;
     stopRestAlarm();
     const session = runState, generation = restAlarmGeneration;
-    const active = () => runState === session && restAlarmGeneration === generation && !session.isMuted && session.phase === 'rest' && session.restFinished;
+    const active = () => runState === session && restAlarmGeneration === generation && !session.isMuted && session.phase === 'rest' && session.restFinished && !session.restPaused && !session._menuOpen;
     if (isBeepMode()) {
         try {
             const ctx = await getAudioCtx();
@@ -265,10 +265,10 @@ function stopRestAlarm() {
 }
 
 async function startExerciseAlarm() {
-    if (!runState || getEffectiveSetting('soundMode')==='off' || runState.isMuted || runState.phase !== 'work' || !runState.timerFinished) return;
+    if (!runState || getEffectiveSetting('soundMode')==='off' || runState.isMuted || runState.phase !== 'work' || !runState.timerFinished || runState.workPaused || runState._menuOpen) return;
     stopExerciseAlarm();
     const session = runState, generation = exerciseAlarmGeneration;
-    const active = () => runState === session && exerciseAlarmGeneration === generation && !session.isMuted && session.phase === 'work' && session.timerFinished;
+    const active = () => runState === session && exerciseAlarmGeneration === generation && !session.isMuted && session.phase === 'work' && session.timerFinished && !session.workPaused && !session._menuOpen;
     if (isBeepMode()) {
         try {
             const ctx = await getAudioCtx();
@@ -303,20 +303,21 @@ function stopExerciseAlarm() {
 }
 function previewAlarmSound(key) {
     try {
-        if (previewCtx) { try { previewCtx.close(); } catch(e) {} }
-        previewCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (previewCtx.state === 'suspended') previewCtx.resume();
+        if (previewCtx) { try { Promise.resolve(previewCtx.close()).catch(()=>{}); } catch(e) {} }
+        const ctx = previewCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') Promise.resolve(ctx.resume()).catch(()=>{});
         const sound = ALARM_SOUNDS[key];
         if (DB.settings.continuousBeep) {
             let idx = 0, cyc = 0;
             const next = () => {
-                if (cyc >= 2) { try { previewCtx.close(); } catch(e) {} return; }
+                if (previewCtx !== ctx || ctx.state === 'closed') return;
+                if (cyc >= 2) { try { Promise.resolve(ctx.close()).catch(()=>{}); } catch(e) {} return; }
                 const s = sound.loopPattern[idx % sound.loopPattern.length];
-                playPatternStep(previewCtx, s);
+                playPatternStep(ctx, s);
                 setTimeout(() => { idx++; if (idx % sound.loopPattern.length === 0) cyc++; next(); }, s.dur);
             };
             next();
-        } else sound.playOnce(previewCtx);
+        } else sound.playOnce(ctx);
     } catch(e) {}
 }
 /* @ft-end b035 */

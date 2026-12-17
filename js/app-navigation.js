@@ -17,7 +17,7 @@ function resetHistoryFilters() {
 function pauseRunForSettings() {
     if (!runState || runState.phase === 'finish' || runState._settingsPaused) return;
     const p = { pausedWork: false, pausedRest: false, pausedWarmup: false, pausedCountdown: false };
-    if (runState.phase === 'work' && !runState.workPaused) { pauseTimer('work'); p.pausedWork = true; }
+    if (runState.phase === 'work' && !runState.workPaused) { pauseTimer('work'); p.pausedWork = true; if (runState.timerFinished) stopExerciseAlarm(); }
     if (runState.phase === 'rest' && !runState.restPaused) { pauseTimer('rest'); p.pausedRest = true; if (runState.restFinished) stopRestAlarm(); }
     if (runState.phase === 'warmup' && !runState.warmupPaused && !runState.warmupFinished) { pauseTimer('warmup'); p.pausedWarmup = true; }
     if (runState.phase === 'countdown' && !runState.countdownRestored) {
@@ -40,8 +40,11 @@ function resumeRunAfterSettings() {
     const p = runState._settingsPaused;
     runState._settingsPaused = null;
     runState._menuOpen = false;
-    if (p.pausedWork && runState.phase === 'work') resumeTimer('work');
-    if (p.pausedRest && runState.phase === 'rest') { resumeTimer('rest'); if (runState.restFinished) startRestAlarm(); }
+    if (p.pausedWork && runState.phase === 'work') {
+        resumeTimer('work');
+        if (runState.timerFinished) { if (getEffectiveSetting('continuousBeep')) startExerciseAlarm(); else scheduleFinishedExercise(); }
+    }
+    if (p.pausedRest && runState.phase === 'rest') { resumeTimer('rest'); if (runState.restFinished && getEffectiveSetting('continuousBeep')) startRestAlarm(); }
     if (p.pausedWarmup && runState.phase === 'warmup') resumeTimer('warmup');
     if (p.pausedCountdown && runState.phase === 'countdown') {
         startCountdown(FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden) / 1000);

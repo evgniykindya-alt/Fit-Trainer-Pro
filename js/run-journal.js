@@ -50,6 +50,13 @@ const FTRunJournal = (() => {
         if (Number.isFinite(state.countdownEndsAt) && Number.isFinite(now)) return Math.max(0, Math.min(state.countdownEndsAt-now, Number.isFinite(state.countdownTotalMs) ? state.countdownTotalMs : Infinity, Number.isFinite(state.countdownLastRemainingMs) ? state.countdownLastRemainingMs : Infinity));
         return (Number.isFinite(state.countdownValue) ? Math.max(0,state.countdownValue) : 0)*1000;
     }
+    // A history write can finish before the active-session tombstone reaches disk.
+    // Reconcile only exact workout/session identities, never name or date alone.
+    function completedRecord(snapshot, history) {
+        if (!snapshot || snapshot.startTime == null || snapshot.workoutId == null || !Array.isArray(history)) return null;
+        const start = +new Date(snapshot.startTime);
+        return Number.isFinite(start) ? history.find(r => r && r.startTime != null && r.workoutId != null && String(r.workoutId) === String(snapshot.workoutId) && +new Date(r.startTime) === start) || null : null;
+    }
     function validSnapshot(saved, workout) {
         const nonnegative = n => Number.isFinite(n) && n >= 0;
         const map = (v, check) => v == null || (typeof v === 'object' && !Array.isArray(v) && Object.entries(v).every(([k,x]) => /^(0|[1-9]\d*)$/.test(k) && check(x)));
@@ -75,6 +82,6 @@ const FTRunJournal = (() => {
             (workout.exercises[saved.index ?? 0]?.type !== 'sets' || (saved.currentSet ?? 1) <= (workout.exercises[saved.index ?? 0].setsCount || 3)) &&
             ['isMuted','isDeload','isTemp','timerFinished','restFinished','warmupFinished','timerBeepPlayed','restBeepPlayed','warmupBeepPlayed','restBannerMode'].every(k => saved[k] == null || typeof saved[k] === 'boolean');
     }
-    return {createClock,finishedTargetMatches,normalize,latest,next,elapsed,duration,countdownRemaining,validSnapshot,countdownTokenMatches,readyTargetMatches};
+    return {completedRecord,createClock,finishedTargetMatches,normalize,latest,next,elapsed,duration,countdownRemaining,validSnapshot,countdownTokenMatches,readyTargetMatches};
 })();
 if(typeof module !== 'undefined') module.exports=FTRunJournal;

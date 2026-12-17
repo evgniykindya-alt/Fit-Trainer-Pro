@@ -184,7 +184,11 @@ async function quickStartPreset(type) {
         const ageSec = saved.savedAt ? (Date.now() - saved.savedAt) / 1000 : 0;
         const age = saved.savedAt ? ` (${formatAge(ageSec)})` : '';
         const choice = await showStartNewConfirm(saved, age);
-        if (choice === 'resume') { restoreRunState(saved); return; }
+        if (choice === 'resume') {
+            const current = loadSavedRunState();
+            if (current && current.startTime === saved.startTime && current.workoutId === saved.workoutId) restoreRunState(current);
+            return;
+        }
         if (choice === 'discard') { if (await confirmRunDiscardWindow(saved)) { clearSavedRunState(); disableExitProtection(); updateNotifGrabber(); renderHomeTodayBanner(); showToast('Тренировка отменена'); } return; }
         if (choice === 'new') { if (!await confirmRunDiscardWindow(saved)) return; clearSavedRunState(); disableExitProtection(); showToast('▶ Новая тренировка'); }
         else { return; }
@@ -301,13 +305,7 @@ function startTempWorkout(workout, origin = captureRunOrigin()) {
     renderRun();
     showScreen('screen-run');
     saveRunState();
-    if (workout.autoStart) {
-        setTimeout(function() {
-            if (runState && runState.phase === 'ready' && !runState._flowStarting) {
-                beginCurrentElementFlow(true);
-            }
-        }, 400);
-    }
+    if (workout.autoStart) scheduleReadyFlow(400);
 }
 
 function openQuickTimerSheet() {
@@ -374,7 +372,11 @@ async function startCustomQuickTimer() {
     const saved = loadSavedRunState();
     if (saved) {
         const choice = await showStartNewConfirm(saved, '');
-        if (choice === 'resume') { restoreRunState(saved); return; }
+        if (choice === 'resume') {
+            const current = loadSavedRunState();
+            if (current && current.startTime === saved.startTime && current.workoutId === saved.workoutId) restoreRunState(current);
+            return;
+        }
         if (choice === 'discard') { if (await confirmRunDiscardWindow(saved)) { clearSavedRunState(); disableExitProtection(); updateNotifGrabber(); renderHomeTodayBanner(); showToast('Тренировка отменена'); } return; }
         if (choice !== 'new' || importStaging || isWorkoutActive()) return;
         if (!await confirmRunDiscardWindow(saved)) return;

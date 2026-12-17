@@ -209,6 +209,8 @@ function applyLargeRunControls() {
 
 /* @ft-start b034 */
 async function offerResumeSavedSession() {
+    // Startup work is asynchronous; do not interrupt a session already started by the user.
+    if (runState || startWorkoutInProgress || pendingRunDiscard || hasOpenOverlay()) return;
     const saved = loadSavedRunState();
     if (!saved || !saved.workoutId || saved.phase === 'finish') { clearSavedRunState(); return; }
     if (!['ready','work','rest','countdown','warmup'].includes(saved.phase)) { clearSavedRunState(); return; }
@@ -225,7 +227,7 @@ async function offerResumeSavedSession() {
     const ok = await customConfirm(`Найдена незавершённая тренировка:\n«${name}»${age}\n\nПродолжить?`, {
         title: 'Продолжить тренировку?', okText: '▶ Продолжить', cancelText: 'Позже', danger: false
     });
-    if (ok === true) {
+    if (ok === true && !runState && !startWorkoutInProgress && !pendingRunDiscard) {
         const current = loadSavedRunState();
         if (current && current.workoutId === saved.workoutId && current.startTime === saved.startTime) restoreRunState(current);
     }
@@ -234,8 +236,8 @@ async function offerResumeSavedSession() {
     updateNotifGrabber();
 }
 function restoreRunState(saved) {
+    if (pendingRunDiscard || isWorkoutActive() || runState?._finishSaving) return;
     if(typeof FTLocalVoice!=='undefined') FTLocalVoice.unlock();
-    if (pendingRunDiscard) return;
     const source = saved.workoutSnapshot || DB.workouts.find(w => String(w.id) === String(saved.workoutId));
     let workout = source ? JSON.parse(JSON.stringify(source)) : null;
     if (!workout || !FTCore.workoutValid(workout) || !FTRunJournal.validSnapshot(saved, workout)) { showToast('⚠️ Не удалось восстановить тренировку: сохранённые данные некорректны', 6000); return; }
@@ -399,7 +401,11 @@ async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
                 const ageSec = saved.savedAt ? (Date.now() - saved.savedAt) / 1000 : 0;
                 const age = saved.savedAt ? ` (${formatAge(ageSec)})` : '';
                 const choice = await showStartNewConfirm(saved, age);
-                if (choice === 'resume') { restoreRunState(saved); return; }
+                if (choice === 'resume') {
+                    const current = loadSavedRunState();
+                    if (current && current.startTime === saved.startTime && current.workoutId === saved.workoutId) restoreRunState(current);
+                    return;
+                }
         if (choice === 'discard') { if (await confirmRunDiscardWindow(saved)) { clearSavedRunState(); disableExitProtection(); updateNotifGrabber(); renderHomeTodayBanner(); showToast('Тренировка отменена'); } return; }
                 else if (choice === 'new') {
                     if (!await confirmRunDiscardWindow(saved)) return;
@@ -468,9 +474,7 @@ async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
         acquireWakeLock(); enableExitProtection();
         if(typeof FTLocalVoice!=='undefined') FTLocalVoice.prepareRun();
         renderRun(); showScreen('screen-run'); saveRunState();
-        if (workoutForRun.autoStart) setTimeout(() => {
-            if (runState && runState.phase === 'ready' && !runState.workoutNameAnnounced && !runState._flowStarting) { beginCurrentElementFlow(true); }
-        }, 400);
+        if (workoutForRun.autoStart) scheduleReadyFlow(400);
     } finally { startWorkoutInProgress = false; }
 }
 
@@ -855,7 +859,14 @@ async function finishExercise() {
     if (!el || el.kind !== 'exercise') return;
     finishExerciseInProgress = true;
     try {
-        if (getEffectiveSetting('confirmFinish') === true && !runState.timerFinished) { if (!await customConfirm('Завершить текущий подход?', {danger:false,okText:'Завершить'}) || !stillCurrent()) return; }
+        if (getEffectiveSetting('confirmFinish') === true && !runState.timerFinished) {
+            const ok = await customConfirm('Завершить текущий подход?', {danger:false,okText:'Завершить'});
+            if (!stillCurrent()) return;
+            if (!ok) {
+                if (runState.setFinishing && !runState.workPaused) { pauseTimer('work'); saveRunState(); renderRun(); }
+                return;
+            }
+        }
         stopExerciseAlarm();
         const canAskReps = timedReps(el) || ((el.type === 'sets' && el.setMode === 'reps') || el.type === 'reps') && getEffectiveSetting('askReps');
         const canAskWeight = ((el.type === 'sets') || el.type === 'reps' || timedReps(el)) && getEffectiveSetting('askWeight');
@@ -889,8 +900,8 @@ async function finishExercise() {
             });
             if (!stillCurrent()) return;
             if (asked === null) {
-                if (!wasPausedBefore && !runState.timerFinished) resumeTimer('work');
-                renderRun();
+                if (!wasPausedBefore && !runState.timerFinished && !runState.setFinishing) resumeTimer('work');
+                saveRunState(); renderRun();
                 return;
             }
         }
@@ -1044,6 +1055,7 @@ async function skipExercise() {
         }
         beginRunNavigationUndo('Упражнение пропущено');
         clearInterval(runState.countdownInterval); runState.countdownInterval = null;
+        delete runState.resetCountdownPhase;
         stopTimer('work'); stopTimer('rest'); stopRestAlarm(); stopExerciseAlarm();
         runState.workPaused = false;
         runState.timerFinished = false;
@@ -1061,9 +1073,11 @@ async function skipExercise() {
     } finally { skipExerciseInProgress = false; }
 }
 function toggleRestPause() {
-    if (runState.restBannerMode) return;
-    if (runState.restPaused) { unlockAudio(); resumeTimer('rest'); announceResume(); }
-    else { pauseTimer('rest'); announcePause(); }
+    if (!runState || runState.phase !== 'rest' || runState.restBannerMode) return;
+    if (runState.restPaused) {
+        unlockAudio(); resumeTimer('rest'); announceResume();
+        if (runState.restFinished && getEffectiveSetting('continuousBeep')) startRestAlarm();
+    } else { pauseTimer('rest'); stopRestAlarm(); announcePause(); }
     saveRunState(); renderRun();
 }
 function adjustRest(d) {
@@ -1214,8 +1228,8 @@ async function confirmExit() {
     const exitingSession = runState;
     // Pause timers while confirmation dialog is open (same behaviour as run menu / three-dots)
     let pausedWork = false, pausedRest = false, pausedWarmup = false, pausedCountdown = false;
-    if (runState.phase === 'work' && !runState.workPaused) { pauseTimer('work'); pausedWork = true; }
-    if (runState.phase === 'rest' && !runState.restPaused) { pauseTimer('rest'); pausedRest = true; }
+    if (runState.phase === 'work' && !runState.workPaused) { pauseTimer('work'); pausedWork = true; if (runState.timerFinished) stopExerciseAlarm(); }
+    if (runState.phase === 'rest' && !runState.restPaused) { pauseTimer('rest'); pausedRest = true; if (runState.restFinished) stopRestAlarm(); }
     if (runState.phase === 'warmup' && !runState.warmupPaused && !runState.warmupFinished) { pauseTimer('warmup'); pausedWarmup = true; }
     if (runState.phase === 'countdown' && !runState.countdownRestored) {
         runState.countdownRemainingMs = FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden);
@@ -1238,8 +1252,14 @@ async function confirmExit() {
             const p = runState._exitConfirmPaused;
             runState._exitConfirmPaused = null;
             runState._menuOpen = false;
-            if (p.pausedWork && runState.phase === 'work') resumeTimer('work');
-            if (p.pausedRest && runState.phase === 'rest') resumeTimer('rest');
+            if (p.pausedWork && runState.phase === 'work') {
+                resumeTimer('work');
+                if (runState.timerFinished) { if (getEffectiveSetting('continuousBeep')) startExerciseAlarm(); else scheduleFinishedExercise(); }
+            }
+            if (p.pausedRest && runState.phase === 'rest') {
+                resumeTimer('rest');
+                if (runState.restFinished && getEffectiveSetting('continuousBeep')) startRestAlarm();
+            }
             if (p.pausedWarmup && runState.phase === 'warmup') resumeTimer('warmup');
             if (p.pausedCountdown && runState.phase === 'countdown') {
                 startCountdown(FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), document.hidden || !!runState.countdownWasHidden) / 1000);
@@ -1636,11 +1656,12 @@ function openRunQueueEditor() {
 async function finishWorkoutEarly() {
     if (!runState || runState.phase === 'finish') return;
     const session = runState;
-    const resumeRest = session.phase === 'rest' && !session.restPaused;
-    if (resumeRest) { pauseTimer('rest'); saveRunState(); }
+    pauseRunForSettings();
     const ok = await customConfirm('Завершить тренировку сейчас?\n\nДанные сохранятся в историю.', { title: 'Завершить тренировку', okText: 'Завершить', cancelText: 'Продолжить', danger: false });
     if (runState !== session || session.phase === 'finish') return;
-    if (!ok) { if (resumeRest && session.phase === 'rest') { resumeTimer('rest'); saveRunState(); renderRun(); } return; }
+    if (!ok) { resumeRunAfterSettings(); if (autoStartCurrent()) scheduleReadyFlow(0); return; }
+    // Finalize the paused state, not the time spent in the confirmation dialog.
+    session._settingsPaused = null; session._menuOpen = false;
     showFinishScreen();
 }
 
@@ -1669,11 +1690,11 @@ function goAfterRunEnd(origin = runState?.returnOrigin) {
 async function cancelWorkout() {
     if (!runState || runState.phase === 'finish') return;
     const session = runState;
-    saveRunState();
-    const ok = await customConfirm('Отменить тренировку?\n\nДанные НЕ сохранятся в историю.', { title: 'Отменить тренировку', okText: '✕ Отменить', cancelText: 'Продолжить', danger: true });
-    if (!ok || runState !== session || session.phase === 'finish') return;
-    const origin = session.returnOrigin;
     pauseRunForSettings();
+    const ok = await customConfirm('Отменить тренировку?\n\nДанные НЕ сохранятся в историю.', { title: 'Отменить тренировку', okText: '✕ Отменить', cancelText: 'Продолжить', danger: true });
+    if (runState !== session || session.phase === 'finish') return;
+    if (!ok) { resumeRunAfterSettings(); if (autoStartCurrent()) scheduleReadyFlow(0); return; }
+    const origin = session.returnOrigin;
     saveRunState();
     forceClearRunState(true);
     goAfterRunEnd(origin);

@@ -289,6 +289,9 @@ async function initHistoryStorage() {
         importStaging = true;
         try { validateAndMigrateDB(); await FTHistoryStore.writeAll(DB); } finally { importStaging = false; }
         historyStoreReady = true;
+        // Only reconcile after the history has been successfully hydrated and persisted.
+        // On failed storage, retain the active journal for recovery instead.
+        if (FTRunJournal.completedRecord(loadSavedRunState(), DB.history)) clearSavedRunState();
         if (FTHistoryStore.isFallback()) showToast("⚠️ Используется резервное локальное хранилище", 8000);
         try { await initAuxLogs(); } catch(e) { console.error("Auxiliary storage", e); }
         invalidateActivityCache();
@@ -327,7 +330,7 @@ function saveRunState() {
         index: runState.index, phase: runState.phase,
         progressionSeen: [...(runState.progressionSeen || [])],
         smartSeen: [...(runState.smartSeen || [])], smartRestOffer: runState.smartRestOffer || null, smartMeasured: {...(runState.smartMeasured||{})},
-        resetCountdownPhase: runState.resetCountdownPhase || null,
+        resetCountdownPhase: runState.phase === 'countdown' ? runState.resetCountdownPhase || null : null,
         countdownValue: countdownMs === null ? null : Math.ceil(countdownMs / 1000),
         countdownRemainingMs: countdownMs,
         workPushAttempt: runState.workPushAttempt || null, restPushAttempt: runState.restPushAttempt || null,
