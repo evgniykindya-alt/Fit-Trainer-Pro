@@ -262,7 +262,7 @@ function restoreRunState(saved) {
         warmupElapsedBeforePause: saved.warmupElapsedBeforePause || 0,
         warmupPaused: restoredWarmupPaused, warmupStartTime: null,
         countdownInterval: null, restOvertimeInterval: null, tickInterval: null,
-        workPushAttempt: saved.workPushAttempt || null, restPushAttempt: saved.restPushAttempt || null,
+        workPushAttempt: saved.workPushAttempt || null, restPushAttempt: saved.restPushAttempt || null, warmupPushAttempt: saved.warmupPushAttempt || null,
         workStartTime: null, workDuration: FTRunJournal.duration(saved.workDuration, FTCore.workDuration(workout.exercises[saved.index || 0])), workElapsedBeforePause: saved.workElapsedBeforePause || 0, workPaused: true,
         restStartTime: null, restElapsedBeforePause: saved.restElapsedBeforePause || 0, restPaused: true,
         restDuration: saved.restDuration || 0, restBeepPlayed: saved.restBeepPlayed ?? true,
@@ -1081,19 +1081,37 @@ function toggleRestPause() {
     saveRunState(); renderRun();
 }
 function adjustRest(d) {
-    if (runState.restBannerMode) return;
-    if (runState.restFinished) {
+    const s = runState;
+    if (!s || s.phase !== 'rest' || s.restBannerMode || !Number.isFinite(d) || d === 0) return;
+    const elapsed = getCurrentElapsed('rest'), previousDuration = s.restDuration;
+    const wasFinished = s.restFinished;
+    if (wasFinished) {
         if (d < 0) return;
-        const elapsed = getCurrentElapsed('rest');
-        let newDur = runState.restDuration + d;
+        let newDur = previousDuration + d;
         if (newDur <= elapsed) newDur = elapsed + d;
-        runState.restDuration = newDur; runState.restFinished = false; runState._restEndSpoken = false;
-        runState.restOvertime = 0; runState.restBeepPlayed = false;
+        s.restDuration = newDur; s.restFinished = false; s._restEndSpoken = false;
+        s.restOvertime = 0; s.restBeepPlayed = false;
         stopRestAlarm();
     } else {
-        runState.restDuration = Math.max(0, runState.restDuration + d);
-        if (runState.restDuration <= getCurrentElapsed('rest')) { onRestFinished(); }
+        s.restDuration = Math.max(0, previousDuration + d);
     }
+    if (s.restDuration !== previousDuration || wasFinished) {
+        // A changed deadline is a new push series, not a replay of an old notification.
+        // Use the same persisted attempt field as timer start/reset.
+        s.restPushAttempt = [Number(s.startTime)||0,s.index,s.currentSet,'rest',Date.now(),Math.random().toString(36).slice(2,9)].join(':');
+        const remaining = Math.max(0, s.restDuration - elapsed);
+        // Rearm only after leaving the warning zone; +/- inside it must not spam audio.
+        if (d > 0 && remaining > getFinalWarnSeconds()) {
+            if (s.restBeepPlayed) {
+                try { if (typeof FTLocalVoice !== 'undefined') FTLocalVoice.stop(); if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); } catch(e) {}
+            }
+            s.restBeepPlayed = false;
+        }
+        // Changing the target is not elapsed time: do not emit a periodic tick for the jump.
+        s.lastBeepTargetTime = remaining;
+    }
+    if (!s.restFinished && s.restDuration <= elapsed) onRestFinished();
+    if (runState !== s) return;
     updateTimersUI(); renderRun(); saveRunState();
 }
 function skipRest() {

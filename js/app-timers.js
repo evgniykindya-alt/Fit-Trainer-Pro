@@ -130,8 +130,8 @@ function speak(text) {
 }
 function speakCritical(text, immediate = false, duration = null) {
     if (!isVoiceMode() || (runState && runState.isMuted)) return;
-    const fallback=()=>{if(!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);u.rate=Math.min(getEffectiveSetting('voiceRate')||1,1);if(immediate)speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}};
-    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(text,fallback,1.1,false,null,immediate,duration))return;
+    const fallback=()=>{if(!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);if(runState?.phase==='countdown' && /^\d+$/.test(String(text).trim()))u.rate=Math.min(u.rate,1);if(immediate)speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}};
+    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(text,fallback,1,false,null,immediate,duration))return;
     fallback();
 }
 function speakAtElementStart(text) { speak(text); }
@@ -142,8 +142,8 @@ function cleanButtonText(text) {
 function speakButton(text) {
     if (!getEffectiveSetting('announceButtons') || !isVoiceMode() || (runState && runState.isMuted)) return;
     const clean = cleanButtonText(text).substring(0,50); if (!clean) return;
-    const fallback=()=>{if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(clean);applyVoiceToUtterance(u);u.rate=Math.min((getEffectiveSetting('voiceRate')||1)*1.25,2);speechSynthesis.speak(u);}catch(e){}};
-    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(clean,fallback,1.25,true))return;
+    const fallback=()=>{if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(clean);applyVoiceToUtterance(u);speechSynthesis.speak(u);}catch(e){}};
+    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(clean,fallback,1,true))return;
     fallback();
 }
 /* @ft-end b027 */

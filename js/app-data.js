@@ -333,7 +333,7 @@ function saveRunState() {
         resetCountdownPhase: runState.phase === 'countdown' ? runState.resetCountdownPhase || null : null,
         countdownValue: countdownMs === null ? null : Math.ceil(countdownMs / 1000),
         countdownRemainingMs: countdownMs,
-        workPushAttempt: runState.workPushAttempt || null, restPushAttempt: runState.restPushAttempt || null,
+        workPushAttempt: runState.workPushAttempt || null, restPushAttempt: runState.restPushAttempt || null, warmupPushAttempt: runState.warmupPushAttempt || null,
         workDuration: runState.workDuration,
         currentSet: runState.currentSet || 1,
         restPhase: runState.restPhase || null,

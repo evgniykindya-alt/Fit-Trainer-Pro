@@ -403,7 +403,7 @@ const FTLocalVoice = (() => {
         const uri=getEffectiveSetting('voiceURI');if(!voice(uri))return false;
         const session=runState,index=session?.index,phase=session?.phase,set=session?.currentSet;
         const tick=phase==='countdown'&&/^\d+$/.test(normalize(text));const tickValue=session?.countdownValue;
-        return route(uri,text,{fallback,replace:replace||urgent,onend,urgent,duration,button:multiplier===1.25,tick,live:true,context:getAudioCtx,rate:Math.min(getEffectiveSetting('voiceRate')||1,(urgent||tick||duration?.countdown)? .95:2),
+        return route(uri,text,{fallback,replace:replace||urgent,onend,urgent,duration,tick,live:true,context:getAudioCtx,rate:tick?Math.min(getEffectiveSetting('voiceRate')||1,.95):(getEffectiveSetting('voiceRate')||1),
             guard:()=>runState===session&&session?.index===index&&session?.phase===phase&&session?.currentSet===set&&!session?.isMuted&&isVoiceMode()&&getEffectiveSetting('voiceURI')===uri&&(!tick||session?.countdownValue===tickValue)});
     }
     function unlock(){if(supported()&&(voice(DB.settings.voiceURI)||options().length)){unlockAudio();const uri=typeof getEffectiveSetting==='function'?getEffectiveSetting('voiceURI'):DB.settings.voiceURI;prepare(uri);load().then(()=>{const v=voice(uri);if(v&&installed.has(v.id)&&!engineReady&&!inflight.size)exclusive(ensureEngine).catch(()=>{});});}}

@@ -11,7 +11,7 @@
     const finished=type==='work'?s.timerFinished:type==='rest'?s.restFinished:s.warmupFinished;
     const timed=type&&duration>0&&Number.isFinite(start)&&start>0&&!paused&&!finished&&!(p==='rest'&&s.restBannerMode)&&!(p==='warmup'&&s.warmupMode==='free');
     const left=timed?duration*1000-base*1000-Math.max(0,now-start):0;
-    const key=[Number(s.startTime)||0,s.index,s.currentSet,p,start,duration,base,paused,!!finished,enabledTypes[phase]!==false].join(':');
+    const key=[Number(s.startTime)||0,s.index,s.currentSet,p,start,duration,base,paused,!!finished,enabledTypes[phase]!==false,type?s[type+'PushAttempt']||'':''].join(':');
     return {phase:['idle','ready','work','rest','warmup','water','countdown','finish'].includes(phase)?phase:'idle',due:timed&&left>0&&enabledTypes[phase]!==false?Math.round(wall+left):null,key,name:String(el?.name||s.workout?.name||'').slice(0,100),paused};
   }
   const bound=(v,min,max,d)=>Number.isInteger(Number(v))&&v!==null&&v!==''?Math.max(min,Math.min(max,Number(v))):d;
@@ -128,7 +128,7 @@
   }
   function capabilityHint(){
     const e=$('ft-watch-extra-status'), client=$('ft-watch-client-status');
-    if(client)client.textContent='Модуль push: 1.2.187';
+    if(client)client.textContent='Модуль push: 1.2.188';
     if(!e)return;
     const sv=cfg.serverVersion;
     if(!cfg.enabled){e.textContent='Для push сверх таймера нужен сервер 1.5.';return;}
