@@ -377,8 +377,8 @@ function renderComparisonSettings(){
 /* @ft-start b097 */
 async function openFitDiagnostics(){
     if(hasOpenOverlay())return;
-    const ov=document.createElement('div');ov.className='notif-side-overlay';
-    ov.innerHTML='<div class="notif-side-sheet result-history-sheet" role="dialog" aria-modal="true" aria-label="Диагностика" style="max-height:85vh"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">Диагностика</h2><div class="sheet-scroll-area ft-diagnostics" data-results aria-live="polite">Проверка…</div><button class="btn ghost" data-refresh>Повторить проверку</button><button class="btn ghost" data-backup>Сделать бэкап</button><button class="btn sheet-btn-cancel" data-close>Закрыть</button></div>';
+    const ov=document.createElement('div');ov.className='notif-side-overlay ft-diagnostics-overlay';
+    ov.innerHTML='<div class="notif-side-sheet result-history-sheet ft-diagnostics-sheet" role="dialog" aria-modal="true" aria-label="Диагностика"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">Диагностика</h2><div class="sheet-scroll-area ft-diagnostics" data-results aria-live="polite" role="region" aria-label="Результаты диагностики" tabindex="0">Проверка…</div><div class="sheet-fixed-bottom ft-diagnostics-actions"><button class="btn ghost" data-refresh>Повторить проверку</button><button class="btn ghost" data-backup>Сделать бэкап</button><button class="btn sheet-btn-cancel" data-close>Закрыть</button></div></div>';
     document.body.appendChild(ov);setupSideSwipe(ov.querySelector('.notif-side-sheet'),ov);
     ov.querySelector('[data-close]').onclick=()=>ov.remove();ov.querySelector('[data-backup]').onclick=()=>{ov.remove();exportData();};ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
     let busy=false;
