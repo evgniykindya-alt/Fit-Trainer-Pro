@@ -3376,3 +3376,27 @@ body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.
 .ft-energy-preview-face span{font-size:.72rem;letter-spacing:1px}
 .ft-energy-preview-face strong{font-size:2rem;font-variant-numeric:tabular-nums;line-height:1.2}
 .ft-energy-preview-shade{position:absolute;inset:0;background:#000;opacity:var(--ft-energy-preview-opacity,.7);pointer-events:none}
+
+/* Comparison follows the existing theme tokens and sheet/finish layouts. */
+.ft-compare-card{margin-top:8px;color:var(--text);min-width:0}
+.ft-compare-card summary,.ft-compare-ex summary{cursor:pointer;font-weight:650;padding:9px 0;overflow-wrap:anywhere}
+.ft-compare-dates{display:grid;gap:4px;color:var(--muted);font-size:.77rem;line-height:1.45;margin:6px 0 10px}
+.ft-compare-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;font-size:.85rem;padding:8px 0;border-bottom:1px solid var(--border-soft)}
+.ft-compare-summary>span:first-child{color:var(--muted)}
+.ft-compare-summary b{font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
+.ft-compare-delta{font-weight:650;font-size:.79rem;color:var(--accent)}
+.ft-compare-summary .ft-compare-delta{grid-column:2;text-align:right}
+.ft-compare-exercises{display:grid;gap:7px;margin-top:8px}
+.ft-compare-ex{border:1px solid var(--border-soft);border-radius:var(--r-sm,12px);padding:4px 10px;background:var(--card-2);min-width:0;overflow-wrap:anywhere}
+.ft-compare-ex>small,.ft-compare-ex-body>small,.ft-compare-notice{display:block;color:var(--muted);font-size:.78rem;line-height:1.4;padding:5px 0}
+.ft-compare-set{padding:9px 0;border-bottom:1px solid var(--border-soft)}
+.ft-compare-set-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.79rem;margin-bottom:5px}
+.ft-compare-bar-row{display:grid;grid-template-columns:58px minmax(16px,1fr) auto;gap:6px;align-items:center;margin:5px 0;font-size:.72rem;min-width:0}
+.ft-compare-bar-row>span{color:var(--muted)}
+.ft-compare-bar-row>b{font-variant-numeric:tabular-nums;text-align:right}
+.ft-compare-track{height:7px;border-radius:8px;background:var(--border-soft);overflow:hidden}
+.ft-compare-track i{height:100%;display:block;border-radius:8px;background:var(--muted)}
+.ft-compare-track i.current{background:var(--accent)}
+.ft-compare-live{font-size:.85rem;font-weight:650;text-align:center;padding:6px;color:var(--accent)}
+.ft-diagnostics .stat-row{gap:10px;align-items:flex-start}
+.ft-diagnostics .stat-value{text-align:right;white-space:normal;overflow-wrap:anywhere}
