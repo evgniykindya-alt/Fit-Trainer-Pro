@@ -83,7 +83,7 @@ async function importDataFromJson(text) {
         if (data.measurements && Array.isArray(data.measurements)) DB.measurements = data.measurements;
         if (data.settings) { DB.settings = Object.assign(DB.settings, data.settings); if ('announceConfirm' in DB.settings) delete DB.settings.announceConfirm; }
         if (!Array.isArray(DB.settings.hiddenBuiltins)) DB.settings.hiddenBuiltins = [];
-        if (DB.settings.soundMode !== 'voice' && DB.settings.soundMode !== 'beep') DB.settings.soundMode = 'beep';
+        if (!['voice','beep','off'].includes(DB.settings.soundMode)) DB.settings.soundMode = 'beep';
         if ('voice' in DB.settings) delete DB.settings.voice;
         if (!['auto','light','dark'].includes(DB.settings.themeMode)) DB.settings.themeMode = 'auto';
         DB.settings.appearanceStyle = normalizeAppearanceStyle(DB.settings.appearanceStyle);

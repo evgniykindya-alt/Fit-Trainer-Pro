@@ -129,7 +129,7 @@ async function showFinishScreen() {
     else DB.history.push(record);
     runState.finishRecordId = record.id;
     try {
-        FTWatch.event('summary',record.id,record.workoutName+' · '+formatTime(record.totalDuration)+' · упражнений: '+record.exercisesCount+(record.totalVolume>0?' · объём '+record.totalVolume+' кг':''));
+        FTWatch.event('summary',record.id,record.workoutName+' · '+formatTime(record.totalDuration)+' · упражнений: '+record.exercisesCount+(record.totalVolume>0?' · объём '+record.totalVolume+' кг':''),runState);
         ftSyncPushReminders();
     } catch(e) {}
     try {
@@ -196,7 +196,7 @@ async function showFinishScreen() {
             DB.history = savedHist;
         }
         if (prItems.length) {
-            try { FTWatch.event('pr',record.id,prItems.map(p=>p.name+': '+p.label+' '+p.value).join(' · ')); } catch(e) {}
+            try { FTWatch.event('pr',record.id,prItems.map(p=>p.name+': '+p.label+' '+p.value).join(' · '),runState); } catch(e) {}
             prHtml = `<div class="card" style="margin-top:12px; border:1px solid var(--warn); background:linear-gradient(135deg,var(--warn-soft),var(--card));">
                 <div style="font-weight:800; font-size:1.05rem; margin-bottom:10px; text-align:center;">🏆 Новые рекорды</div>
                 ${prItems.map(p => `<div style="display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid var(--border-soft);">

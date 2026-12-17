@@ -3,22 +3,87 @@ const FTCore = (() => {
   const object = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const workDuration = e => e?.type === 'timer' ? (e.timerDuration || 60) : e?.type === 'sets' && e.setMode === 'time' ? (e.setDuration || 45) : 0;
   const personal = (w,s) => !!w && (typeof w.usePersonalSettings === 'boolean' ? w.usePersonalSettings : !!w.settings && s.workoutSettingsPriority === 'workout');
-  const effective = (w,s,k,temp=false) => (temp || personal(w,s)) && (w?.settings?.[k] != null || (w?.quickStart && Object.prototype.hasOwnProperty.call(w.settings || {},k))) ? w.settings[k] : s[k];
+  const effective = (w,s,k,temp=false) => (temp || personal(w,s)) && (w?.settings?.[k] != null || ((k==='voiceURI'||k.endsWith('_voiceURI')) && Object.hasOwn(w?.settings||{},k))) ? w.settings[k] : s[k];
   const quickDefaults = {progressMode:'inherit',profile:'standard',autoStart:true,countdown:false,resetCountdown:false,countdownDuration:3,soundMode:'beep',voiceRate:1,voiceURI:null,alarmSound:'alarm',announceNumbers:true,announceWorkoutName:true,announceExerciseName:true,announceExerciseGoal:true,announceRestName:true,announceButtons:false,askReps:true,askWeight:false,continuousBeep:false,overtimeStopwatch:false,finalWarnSeconds:5,minuteBeep:false,minuteBeepInterval:60,showStartTime:false,wakeLock:false,smartProgression:true,autoFillReps:true,autoFillWeight:true,showLastExercise:true,trackPRs:true,showVolumeStats:true,largeRunControls:false,confirmSkipExercise:false,skipWarmup:false,roundWeight:false};
-  const quickEnums = {progressMode:['inherit','sets','exercises'],profile:['standard','automatic','custom'],countdownDuration:[3,5,10,15,20],soundMode:['beep','voice'],voiceRate:[0.8,1,1.3],alarmSound:['classic','alarm','soft','siren'],finalWarnSeconds:[0,5,10,15,20,30],minuteBeepInterval:[30,60,120,300,600]};
-  const quickValueValid = (k,v) => k === 'voiceURI' ? v === null || typeof v === 'string' : Object.hasOwn(quickEnums,k) ? quickEnums[k].includes(v) : typeof quickDefaults[k] === 'boolean' && typeof v === 'boolean';
-  const quickPrefs = p => ({...quickDefaults,...Object.fromEntries(Object.entries(object(p)?p:{}).filter(([k,v])=>Object.hasOwn(quickDefaults,k) && quickValueValid(k,v)))});
-  const elementEnums={soundMode:['voice','beep','off'],countdownDuration:[3,5,10,15,20],minuteBeepInterval:[15,30,60,120,300,600],finalWarnSeconds:[0,5,10,15,20,30]};
-  const elementBools=['countdown','resetCountdown','autoStart','minuteBeep','continuousBeep','announceExerciseName','announceExerciseGoal','announceNumbers','confirmSkipExercise','confirmFinish','smartProgression'];
-  const validElementSetting=(k,v)=>Object.hasOwn(elementEnums,k)?elementEnums[k].includes(v):elementBools.includes(k)&&typeof v==='boolean';
+  const quickEnums = {progressMode:['inherit','sets','exercises'],profile:['standard','automatic','custom'],countdownDuration:[3,5,10,15,20],soundMode:['beep','voice','off'],voiceRate:[0.8,1,1.3],alarmSound:['classic','alarm','soft','siren'],finalWarnSeconds:[0,5,10,15,20,30],minuteBeepInterval:[15,30,60,120,300,600]};
+  // Scope catalog: common training behavior, independent from app appearance/storage.
+  const flags={confirmFinish:false,smartPlateau:true,smartDecline:true,smartRest:true};
+  const energyDefaults={enabled:false,brightness:30,delay:15,black:true,motionOff:true,wakeTouch:true,wakeEnd:true,work:true,rest:true,warmup:true,water:true};
+  const pushTypes={work:true,rest:true,warmup:true,water:true,warning:true,next:true,start:false,pause:true,finish:true,summary:true,pr:true};
+  const pushSeconds={work:0,rest:0,warmup:0,water:0,warning:10,next:0,start:5,pause:5,finish:5,summary:12,pr:19};
+  const phases=['work','rest','warmup','water'];
+  const pushDefaults={push_enabled:true,...Object.fromEntries(Object.entries(pushTypes).map(([k,v])=>['push_'+k,v])),...Object.fromEntries(Object.entries(pushSeconds).map(([k,v])=>['push_seconds_'+k,v])),
+    push_periodic_enabled:false,push_periodic_mode:'fixed',push_periodic_interval:60,push_periodic_display:'both',
+    push_overtime_enabled:false,push_overtime_interval:60,
+    ...Object.fromEntries(phases.map(k=>['push_periodic_phase_'+k,k==='work'])),
+    ...Object.fromEntries(phases.map(k=>['push_periodic_interval_'+k,0])),
+    ...Object.fromEntries(phases.filter(k=>k!=='warmup').map(k=>['push_overtime_phase_'+k,true]))};
+  const extraDefaults={...flags,...Object.fromEntries(Object.entries(energyDefaults).map(([k,v])=>['energy_'+k,v])),...pushDefaults};
+  const scopeDefaults={...quickDefaults,...extraDefaults}; delete scopeDefaults.profile;
+  const phaseKeys=['autoStart','soundMode','voiceURI','voiceRate','alarmSound','announceButtons','announceExerciseName','announceExerciseGoal','announceRestName','announceNumbers','countdown','countdownDuration','resetCountdown','minuteBeep','minuteBeepInterval','finalWarnSeconds','continuousBeep','overtimeStopwatch','wakeLock','largeRunControls','showStartTime','energy_enabled','energy_brightness','energy_delay','energy_black','energy_motionOff','energy_wakeTouch','energy_wakeEnd'];
+  const phaseKey=k=>/^phase_(work|rest|warmup|water)_(.+)$/.exec(k);
+  const scopeValueValid=(k,v)=>{
+    const phase=phaseKey(k);if(phase)return phaseKeys.includes(phase[2])&&scopeValueValid(phase[2],v);
+    if(!Object.hasOwn(scopeDefaults,k))return false;
+    if(k==='voiceURI')return v===null||typeof v==='string';
+    if(Object.hasOwn(quickEnums,k))return quickEnums[k].includes(v);
+    if(k==='energy_brightness')return Number.isInteger(v)&&v>=10&&v<=100&&v%5===0;
+    if(k==='energy_delay')return [5,10,15,30,60,120].includes(v);
+    if(k.startsWith('push_seconds_'))return Number.isInteger(v)&&v>=(['push_seconds_warning','push_seconds_pause'].includes(k)?1:0)&&v<=60;
+    if(k==='push_periodic_mode')return ['fixed','sound'].includes(v);
+    if(k==='push_periodic_display')return ['elapsed','remaining','both'].includes(v);
+    if(k==='push_periodic_interval'||k.startsWith('push_periodic_interval_'))return Number.isInteger(v)&&((k!=='push_periodic_interval'&&v===0)||(v>=15&&v<=3600));
+    if(k==='push_overtime_interval')return Number.isInteger(v)&&v>=30&&v<=600;
+    return typeof scopeDefaults[k]==='boolean'&&typeof v==='boolean';
+  };
+  const quickValueValid=(k,v)=>k==='profile'?quickEnums.profile.includes(v):scopeValueValid(k,v);
+  const scopeValues=p=>Object.fromEntries(Object.entries(object(p)?p:{}).filter(([k,v])=>scopeValueValid(k,v)));
+  const quickPrefs=p=>({...quickDefaults,...Object.fromEntries(Object.entries(object(p)?p:{}).filter(([k,v])=>quickValueValid(k,v)))});
+  const validElementSetting=(k,v)=>!phaseKey(k)&&!['progressMode','announceWorkoutName','trackPRs','showVolumeStats','skipWarmup','energy_work','energy_rest','energy_warmup','energy_water','push_finish','push_summary','push_pr','push_seconds_finish','push_seconds_summary','push_seconds_pr'].includes(k)&&scopeValueValid(k,v);
   const elementSetting=(el,k,fallback)=>validElementSetting(k,el?.individualSettings?.[k])?el.individualSettings[k]:fallback;
+  function resolved(s,globals,k,stage=true){
+    const w=s?.workout,el=w?.exercises?.[s.index];let base=k==='autoStart'&&w?!!w.autoStart:effective(w,globals,k,!!s?.isTemp);
+    if(!stage)return base;
+    let phase=s?.phase;
+    if(phase==='ready'||phase==='countdown')phase=el?.kind==='warmup'?'warmup':el?.kind==='rest'?(el.restType==='water'?'water':'rest'):'work';
+    if(phase==='rest'&&s.restPhase!=='between-sets'&&el?.restType==='water')phase='water';
+    const pk='phase_'+phase+'_'+k,pv=effective(w,globals,pk,!!s?.isTemp);
+    if(scopeValueValid(pk,pv))base=pv;
+    base=elementSetting(el,k,base);
+    return s?.phase==='rest'&&s.restPhase==='between-sets'?elementSetting({individualSettings:el?.restIndividualSettings},k,base):base;
+  }
+  function flatPush(cfg={}){
+    const p={...pushDefaults};
+    for(const k of Object.keys(pushTypes)){if(typeof cfg.types?.[k]==='boolean')p['push_'+k]=cfg.types[k];if(scopeValueValid('push_seconds_'+k,cfg.seconds?.[k]))p['push_seconds_'+k]=cfg.seconds[k];}
+    for(const k of ['enabled','mode','interval','display'])if(scopeValueValid('push_periodic_'+k,cfg.periodic?.[k]))p['push_periodic_'+k]=cfg.periodic[k];
+    for(const k of ['enabled','interval'])if(scopeValueValid('push_overtime_'+k,cfg.overtime?.[k]))p['push_overtime_'+k]=cfg.overtime[k];
+    for(const k of phases){if(typeof cfg.periodic?.phases?.[k]==='boolean')p['push_periodic_phase_'+k]=cfg.periodic.phases[k];if(scopeValueValid('push_periodic_interval_'+k,cfg.periodic?.intervals?.[k]))p['push_periodic_interval_'+k]=cfg.periodic.intervals[k];if(k!=='warmup'&&typeof cfg.overtime?.phases?.[k]==='boolean')p['push_overtime_phase_'+k]=cfg.overtime.phases[k];}
+    return p;
+  }
+  function pushPolicy(s,cfg,globals={}){
+    const flat={...globals,...flatPush(cfg)},get=k=>resolved(s,flat,k);
+    const types={...cfg.types},seconds={...cfg.seconds},master=get('push_enabled'),workoutMaster=resolved(s,flat,'push_enabled',false);
+    for(const k of Object.keys(pushTypes)){types[k]=get('push_'+k)&&(['finish','summary','pr'].includes(k)?workoutMaster:master);seconds[k]=get('push_seconds_'+k);}
+    const periodic={...Object.fromEntries(['enabled','mode','interval','display'].map(k=>[k,get('push_periodic_'+k)])),phases:Object.fromEntries(phases.map(k=>[k,get('push_periodic_phase_'+k)])),intervals:Object.fromEntries(phases.map(k=>[k,get('push_periodic_interval_'+k)]))};
+    const overtime={enabled:get('push_overtime_enabled'),interval:get('push_overtime_interval'),phases:Object.fromEntries(phases.filter(k=>k!=='warmup').map(k=>[k,get('push_overtime_phase_'+k)]))};
+    if(!master){periodic.enabled=false;overtime.enabled=false;}
+    return {types,seconds,periodic,overtime};
+  }
+  function flatEnergy(cfg={}){return Object.fromEntries(Object.entries(energyDefaults).map(([k,v])=>['energy_'+k,scopeValueValid('energy_'+k,cfg?.[k])?cfg[k]:v]));}
+  function energyPolicy(s,globals){
+    const flat={...globals,...flatEnergy(globals.energyDisplay)},result=Object.fromEntries(Object.keys(energyDefaults).map(k=>[k,resolved(s,flat,'energy_'+k)]));
+    const el=s?.workout?.exercises?.[s.index];const phase=s?.phase==='rest'&&s.restPhase!=='between-sets'&&el?.restType==='water'?'water':s?.phase;const own=(s?.phase==='rest'&&s.restPhase==='between-sets'?el?.restIndividualSettings?.energy_enabled:undefined)??el?.individualSettings?.energy_enabled??effective(s?.workout,globals,'phase_'+phase+'_energy_enabled',!!s?.isTemp);
+    if(typeof own==='boolean'){const p=s.phase==='rest'&&s.restPhase!=='between-sets'&&el?.restType==='water'?'water':s.phase;if(phases.includes(p))result[p]=own;}
+    return result;
+  }
+  function scopeSnapshot(globals,prefs={}){const base={...scopeDefaults,...scopeValues(globals),...scopeValues(prefs)};if(base.progressMode==='inherit')base.progressMode=globals.progressMode==='exercises'?'exercises':'sets';return base;}
   const spokenName = name => String(name ?? '').replace(/[0-9#*]\uFE0F?\u20E3/gu,' ').replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F]/gu,' ').replace(/[^\p{L}\p{N}\p{M}\s/+:.,%−-]/gu,' ').replace(/\s+/g,' ').trim();
   function validateSettings(s) {
     if (!object(s)) throw Error('Некорректные настройки');
     for (const [k,v] of Object.entries(s)) {
-      if (Object.hasOwn(quickDefaults,k) && k !== 'profile' && k !== 'autoStart' && v != null && !quickValueValid(k,v)) throw Error('Некорректная настройка: '+k);
+      if ((Object.hasOwn(scopeDefaults,k)||phaseKey(k)) && k !== 'profile' && k !== 'autoStart' && v != null && !quickValueValid(k,v)) throw Error('Некорректная настройка: '+k);
     }
-    if (s.quickStartPrefs != null && (!object(s.quickStartPrefs) || Object.entries(s.quickStartPrefs).some(([k,v])=>Object.hasOwn(quickDefaults,k)&&!quickValueValid(k,v)))) throw Error('Некорректные настройки быстрого старта');
+    if (s.quickStartPrefs != null && (!object(s.quickStartPrefs) || Object.entries(s.quickStartPrefs).some(([k,v])=>(Object.hasOwn(scopeDefaults,k)||phaseKey(k)||k==='profile')&&!quickValueValid(k,v)))) throw Error('Некорректные настройки быстрого старта');
   }
   const workoutValid = w => object(w) && typeof w.name === 'string' && Array.isArray(w.exercises) && w.exercises.every(e => object(e) && (!e.kind || ['exercise','rest','warmup'].includes(e.kind)) && (!e.type || ['time','timer','reps','sets'].includes(e.type)) && (e.name == null || typeof e.name === 'string') && ['targetReps','setsCount','timerDuration','setDuration','restBetweenSets','duration'].every(k => e[k] == null || (typeof e[k] === 'number' && Number.isFinite(e[k]) && e[k]>=0))) && (w.settings == null || object(w.settings));
   function validateBackup(d) {
@@ -62,6 +127,6 @@ const FTCore = (() => {
     }
     return list;
   }
-  return {elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
+  return {scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
 })();
 if(typeof module !== 'undefined') module.exports=FTCore;

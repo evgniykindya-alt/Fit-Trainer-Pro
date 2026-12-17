@@ -44,13 +44,13 @@ function validateAndMigrateDB() {
         if (hasKind) {
             return list.map(e => {
                 if (!e || typeof e !== 'object') return null;
-                if (e.kind === 'rest') return { kind: 'rest', restType: e.restType === 'water' ? 'water' : 'rest', duration: (typeof e.duration === 'number') ? e.duration : (e.duration === null ? null : 60), notes: e.notes || '' };
+                if (e.kind === 'rest') return { ...e, kind: 'rest', restType: e.restType === 'water' ? 'water' : 'rest', duration: (typeof e.duration === 'number') ? e.duration : (e.duration === null ? null : 60), notes: e.notes || '' };
                 if (e.kind === 'warmup') {
                     const mode = e.mode === 'free' ? 'free' : 'timer';
-                    if (mode === 'free') return { kind: 'warmup', name: 'Разминка', duration: null, mode: 'free' };
+                    if (mode === 'free') return { ...e, kind: 'warmup', name: e.name || 'Разминка', duration: null, mode: 'free' };
                     let dur = (typeof e.duration === 'number') ? e.duration : 180;
                     if (dur < 5) dur = 5;
-                    return { kind: 'warmup', name: 'Разминка', duration: dur, mode: 'timer' };
+                    return { ...e, kind: 'warmup', name: e.name || 'Разминка', duration: dur, mode: 'timer' };
                 }
                 const ex = { ...e, kind: 'exercise', name: e.name || '', type: e.type === 'reps' || e.type === 'sets' || e.type === 'timer' ? e.type : 'time', notes: e.notes || '' };
                 if (ex.type === 'timer') ex.timerDuration = (typeof e.timerDuration === 'number' && e.timerDuration >= 5) ? e.timerDuration : 60;
@@ -95,6 +95,22 @@ function validateAndMigrateDB() {
         w.exercises = FTCore.ensureExerciseIds(migrateExercisesList(w.exercises), newExerciseId);
         if (before !== JSON.stringify(w.exercises)) migrated = true;
     });
+
+    // Materialize the old effective defaults without overwriting existing explicit choices.
+    // Called after storage hydration and also after import.
+    if(typeof ftScopeGlobals==='function'){
+        const globals=ftScopeGlobals();
+        for(const w of [...DB.workouts,...DB.templates]){
+            if(!FTCore.personal(w,DB.settings))continue;
+            const next={...(w.settings||{}),...FTCore.scopeSnapshot(globals,w.settings),autoStart:w.autoStart??!!DB.settings.defaultAutoStart};
+            if(JSON.stringify(w.settings)!==JSON.stringify(next)){w.settings=next;migrated=true;}
+            if(w.autoStart===undefined){w.autoStart=next.autoStart;migrated=true;}
+        }
+        if(DB.settings.quickStartPrefs){
+            const q=FTCore.quickPrefs(DB.settings.quickStartPrefs);
+            DB.settings.quickStartPrefs={...FTCore.scopeSnapshot(globals,q),profile:q.profile};
+        }
+    }
 
     DB.programs.forEach(p => {
         if (!p.weeks || !Array.isArray(p.weeks) || p.weeks.length === 0) {

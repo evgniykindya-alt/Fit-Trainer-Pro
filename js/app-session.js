@@ -7,13 +7,13 @@ function isVoiceMode() { return getEffectiveSetting('soundMode') === 'voice'; }
 function isBeepMode() { return getEffectiveSetting('soundMode') === 'beep'; }
 function getAutoAdvanceDelay() { return isVoiceMode() ? 1500 : 900; }
 function workoutUsesPersonalSettings(w) { return FTCore.personal(w, DB.settings); }
-function getEffectiveSetting(key) { return FTCore.elementSetting(runState?.workout?.exercises?.[runState.index], key, FTCore.effective(runState?.workout, DB.settings, key, !!runState?.isTemp)); }
-function autoStartCurrent() { return FTCore.elementSetting(runState?.workout?.exercises?.[runState.index], 'autoStart', !!runState?.workout?.autoStart); }
+function getEffectiveSetting(key) { return FTCore.resolved(runState, DB.settings, key); }
+function autoStartCurrent() { return FTCore.resolved(runState, DB.settings, 'autoStart'); }
 
 /** Нормализация названия упражнения для сопоставления в истории/PR */
 function weightUnitLabel() { return 'кг'; }
 function isWeightRounded() {
-    return !!(typeof DB !== 'undefined' && DB.settings && (runState?.workout?.quickStart ? getEffectiveSetting('roundWeight') : DB.settings.roundWeight));
+    return !!(typeof DB !== 'undefined' && DB.settings && getEffectiveSetting('roundWeight'));
 }
 /** Квантование веса при сохранении: округление вкл → 0.1; выкл → 0.001 */
 function quantizeWeight(kg) {
@@ -931,7 +931,7 @@ async function finishExercise() {
                 runState.restResetSeconds = 0;
                 startTimer('rest', el.restBetweenSets ?? 60);
                 runState.smartRestOffer = null;
-                if (asked && canAskReps && !runState.isDeload && DB.settings.smartDecline !== false && DB.settings.smartRest !== false && !(runState.setWeights[runState.index]||[]).some(w=>Number(w)!==0)) {
+                if (asked && canAskReps && !runState.isDeload && getEffectiveSetting('smartDecline') !== false && getEffectiveSetting('smartRest') !== false && !(runState.setWeights[runState.index]||[]).some(w=>Number(w)!==0)) {
                     const hint=smartSetDecline(smartAnalysisRows(el,runState.workout.id),runState.currentSet-2,val);
                     if(hint) {
                         const key=String(el.exerciseId||runState.index)+':rest';
@@ -1730,7 +1730,7 @@ async function cancelWorkout() {
 async function smartBeforeExercise(session,el,index) {
     if(session.isDeload || session._flowStarting || getEffectiveSetting('askWeight') || (!timedReps(el)&&!getEffectiveSetting('askReps'))) return;
     const rows=smartAnalysisRows(el,session.workout.id), hint=smartTrend(rows);
-    if(!hint || DB.settings[hint.kind==='decline'?'smartDecline':'smartPlateau']===false) return;
+    if(!hint || getEffectiveSetting(hint.kind==='decline'?'smartDecline':'smartPlateau')===false) return;
     const key=String(el.exerciseId||index)+':'+hint.kind;
     session.smartSeen ||= [];
     if(session.smartSeen.includes(key)) return;
@@ -1750,13 +1750,13 @@ async function smartBeforeExercise(session,el,index) {
 function renderSmartRest() {
     const box=document.getElementById('smart-rest-offer'); if(!box) return;
     const s=runState,h=s?.smartRestOffer;
-    const visible=h&&s.phase==='rest'&&s.restPhase==='between-sets'&&!s.restFinished&&!s.restBannerMode&&h.index===s.index&&h.set===s.currentSet&&DB.settings.smartRest!==false&&DB.settings.smartDecline!==false;
+    const visible=h&&s.phase==='rest'&&s.restPhase==='between-sets'&&!s.restFinished&&!s.restBannerMode&&h.index===s.index&&h.set===s.currentSet&&getEffectiveSetting('smartRest')!==false&&getEffectiveSetting('smartDecline')!==false;
     box.hidden=!visible; if(!visible){box.innerHTML='';return;}
     box.innerHTML=`<strong>Увеличить отдых?</strong><small>Прошлый раз: ${h.previous} · Сегодня: ${h.actual} (−${h.percent}%)</small><div class="smart-analysis-grid"><button class="btn ghost small" onclick="answerSmartRest(true)">+30 сек</button><button class="btn ghost small" onclick="answerSmartRest(false)">Оставить</button></div>`;
 }
 function answerSmartRest(accept) {
     const s=runState,h=s?.smartRestOffer;
-    if(DB.settings.smartRest===false||DB.settings.smartDecline===false||!h||s.phase!=='rest'||s.restPhase!=='between-sets'||s.restFinished||h.index!==s.index||h.set!==s.currentSet) return;
+    if(getEffectiveSetting('smartRest')===false||getEffectiveSetting('smartDecline')===false||!h||s.phase!=='rest'||s.restPhase!=='between-sets'||s.restFinished||h.index!==s.index||h.set!==s.currentSet) return;
     s.smartRestOffer=null;
     if(accept) adjustRest(30); else {saveRunState();renderSmartRest();}
 }

@@ -153,7 +153,7 @@ function ftEnergyGetController() {
     if (ftEnergyController || typeof FTEnergyDisplay === 'undefined') return ftEnergyController;
     ftEnergyController = FTEnergyDisplay.createController({
         read: () => ({
-            settings: DB.settings.energyDisplay,
+            settings: FTCore.energyPolicy(runState,DB.settings),
             session: runState,
             active: !document.hidden && document.getElementById('screen-run')?.classList.contains('active'),
             blocked: !!(document.querySelector('.notif-side-overlay,.bottom-sheet-overlay,.multi-tab-warning,dialog[open]') ||
@@ -229,10 +229,10 @@ function updateWorkoutAnnounceHint() {
     const smEl = document.getElementById('workout-sound-mode');
     const hint = document.getElementById('workout-announce-voice-hint');
     // In global priority mode the workout sound selector is disabled — show hint based on global mode
-    const globalMode = DB.settings.workoutSettingsPriority !== 'workout';
+    const globalMode = !editorUsesPersonalSettings;
     const mode = globalMode
         ? (DB.settings.soundMode === 'voice' ? 'voice' : 'beep')
-        : ((smEl && smEl.value === 'voice') ? 'voice' : 'beep');
+        : (smEl?.value || 'beep');
     const voiceOn = mode === 'voice';
     if (hint) hint.style.display = voiceOn ? 'none' : 'block';
     // Dim/disable announce checkboxes when not in voice mode (same UX as global settings)
@@ -250,19 +250,19 @@ function updateWorkoutAnnounceHint() {
         if (row) row.classList.toggle('disabled', !voiceOn);
         // Don't force-disable the input if the whole editor is in global-priority mode
         // (setWorkoutSettingsFieldsDisabled already handles that). Only dim when voice is off.
-        if (!globalMode) el.disabled = !voiceOn;
+        el.disabled = globalMode || !voiceOn;
     });
 }
 function renderSoundModeOptions() {
     const c = document.getElementById('sound-mode-options');
     if (!c) return;
-    const modes = [{ v: 'voice', name: '🗣 Озвучивать', desc: 'Голосом' }, { v: 'beep', name: '🔔 Пикать', desc: 'Короткие сигналы' }];
+    const modes = [{ v: 'voice', name: '🗣 Озвучивать', desc: 'Голосом' }, { v: 'beep', name: '🔔 Пикать', desc: 'Короткие сигналы' }, {v:'off',name:'Без звука',desc:'Таймеры без звучания'}];
     c.innerHTML = modes.map(m => { const sel = DB.settings.soundMode === m.v; return `<div class="sound-option ${sel ? 'selected' : ''}" onclick="selectSoundMode('${m.v}')"><div class="radio"></div><div class="sound-info"><div class="sound-name">${m.name}</div><div class="sound-desc">${m.desc}</div></div></div>`; }).join('');
     updateAnnounceVisibility();ftRefreshSettingsVisibility();
 }
 function selectSoundMode(mode) {
     if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
-    if (!['voice','beep'].includes(mode)) return;
+    if (!['voice','beep','off'].includes(mode)) return;
     DB.settings.soundMode = mode;
     saveDB('settings');
     renderSoundModeOptions();

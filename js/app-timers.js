@@ -171,7 +171,7 @@ async function playEndBeep() {
 }
 function announcePause() { if (isBeepMode()) playBeep(400, 0.15); }
 function announceResume() { if (isBeepMode()) playBeep(620, 0.15); }
-function announceFinalCount(n) { if (runState && runState.isMuted) return; if (isVoiceMode()) { if(n===10)speakCritical('Осталось 10 секунд',true,{seconds:10,countdown:true});else speakCritical(String(n),true); } else playBeep(600, 0.1); }
+function announceFinalCount(n) { if (runState && runState.isMuted || getEffectiveSetting('soundMode')==='off') return; if (isVoiceMode()) { if(n===10)speakCritical('Осталось 10 секунд',true,{seconds:10,countdown:true});else speakCritical(String(n),true); } else playBeep(600, 0.1); }
 /* @ft-end b028 */
 
 /* @ft-start b029 */
@@ -187,13 +187,13 @@ async function requestNotificationPermission() {
 
 /* @ft-start b035 */
 async function acquireWakeLock() {
-    if (!runState || runState.phase === 'finish' || document.hidden || !(runState.workout?.quickStart ? getEffectiveSetting('wakeLock') : DB.settings.wakeLock)) return;
+    if (!runState || runState.phase === 'finish' || document.hidden || !getEffectiveSetting('wakeLock')) return;
     if (!('wakeLock' in navigator) || wakeLockSentinel || wakeLockPending) return;
     const generation = wakeLockGeneration, session = runState;
     const pending = (async () => {
         try {
             const lock = await navigator.wakeLock.request('screen');
-            if (generation !== wakeLockGeneration || runState !== session || session.phase === 'finish' || document.hidden) { await lock.release(); return; }
+            if (generation !== wakeLockGeneration || runState !== session || session.phase === 'finish' || document.hidden || !getEffectiveSetting('wakeLock')) { await lock.release(); return; }
             wakeLockSentinel = lock;
             lock.addEventListener('release', () => { if (wakeLockSentinel === lock) wakeLockSentinel = null; });
         } catch(e) {}

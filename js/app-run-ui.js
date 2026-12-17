@@ -344,6 +344,8 @@ function renderRun() {
     syncStageArt();
     syncTimerResetButton();
     if (!runState) return;
+    if(runState.phase!=='finish' && getEffectiveSetting('wakeLock')) acquireWakeLock();
+    else if(wakeLockSentinel||wakeLockPending) releaseWakeLock();
     try { applyLargeRunControls(); } catch(e) {}
     const { workout, index, phase } = runState;
     const elements = workout.exercises;

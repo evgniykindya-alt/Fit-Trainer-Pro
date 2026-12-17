@@ -23,7 +23,7 @@ async function resetAllSettings() {
         weekMetric: 'work', weekRange: 8,
         homeStreakCollapsed: false, homePlanCollapsed: false, progressMode: 'sets', hideQuickStart: false, quickStartCollapsed: false
     };
-    if (DB.settings.soundMode !== 'voice' && DB.settings.soundMode !== 'beep') DB.settings.soundMode = 'beep';
+    if (!['voice','beep','off'].includes(DB.settings.soundMode)) DB.settings.soundMode = 'beep';
     saveDB('settings');
     applyTheme(); applyFontSize(); applyCompactWorkouts(); applyHomeMenuVisibility();
     renderSettings();
@@ -153,8 +153,8 @@ function openGlobalWorkoutSettingsFromEditor() {
     showScreen('screen-settings');
     setTimeout(() => {
         try {
-            const g = document.querySelector('#screen-settings details[data-group="strength"]')
-                || document.querySelector('#screen-settings details[data-group="workout-preferences"]')
+            const g = document.querySelector('#screen-settings details[data-group="behavior"]')
+                || document.querySelector('#screen-settings details[data-group="strength"]')
                 || document.querySelector('#screen-settings details[data-group="timers"]');
             if (g) { g.open = true; g.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
         } catch(e) {}
@@ -232,6 +232,8 @@ function renderSettings() {
     if (svsSet) svsSet.checked = DB.settings.showVolumeStats !== false;
     const lrcSet = document.getElementById('set-large-run-controls');
     if (lrcSet) lrcSet.checked = !!DB.settings.largeRunControls;
+    document.getElementById('set-confirm-finish').checked=!!DB.settings.confirmFinish;
+    document.getElementById('set-skip-warmup').checked=!!DB.settings.skipWarmup;
     const cskSet = document.getElementById('set-confirm-skip');
     if (cskSet) cskSet.checked = !!DB.settings.confirmSkipExercise;
     const sicSet = document.getElementById('set-share-image-card');
@@ -307,7 +309,7 @@ function renderSettings() {
         'set-notify-scheduled': 'notifyScheduledWorkouts', 'set-notify-show-completed': 'notifyShowCompleted',
         'set-show-activity': 'showActivityCalendar', 'set-auto-backup': 'autoBackupReminder', 'set-ask-reps': 'askReps', 'set-ask-weight': 'askWeight',
         'set-show-last-exercise': 'showLastExercise', 'set-auto-fill-weight': 'autoFillWeight', 'set-auto-fill-reps': 'autoFillReps', 'set-track-prs': 'trackPRs', 'set-share-image-card': 'shareImageCard',
-        'set-round-weight': 'roundWeight', 'set-show-volume-stats': 'showVolumeStats', 'set-large-run-controls': 'largeRunControls', 'set-confirm-skip': 'confirmSkipExercise',
+        'set-round-weight': 'roundWeight', 'set-show-volume-stats': 'showVolumeStats', 'set-large-run-controls': 'largeRunControls', 'set-confirm-skip': 'confirmSkipExercise', 'set-confirm-finish':'confirmFinish','set-skip-warmup':'skipWarmup',
         'set-show-bottom-nav': 'showBottomNav', 'set-compact-workouts': 'compactWorkouts',
         'set-streak-guard': 'streakGuard', 'set-weekly-digest': 'weeklyDigest', 'set-quiet-hours': 'quietHours'
     };
@@ -334,7 +336,7 @@ function renderSettings() {
             if (id === 'set-show-activity') renderStreakBanner();
             if (id === 'set-show-bottom-nav') { applyNavVisibility(); updateNotifGrabber(); }
             if (['set-notify-scheduled','set-streak-guard','set-weekly-digest','set-auto-backup','set-notify-show-completed'].includes(id)) { updateNotifGrabber(); FTWatch.render(); }
-            if (id === 'set-wakelock') { if (!runState?.workout?.quickStart) { if (DB.settings.wakeLock) { if (runState && runState.phase !== 'finish') acquireWakeLock(); } else releaseWakeLock(); } }
+            if (id === 'set-wakelock') { if (runState && getEffectiveSetting('wakeLock')) acquireWakeLock(); else releaseWakeLock(); }
             if (id === 'set-compact-workouts') applyCompactWorkouts();
             if (id === 'set-streak-guard') { const row = document.getElementById('streak-guard-hour-row'); if (row) row.style.display = el.checked ? 'flex' : 'none'; }
             if (id === 'set-quiet-hours') { updateNotifGrabber(); const row = document.getElementById('quiet-hours-row'); if (row) row.style.display = el.checked ? 'flex' : 'none'; }

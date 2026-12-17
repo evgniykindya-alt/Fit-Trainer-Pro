@@ -128,7 +128,7 @@
   }
   function capabilityHint(){
     const e=$('ft-watch-extra-status'), client=$('ft-watch-client-status');
-    if(client)client.textContent='Модуль push: 1.2.189';
+    if(client)client.textContent='Модуль push: 1.2.190';
     if(!e)return;
     const sv=cfg.serverVersion;
     if(!cfg.enabled){e.textContent='Для push сверх таймера нужен сервер 1.5.';return;}
@@ -199,7 +199,7 @@
     catch{return {enabled:true,error:true};}
   }
   async function testPush(){const btn=$('ft-watch-test');btn.disabled=true;try{await api('test',{});status('Тест запланирован через 8 секунд. Заблокируйте iPhone сейчас.');}catch(e){status(e.message);}finally{btn.disabled=!cfg.enabled;}}
-  function changeType(k){cfg.types={...cfg.types,[k]:$('ft-watch-'+k).checked};try{write();}catch{}if(cfg.types[k]===false){outbox=outbox.filter(x=>x.type!==k);saveOutbox();}lastKey='';render();root.ftWatchSyncCurrent?.();root.ftSyncPushReminders?.();}
+  function changeType(k){cfg.types={...cfg.types,[k]:$('ft-watch-'+k).checked};try{write();}catch{}if(cfg.types[k]===false){outbox=outbox.filter(x=>x.scoped||x.type!==k);saveOutbox();}lastKey='';render();root.ftWatchSyncCurrent?.();root.ftSyncPushReminders?.();}
   async function flush(){
     if(busy||!cfg.enabled||!pending)return;
     if(pending.due!==null&&pending.due<Date.now()-12000)pending={...pending,due:null,revision:nextRevision()};
@@ -214,42 +214,45 @@
   function sync(s,now,undo=false,soundInterval=60,hold=false){
     if(!cfg.enabled)return;
     refreshCapability();
-    const wall=Date.now(),base=timerState(s,now,wall,undo,cfg.types),raw=timerState(s,now,wall,undo,{}),advanced=cfg.serverVersion>=3,t=advanced?leadState(base,wall,cfg.seconds):base;
+    const policy=typeof FTCore!=='undefined'?FTCore.pushPolicy(s,cfg,typeof DB!=='undefined'?DB.settings:{}):cfg;
+    const wall=Date.now(),base=timerState(s,now,wall,undo,policy.types),raw=timerState(s,now,wall,undo,{}),advanced=cfg.serverVersion>=3,t=advanced?leadState(base,wall,policy.seconds):base;
     const p=s&&['work','rest','warmup'].includes(s.phase)&&s[s.phase+'Paused']&&!s._menuOpen&&!s._queueEditing&&!s._settingsPaused&&!undo;
-    if(p){const id=[Number(s.startTime),s.index,s.currentSet,s.phase].join(':');if(!pause||pause.key!==id)pause={key:id,id:id+':'+wall,at:wall};pause.due=pause.at+(advanced?cfg.seconds.pause:5)*60000;}else pause=null;
-    if(cfg.serverVersion>=4){t.periodic=periodicState(s,raw,now,wall,cfg.periodic,soundInterval);t.disabledEvents=['finish','summary','pr','start'].filter(k=>cfg.types[k]===false);}
+    if(p){const id=[Number(s.startTime),s.index,s.currentSet,s.phase].join(':');if(!pause||pause.key!==id)pause={key:id,id:id+':'+wall,at:wall};pause.due=pause.at+(advanced?policy.seconds.pause:5)*60000;}else pause=null;
+    if(cfg.serverVersion>=4){t.periodic=periodicState(s,raw,now,wall,policy.periodic,soundInterval);t.disabledEvents=[]; /* Scoped lifecycle events are authorized at enqueue time. */}
     if(cfg.serverVersion>=5){
-      t.overtime=overtimeState(s,raw,now,wall,cfg.overtime,hold);
+      t.overtime=overtimeState(s,raw,now,wall,policy.overtime,hold);
       // The exact end from overtime replaces the ordinary zero-offset alert.
       // An independently configured early warning remains available.
       if(t.overtime&&(!t.lead||t.due===t.overtime.due))t.due=null;
     }
     const periodicKey=t.periodic?.key||'';
-    const semantic=(t.overtime?JSON.stringify([t.overtime.key,t.overtime.interval,t.overtime.repeat]):'')+'|'+JSON.stringify(cfg.overtime)+'|'+periodicKey+'|'+JSON.stringify(cfg.periodic)+'|'+(t.periodic?Math.floor(wall/1800000):'')+'|'+t.key+'|'+t.phase+'|'+JSON.stringify(cfg.types)+'|'+(pause?.id||'')+'|'+cfg.extended+'|'+JSON.stringify(cfg.seconds)+'|'+cfg.serverVersion+(s?.phase==='countdown'?'|'+s.countdownToken+'|'+s.countdownEndsAt:'');
-    if(cfg.extended)t.extras=timerExtras(s,raw,wall,cfg.types,pause,advanced?cfg.seconds:defaultSeconds,advanced);
+    const semantic=(t.overtime?JSON.stringify([t.overtime.key,t.overtime.interval,t.overtime.repeat]):'')+'|'+JSON.stringify(policy.overtime)+'|'+periodicKey+'|'+JSON.stringify(policy.periodic)+'|'+(t.periodic?Math.floor(wall/1800000):'')+'|'+t.key+'|'+t.phase+'|'+JSON.stringify(policy.types)+'|'+(pause?.id||'')+'|'+cfg.extended+'|'+JSON.stringify(policy.seconds)+'|'+cfg.serverVersion+(s?.phase==='countdown'?'|'+s.countdownToken+'|'+s.countdownEndsAt:'');
+    if(cfg.extended)t.extras=timerExtras(s,raw,wall,policy.types,pause,advanced?policy.seconds:defaultSeconds,advanced);
     latest=t;
     // A semantic key avoids a network request on every local timer tick.
     if(semantic===lastKey)return;
     lastKey=semantic;pending={...t,revision:nextRevision()};flush();
   }
   function saveOutbox(){try{localStorage.setItem(Q,JSON.stringify(outbox));}catch{}}
-  function event(type,id,body){
-    if(!cfg.enabled||cfg.types[type]===false)return;
+  function event(type,id,body,session=null){
+    const policy=session&&typeof FTCore!=='undefined'?FTCore.pushPolicy(session,cfg,typeof DB!=='undefined'?DB.settings:{}):cfg;
+    if(!cfg.enabled||policy.types[type]===false)return;
     const key=String(id);if(outbox.some(x=>x.type===type&&x.id===key))return;
-    const created=Date.now(),delay=['finish','pr','summary'].includes(type)?cfg.seconds[type]:0;
-    outbox.push({type,id:key,body:String(body).slice(0,200),created,due:created+delay*1000});
+    const created=Date.now(),delay=['finish','pr','summary'].includes(type)?policy.seconds[type]:0;
+    outbox.push({type,id:key,body:String(body).slice(0,200),created,due:created+delay*1000,scoped:!!session});
     outbox=outbox.slice(-32);saveOutbox();queueMicrotask(drainEvents);
   }
   async function drainEvents(){
     if(eventBusy||!cfg.enabled||!outbox.length)return;
+    if((busy||pending)&&outbox.some(x=>x.scoped)&&cfg.serverVersion>=4){clearTimeout(eventRetry);eventRetry=setTimeout(drainEvents,300);return;}
     eventBusy=true;const e=epoch;
     try{
       if(!cfg.serverVersion&&!cfg.extended)await refreshCapability();
       while(outbox.length&&cfg.enabled&&e===epoch){
         const item=outbox[0];
-        if(Date.now()-item.created>(item.type==='start'?15000:300000)||cfg.types[item.type]===false){outbox.shift();saveOutbox();continue;}
+        if(Date.now()-item.created>(item.type==='start'?15000:300000)||(!item.scoped&&cfg.types[item.type]===false)){outbox.shift();saveOutbox();continue;}
         if(cfg.serverVersion>=3){
-          outbox=outbox.filter(x=>Date.now()-x.created<=(x.type==='start'?15000:300000)&&cfg.types[x.type]!==false);const batch=outbox.slice(0,8);
+          outbox=outbox.filter(x=>Date.now()-x.created<=(x.type==='start'?15000:300000)&&(x.scoped||cfg.types[x.type]!==false));const batch=outbox.slice(0,8);
           if(!batch.length){outbox=[];saveOutbox();break;}
           await api('events',{items:batch.map(x=>({...x,delay:Math.max(0,Math.min(60,Math.ceil((x.due-Date.now())/1000)))}))});
           if(e!==epoch)break;
@@ -267,8 +270,8 @@
     }catch(err){if(e===epoch){const d=$('ft-watch-delivery');if(d)d.textContent='Событие в очереди · '+err.message;clearTimeout(eventRetry);eventRetry=setTimeout(drainEvents,4000);}}
     finally{eventBusy=false;if(e!==epoch&&outbox.length)drainEvents();}
   }
-  function finish(s){if(!cfg.enabled||!s)return;const id=String(Number(s.startTime)||Date.now());sync(null,0);if(finishSent===id)return;finishSent=id;event('finish',id,s.workout?.name||'Fit Trainer Pro');}
-  function start(s){if(cfg.serverVersion>=3&&s)event('start',startId(s),s.workout?.exercises?.[s.index]?.name||'Упражнение');}
+  function finish(s){if(!cfg.enabled||!s)return;const id=String(Number(s.startTime)||Date.now());sync(null,0);if(finishSent===id)return;finishSent=id;event('finish',id,s.workout?.name||'Fit Trainer Pro',s);}
+  function start(s){if(cfg.serverVersion>=3&&s)event('start',startId(s),s.workout?.exercises?.[s.index]?.name||'Упражнение',s);}
   function changeTiming(k,kind){
     const el=$(kind==='seconds'?'ft-watch-seconds-'+k:'ft-watch-time-'+k);
     if(kind==='seconds')cfg.seconds[k]=bound(el.value,k==='pause'||k==='warning'?1:0,60,defaultSeconds[k]);
@@ -294,7 +297,7 @@
     catch{if(e===epoch){clearTimeout(scheduleRetry);scheduleRetry=setTimeout(flushSchedule,5000);}}
     finally{scheduleBusy=false;if(schedulePending&&schedulePending!==item)flushSchedule();}
   }
-  root.FTWatch={render,connect,disable,forceDisable,diagnostics,testPush,changeType,changeTiming,changeDigestDay,changePeriodic,changeOvertime,refreshStatus:()=>refreshCapability(true),preferences,event,reminders,sync,finish,start};
+  root.FTWatch={sessionSettings:()=>typeof FTCore!=='undefined'?FTCore.flatPush(cfg):{},render,connect,disable,forceDisable,diagnostics,testPush,changeType,changeTiming,changeDigestDay,changePeriodic,changeOvertime,refreshStatus:()=>refreshCapability(true),preferences,event,reminders,sync,finish,start};
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){drainEvents();refreshCapability(true);}});
   setTimeout(drainEvents,1500);
   root.addEventListener('online',()=>{if(pending&&latest){if(pending.due&&pending.due<Date.now())pending={...latest,due:null,revision:nextRevision()};flush();}root.ftWatchSyncCurrent?.();root.ftSyncPushReminders?.();flushSchedule();drainEvents();});
