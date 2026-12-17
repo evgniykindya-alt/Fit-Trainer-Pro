@@ -1,0 +1,424 @@
+/* Fit Trainer Pro — Таймеры, отсчёт, голос, звук и события.
+ * Classic script: declarations only. Shared state and startup remain in app.js.
+ * Keep inline-handler compatibility until the next modularization stage. */
+
+/* @ft-start b025 */
+function enableExitProtection() { if (exitProtectionActive) return; exitProtectionActive = true; try { history.pushState({ ftProtected: true, ts: Date.now() }, '', location.href); } catch(e) {} }
+function disableExitProtection() { exitProtectionActive = false; }
+/* @ft-end b025 */
+
+/* @ft-start b026 */
+async function getAudioCtx() {
+    try {
+        if (!audioCtx || audioCtx.state === 'closed') audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') { try { await audioCtx.resume(); } catch(e) {} }
+    } catch(e) {}
+    return audioCtx;
+}
+async function unlockAudio() {
+    try {
+        if (audioCtx && audioCtx.state === 'closed') audioCtx = null;
+        const ctx = await getAudioCtx();
+        if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) { try { await ctx.resume(); } catch(e) {} }
+    } catch(e) {}
+}
+function applyVoiceToUtterance(u) {
+    try {
+        u.lang = 'ru-RU'; u.rate = getEffectiveSetting('voiceRate') || 1; u.volume = 1;
+        const voiceURI = getEffectiveSetting('voiceURI');
+        if (voiceURI) {
+            const v = (availableVoices.length ? availableVoices : (speechSynthesis.getVoices() || [])).find(x => x.voiceURI === voiceURI);
+            if (v) u.voice = v;
+        }
+    } catch(e) {}
+}
+/* @ft-end b026 */
+
+/* @ft-start b027 */
+function canResetRunTimer(s = runState) {
+    if (!s || s._menuOpen) return false;
+    if (s.phase === 'work') return !s.timerFinished && !s.setFinishing && !finishExerciseInProgress;
+    if (s.phase === 'rest') return !s.restFinished && !s.restBannerMode;
+    return s.phase === 'warmup' && !s.warmupFinished;
+}
+function syncTimerResetButton() {
+    const b = document.getElementById('timer-reset-btn');
+    if (b) { b.hidden = !canResetRunTimer(); b.disabled = timerResetPending; }
+}
+async function resetRunTimer() {
+    if (timerResetPending || !canResetRunTimer()) return;
+    const s = runState, type = s.phase, index = s.index, set = s.currentSet;
+    const paused = !!s[`${type}Paused`];
+    const el = s.workout.exercises[index];
+    const countdown = type === 'rest' || (type === 'warmup' && s.warmupMode !== 'free') || (type === 'work' && (el.type === 'timer' || (el.type === 'sets' && el.setMode === 'time')));
+    const duration = type === 'rest' ? (s.restPhase === 'between-sets' ? (el.restBetweenSets ?? 60) : (el.duration || s.restDuration)) : type === 'warmup' ? s.warmupDuration : el.type === 'timer' ? (el.timerDuration || 60) : el.type === 'sets' && el.setMode === 'time' ? (el.setDuration || 45) : 0;
+    timerResetPending = true;
+    if (!paused) pauseTimer(type);
+    saveRunState();
+    syncTimerResetButton();
+    let ok = false;
+    try {
+        ok = await customConfirm(countdown ? 'Таймер вернётся к первоначальному времени. Время текущей попытки будет аннулировано. Результаты предыдущих подходов сохранятся.' : 'Секундомер вернётся к 00:00. Время текущей попытки будет аннулировано. Результаты предыдущих подходов сохранятся.', {title: countdown ? 'Сбросить таймер?' : 'Сбросить секундомер?', danger:true, okText:'Сбросить', cancelText:'Отмена'});
+    } finally {
+        timerResetPending = false;
+        if (runState === s && s.phase === type && s.index === index && s.currentSet === set && canResetRunTimer(s)) {
+            if (ok) {
+                if (type === 'rest') s.restResetSeconds = 0;
+                s[`${type}PushAttempt`] = null; // a confirmed reset starts a new push series
+                s[`${type}ElapsedBeforePause`] = 0;
+                s[`${type}Duration`] = duration || 0;
+                s[`${type}BeepPlayed`] = false;
+                s.lastBeepTargetTime = undefined;
+                if (type === 'work') { s.timerBeepPlayed = false; s.timerFinished = false; }
+                if (type === 'rest') s.restFinished = false;
+            }
+            if (ok && getEffectiveSetting('resetCountdown')) {
+                s.resetCountdownPhase = type;
+                startCountdown();
+                syncTimerResetButton();
+                return;
+            }
+            if (!paused) resumeTimer(type);
+            updateTimersUI(); saveRunState(); renderRun();
+        }
+        syncTimerResetButton();
+    }
+}
+function syncTimerMuteButton() {
+    const btn = document.getElementById('timer-mute-btn');
+    const icon = document.getElementById('timer-mute-icon');
+    if (!btn || !icon || !runState) return;
+    const muted = !!runState.isMuted;
+    icon.innerText = muted ? '🔇' : '🔊';
+    btn.classList.toggle('muted', muted);
+    btn.setAttribute('aria-pressed', String(muted));
+    btn.setAttribute('aria-label', muted ? 'Включить звук' : 'Выключить звук');
+}
+function toggleTimerMute() {
+    if (!runState) return;
+    runState.isMuted = !runState.isMuted;
+    syncTimerMuteButton();
+    if (runState.isMuted) {
+        stopRestAlarm();
+        stopExerciseAlarm();
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        if (navigator.vibrate) navigator.vibrate(0);
+    } else {
+        if (runState.phase === 'rest' && runState.restFinished && !runState.restBannerMode && getEffectiveSetting('continuousBeep')) startRestAlarm();
+        if (runState.phase === 'work' && runState.timerFinished && getEffectiveSetting('continuousBeep')) startExerciseAlarm();
+    }
+    saveRunState();
+}
+function speak(text) { if (!isVoiceMode() || !('speechSynthesis' in window) || (runState && runState.isMuted)) return; try { const u = new SpeechSynthesisUtterance(text); applyVoiceToUtterance(u); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch(e) {} }
+function speakCritical(text) { if (!isVoiceMode() || !('speechSynthesis' in window) || (runState && runState.isMuted)) return; try { const u = new SpeechSynthesisUtterance(text); applyVoiceToUtterance(u); u.rate = (getEffectiveSetting('voiceRate') || 1) * 1.1; speechSynthesis.speak(u); } catch(e) {} }
+function speakAtElementStart(text) { speak(text); }
+function cleanButtonText(text) {
+    if (!text) return '';
+    return String(text).replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2190}-\u{21FF}\u{2900}-\u{297F}]/gu, '').replace(/[^\p{L}\p{N}\s.,!?+\-]/gu, '').replace(/\s+/g, ' ').trim();
+}
+function speakButton(text) {
+    if (!getEffectiveSetting('announceButtons') || !isVoiceMode() || !('speechSynthesis' in window) || (runState && runState.isMuted)) return;
+    const clean = cleanButtonText(text); if (!clean) return;
+    try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(clean.substring(0, 50));
+        applyVoiceToUtterance(u); u.rate = Math.min((getEffectiveSetting('voiceRate') || 1) * 1.25, 2);
+        speechSynthesis.speak(u);
+    } catch(e) {}
+}
+/* @ft-end b027 */
+
+/* @ft-start b028 */
+async function playBeep(freq = 800, duration = 0.3) {
+    if (!isBeepMode() || (runState && runState.isMuted)) return;
+    try {
+        const ctx = await getAudioCtx(); if (!ctx || ctx.state !== 'running') return;
+        const osc = ctx.createOscillator(); const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
+        osc.start(); osc.stop(ctx.currentTime + duration);
+    } catch(e) {}
+}
+async function playEndBeep() {
+    if (!isBeepMode() || (runState && runState.isMuted)) return;
+    try {
+        const ctx = await getAudioCtx(); if (!ctx || ctx.state !== 'running') return;
+        const sound = ALARM_SOUNDS[getEffectiveSetting('alarmSound')] || ALARM_SOUNDS.alarm;
+        sound.playOnce(ctx);
+    } catch(e) {}
+}
+function announcePause() { if (isBeepMode()) playBeep(400, 0.15); }
+function announceResume() { if (isBeepMode()) playBeep(620, 0.15); }
+function announceFinalCount(n) { if (runState && runState.isMuted) return; if (isVoiceMode()) speakCritical(String(n)); else playBeep(600, 0.1); }
+/* @ft-end b028 */
+
+/* @ft-start b029 */
+async function requestNotificationPermission() {
+    if (!('Notification' in window)) return false;
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (!isStandalone) return false;
+    if (Notification.permission === 'granted') return true;
+    if (Notification.permission === 'denied') return false;
+    try { return (await Notification.requestPermission()) === 'granted'; } catch(e) { return false; }
+}
+/* @ft-end b029 */
+
+/* @ft-start b035 */
+async function acquireWakeLock() {
+    if (!runState || runState.phase === 'finish' || document.hidden || !(runState.workout?.quickStart ? getEffectiveSetting('wakeLock') : DB.settings.wakeLock)) return;
+    if (!('wakeLock' in navigator) || wakeLockSentinel || wakeLockPending) return;
+    const generation = wakeLockGeneration, session = runState;
+    const pending = (async () => {
+        try {
+            const lock = await navigator.wakeLock.request('screen');
+            if (generation !== wakeLockGeneration || runState !== session || session.phase === 'finish' || document.hidden) { await lock.release(); return; }
+            wakeLockSentinel = lock;
+            lock.addEventListener('release', () => { if (wakeLockSentinel === lock) wakeLockSentinel = null; });
+        } catch(e) {}
+    })();
+    wakeLockPending = pending;
+    await pending;
+    if (wakeLockPending === pending) wakeLockPending = null;
+}
+function releaseWakeLock() {
+    wakeLockGeneration++;
+    wakeLockPending = null;
+    const lock = wakeLockSentinel;
+    wakeLockSentinel = null;
+    if (lock) { try { Promise.resolve(lock.release()).catch(() => {}); } catch(e) {} }
+}
+
+function playPatternStep(ctx, step) {
+    if (step.type === 'silence') return;
+    if (runState && runState.isMuted) return;
+    if (step.type === 'beep') {
+        const osc = ctx.createOscillator(); const gain = ctx.createGain();
+        osc.type = step.wave || 'sine'; osc.frequency.value = step.freq;
+        const dur = step.dur / 1000;
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + dur);
+    } else if (step.type === 'siren') {
+        const osc = ctx.createOscillator(); const gain = ctx.createGain();
+        osc.type = 'sine';
+        const dur = step.dur / 1000;
+        osc.frequency.setValueAtTime(step.freqStart, ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(step.freqEnd, ctx.currentTime + dur);
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + dur);
+    }
+}
+async function startRestAlarm() {
+    if (!runState || getEffectiveSetting('soundMode')==='off' || runState.isMuted || runState.phase !== 'rest' || !runState.restFinished) return;
+    stopRestAlarm();
+    const session = runState, generation = restAlarmGeneration;
+    const active = () => runState === session && restAlarmGeneration === generation && !session.isMuted && session.phase === 'rest' && session.restFinished;
+    if (isBeepMode()) {
+        try {
+            const ctx = await getAudioCtx();
+            if (active() && ctx && ctx.state === 'running') {
+                const sound = ALARM_SOUNDS[getEffectiveSetting('alarmSound')] || ALARM_SOUNDS.alarm;
+                let idx = 0;
+                const next = () => { if (!active()) return; const s = sound.loopPattern[idx % sound.loopPattern.length]; playPatternStep(ctx, s); restAlarmTimeout = setTimeout(next, s.dur); idx++; };
+                next();
+            }
+        } catch(e) {}
+    } else {
+        try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {}
+        if (!session._restEndSpoken) { session._restEndSpoken = true; speakCritical('отдых закончен'); }
+        let cnt = 0;
+        const vn = () => { if (cnt >= 20) return; if (!active()) return; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} speakCritical('время вышло'); cnt++; restVoiceTimeout = setTimeout(vn, 5000); };
+        restVoiceTimeout = setTimeout(vn, 3500);
+    }
+    if (active() && navigator.vibrate) { const vp = []; for (let i = 0; i < 30; i++) vp.push(150,100,150,600); navigator.vibrate(vp); }
+}
+function stopRestAlarm() {
+    restAlarmGeneration++;
+    if (restAlarmTimeout) { clearTimeout(restAlarmTimeout); restAlarmTimeout = null; }
+    if (restVoiceTimeout) { clearTimeout(restVoiceTimeout); restVoiceTimeout = null; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} }
+    if (navigator.vibrate) navigator.vibrate(0);
+}
+
+async function startExerciseAlarm() {
+    if (!runState || getEffectiveSetting('soundMode')==='off' || runState.isMuted || runState.phase !== 'work' || !runState.timerFinished) return;
+    stopExerciseAlarm();
+    const session = runState, generation = exerciseAlarmGeneration;
+    const active = () => runState === session && exerciseAlarmGeneration === generation && !session.isMuted && session.phase === 'work' && session.timerFinished;
+    if (isBeepMode()) {
+        try {
+            const ctx = await getAudioCtx();
+            if (active() && ctx && ctx.state === 'running') {
+                const sound = ALARM_SOUNDS[getEffectiveSetting('alarmSound')] || ALARM_SOUNDS.alarm;
+                let idx = 0;
+                const next = () => { if (!active()) return; const s = sound.loopPattern[idx % sound.loopPattern.length]; playPatternStep(ctx, s); exerciseAlarmTimeout = setTimeout(next, s.dur); idx++; };
+                next();
+            }
+        } catch(e) {}
+    } else {
+        try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {}
+        if (!session._workEndSpoken) { session._workEndSpoken = true; speakCritical('упражнение сделано'); }
+        let cnt = 0;
+        const vn = () => {
+            if (cnt >= 20) return;
+            if (!active()) return;
+            try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {}
+            speakCritical('время вышло');
+            cnt++;
+            exerciseVoiceTimeout = setTimeout(vn, 5000);
+        };
+        exerciseVoiceTimeout = setTimeout(vn, 3500);
+    }
+    if (active() && navigator.vibrate) { const vp = []; for (let i = 0; i < 30; i++) vp.push(150,100,150,600); navigator.vibrate(vp); }
+}
+function stopExerciseAlarm() {
+    exerciseAlarmGeneration++;
+    if (exerciseAlarmTimeout) { clearTimeout(exerciseAlarmTimeout); exerciseAlarmTimeout = null; }
+    if (exerciseVoiceTimeout) { clearTimeout(exerciseVoiceTimeout); exerciseVoiceTimeout = null; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e) {} }
+    if (navigator.vibrate) navigator.vibrate(0);
+}
+function previewAlarmSound(key) {
+    try {
+        if (previewCtx) { try { previewCtx.close(); } catch(e) {} }
+        previewCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (previewCtx.state === 'suspended') previewCtx.resume();
+        const sound = ALARM_SOUNDS[key];
+        if (DB.settings.continuousBeep) {
+            let idx = 0, cyc = 0;
+            const next = () => {
+                if (cyc >= 2) { try { previewCtx.close(); } catch(e) {} return; }
+                const s = sound.loopPattern[idx % sound.loopPattern.length];
+                playPatternStep(previewCtx, s);
+                setTimeout(() => { idx++; if (idx % sound.loopPattern.length === 0) cyc++; next(); }, s.dur);
+            };
+            next();
+        } else sound.playOnce(previewCtx);
+    } catch(e) {}
+}
+/* @ft-end b035 */
+
+/* @ft-start b059 */
+function nowMs() { return durationClock.sample(Date.now(), performance.now(), document.hidden); }
+function ensureTicker() {
+    if (!runState) return;
+    if (runState.tickInterval) return;
+    // 250ms на экране — плавнее; в фоне браузер сам урежет интервал,
+    // но elapsed всегда считается от wall-clock, поэтому не «спешит» и не «отстаёт».
+    const ms = (typeof document !== 'undefined' && document.visibilityState === 'hidden') ? 1000 : 250;
+    runState.tickInterval = setInterval(updateTimersUI, ms);
+}
+function restartTicker() {
+    stopTickInterval();
+    ensureTicker();
+    try { updateTimersUI(); } catch (e) {}
+}
+function stopTickInterval() { if (runState && runState.tickInterval) { clearInterval(runState.tickInterval); runState.tickInterval = null; } }
+/* @ft-end b059 */
+
+/* @ft-start b060 */
+function setRingProgress(ringId, pct, cls) {
+    const ring = document.getElementById(ringId); if (!ring) return;
+    pct = Math.max(0, Math.min(1, pct));
+    ring.style.strokeDasharray = RING_CIRCUMFERENCE;
+    ring.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - pct);
+    if (cls !== undefined) { try { ring.setAttribute('class', 'timer-ring-fg ' + cls); } catch(e) {} }
+    if (ringId === 'ring-rest') {
+        const wrap = document.getElementById('rest-ring-wrap');
+        const level = document.getElementById('water-timer-level');
+        if (wrap && level && wrap.classList.contains('water-integrated')) {
+            const fraction = runState.restFinished ? 0 : Math.max(0, Math.min(1, getRemainingTime('rest') / (runState.restDuration || 1)));
+            level.setAttribute('transform', `translate(0 ${108 - 96 * fraction})`);
+            wrap.classList.toggle('water-still', !!(runState.restPaused || runState._menuOpen || runState.restFinished));
+        }
+    }
+}
+/* @ft-end b060 */
+
+/* @ft-start b061 */
+function setRingDot(dotId, ringId, elapsedSec, cls) {
+    const dot = document.getElementById(dotId);
+    const ring = document.getElementById(ringId);
+    if (!dot || !ring) return;
+    ring.style.display = 'none';
+    dot.style.display = 'block';
+    const seconds = Math.max(0, Math.floor(elapsedSec || 0));
+    const angle = (seconds * 6) + 90;
+    dot.style.transform = `rotate(${angle}deg)`;
+    if (cls !== undefined) { try { dot.setAttribute('class', 'timer-ring-dot ' + cls); } catch(e) {} }
+    if (!dot._animReady) {
+        dot.classList.add('no-anim');
+        dot.getBoundingClientRect();
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                dot.classList.remove('no-anim');
+                dot._animReady = true;
+            });
+        });
+    }
+}
+function hideRingDot(dotId, ringId) {
+    const dot = document.getElementById(dotId);
+    const ring = document.getElementById(ringId);
+    if (dot) { dot.style.display = 'none'; dot._animReady = false; dot.classList.remove('no-anim'); }
+    if (ring) ring.style.display = '';
+}
+/* @ft-end b061 */
+
+/* @ft-start b063 */
+function startTimer(type, duration) {
+    if (!runState) return;
+    if (type === 'rest' || type === 'work') runState[`_${type}EndSpoken`] = false;
+    runState[`${type}StartTime`] = nowMs();
+    runState[`${type}PushAttempt`] = [Number(runState.startTime)||0,runState.index,runState.currentSet,type,Date.now(),Math.random().toString(36).slice(2,9)].join(':');
+    runState[`${type}ElapsedBeforePause`] = 0;
+    runState[`${type}Paused`] = false;
+    runState[`${type}Duration`] = duration || 0;
+    runState[`${type}BeepPlayed`] = false;
+    runState.lastBeepTargetTime = undefined;
+    ensureTicker(); updateTimersUI();
+}
+function pauseTimer(type) {
+    if (!runState || runState[`${type}Paused`]) return;
+    const e = FTRunJournal.elapsed(runState, type, nowMs());
+    runState[`${type}ElapsedBeforePause`] = e;
+    runState[`${type}StartTime`] = null;
+    runState[`${type}Paused`] = true;
+}
+function resumeTimer(type) {
+    if (!runState || (!runState[`${type}Paused`] && Number.isFinite(runState[`${type}StartTime`]))) return;
+    runState[`${type}StartTime`] = nowMs();
+    if(!runState[`${type}PushAttempt`])runState[`${type}PushAttempt`] = [Number(runState.startTime)||0,runState.index,runState.currentSet,type,Date.now()].join(':');
+    runState[`${type}Paused`] = false;
+    ensureTicker();
+}
+function stopTimer(type) {
+    runState[`${type}StartTime`] = null;
+    runState[`${type}ElapsedBeforePause`] = 0;
+    runState[`${type}Paused`] = false;
+    runState[`${type}Duration`] = 0;
+    runState[`${type}BeepPlayed`] = false;
+    runState.lastBeepTargetTime = undefined;
+}
+function getCurrentElapsed(type) {
+    return runState ? Math.floor(FTRunJournal.elapsed(runState, type, nowMs())) : 0;
+}
+function getRemainingTime(type) { return Math.max(0, (runState[`${type}Duration`] || 0) - getCurrentElapsed(type)); }
+function getOvertime(type) { return Math.max(0, getCurrentElapsed(type) - (runState[`${type}Duration`] || 0)); }
+/** Отображение после «время вышло»: секундомер (счёт вверх) или статически 0:00 */
+function formatTimeUpDisplay(type) {
+    if (getEffectiveSetting('overtimeStopwatch')) return formatTime(getOvertime(type));
+    return formatTime(0);
+}
+/** За сколько секунд до конца подсвечивать таймер и подавать сигнал (0 = выкл) */
+function getFinalWarnSeconds() {
+    const v = getEffectiveSetting('finalWarnSeconds');
+    const n = Number(v);
+    if (n === 0) return 0;
+    if ([5, 10, 15, 20, 30].includes(n)) return n;
+    return 5;
+}
+/* @ft-end b063 */
