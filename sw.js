@@ -1,41 +1,37 @@
-const CACHE_VERSION = 'ft-v1.2.182';
+const CACHE_VERSION = 'ft-v1.2.183';
 const CACHE_PREFIX = 'fit-trainer-';
 const CACHE_NAME = 'fit-trainer-' + CACHE_VERSION;
 const RELEASE_HASHES = {
-  "./index.html": "d66441d58bc7b9821dc0d1cfa96df8b7766e029163cf1f465a64ad6b03483339",
-  "./css/app.css?v=1.2.182": "62213631d1f30ad7612edf58d5d5a651eaf557264d436d2d027aad4c7956c093",
-  "./js/core.js?v=1.2.182": "ebd940d65d1d3d170767e650f4471449d881ba1d49a9d7113d64609e33086e8d",
-  "./js/analytics.js?v=1.2.182": "408f703644f790ea5dbc011b67527a23f963e820ca87aac628cf5914c832a75f",
-  "./js/run-journal.js?v=1.2.182": "56d514d764e86719cd51791ea604802fe6967392ab6900fc833803b581b68108",
-  "./js/history-store.js?v=1.2.182": "0b3036b6050d708563f496283b7a47b60a4bb988cf8a7657632f5ad4494eb9e4",
-  "./js/formatters.js?v=1.2.182": "f3ced2256cc28258d208bebcb64cf4abce524619b03da0e432bb266c3c9a285a",
-  "./js/migration.js?v=1.2.182": "17843748c16ddf6ff7b0484bb5226301d51a910d40ba67a78cc9a8e38655cb0b",
-  "./js/import.js?v=1.2.182": "a82a2a07ca336e6c74cc277d166631b2be664df63c562ab9aaf7e22563320d15",
-  "./js/watch-push.js?v=1.2.182": "95c7c767478f3e005a8531fb5e7b9093c841566a9f04d262205114bc21b8bbe1",
-  "./js/energy-display.js?v=1.2.182": "102bc19657edfab2c9b290b1db2461708e2481baffb695a90a2b510188d7d159",
-  "./js/local-voice.js?v=1.2.182": "6e0402c14740251c459683cd10125b094967abbef146d5ce0dcc01db8a5538d2",
-  "./js/comparison.js?v=1.2.182": "c9f153dffb55e988fa4d883be14b94066b8910a9f14dd8ddb91647b789534189",
-  "./js/app-platform.js?v=1.2.182": "21bfdc7577b44ee07578fbd3d6c27004f569d79a2b640746228f13883748c127",
-  "./js/app-data.js?v=1.2.182": "4cd3daecda02960c19b35ec8bced41ac45b9b6e0418a58c71d55774bb8111a00",
-  "./js/app-activity.js?v=1.2.182": "f0ec3a1ae2150313ebe452a5cb1926d2459c246d86f967dcbf8b27a8f351bd25",
-  "./js/app-session.js?v=1.2.182": "4515109de0ecf896f7f0a5641c2b1e898a2c317e007d7e749d333f29f5d40af5",
-  "./js/app-reminders.js?v=1.2.182": "c25208d259c4498b43b54113821feb667851440d27203f36e84e359905290c55",
-  "./js/app-appearance.js?v=1.2.182": "b90a58562b2ec4573d3d9330c331a376e7cc1b004640f822602750e9783d684d",
-  "./js/app-timers.js?v=1.2.182": "7db0a81781b5a212f44eb2a41cfab5e71e846d9f2d8724320e8cbf9e40f228c5",
-  "./js/app-navigation.js?v=1.2.182": "eb57a5971c47ac31110ae156e99c23a701b9d0a28cbf2b308584d2307500e82c",
-  "./js/app-programs.js?v=1.2.182": "20ac91540b2cdc29970949f1dcbe5600abecdc8f8f3723d71b4bb215c5d89829",
-  "./js/app-measurements.js?v=1.2.182": "af7613b1852f6ae920edc66036791b3d4a828c6705ca90e19dd3089ff1c8db1d",
-  "./js/app-workouts.js?v=1.2.182": "2038e4a4760f7678c3e3c0c7cbee91e9dc533edd52b69aaab0371ead55e0e926",
-  "./js/app-run-ui.js?v=1.2.182": "338ab515247e32dfebe1b5f475aef13cde8094869ab3411b107b1daf0a9639cf",
-  "./js/app-quick-start.js?v=1.2.182": "858b170a23bcd8ffbdc3befbdc87d42e0b2926cef5ecc9afc61616eb29f1f205",
-  "./js/app-history.js?v=1.2.182": "2f63a6b3e45f1dd713fcb71f9e5f8a1ce3d4325e67c32ac7a6888dd2628eaf91",
-  "./js/app-settings.js?v=1.2.182": "77a3aa816e75d39ec361db078d9adb2d0ee41e17fade6f1e272ace713255a125",
-  "./js/app.js?v=1.2.182": "b48ee4b44d83a870dc476d6415fc2864e6a12ed451ad4ec319e2ad1cd112f7d8",
-  "./js/ui-icons.js?v=1.2.182": "8d398b3b738e21bfa7614892f772488a4b4de0413d23b3e287c21e67eecb0934",
-  "./voice/time-v1/dmitri.bin": "14644d162364baed480d3f64b2769c2d0dd12001d779f83f196bb9bf18aa1379",
-  "./voice/time-v1/ruslan.bin": "feb3c1ae55a036b3e436ad4417b52beaf9c9f1e6a963d8e8e49dd44158ccc53f",
-  "./voice/time-v1/irina.bin": "be7801b997d8960137d5b85f2abf034de48e51a0bf5c2b11f7a3bb9ebda69f00",
-  "./voice/time-v1/terra.bin": "21dcb4f44b0d5490878c4694e90387d7488d92a65a119089e30d57e3f85bd774"
+  "./index.html": "7695b4c581a83efaed78425dc084f6c4d66b42de242b08cf55a49f03d323cbf6",
+  "./css/app.css?v=1.2.183": "b682cf85dd8ad5d682a3072a99c2e2f5ac7b054347e7f099ec6b6c5175035c9b",
+  "./js/core.js?v=1.2.183": "ebd940d65d1d3d170767e650f4471449d881ba1d49a9d7113d64609e33086e8d",
+  "./js/analytics.js?v=1.2.183": "408f703644f790ea5dbc011b67527a23f963e820ca87aac628cf5914c832a75f",
+  "./js/run-journal.js?v=1.2.183": "56d514d764e86719cd51791ea604802fe6967392ab6900fc833803b581b68108",
+  "./js/history-store.js?v=1.2.183": "0b3036b6050d708563f496283b7a47b60a4bb988cf8a7657632f5ad4494eb9e4",
+  "./js/formatters.js?v=1.2.183": "f3ced2256cc28258d208bebcb64cf4abce524619b03da0e432bb266c3c9a285a",
+  "./js/migration.js?v=1.2.183": "17843748c16ddf6ff7b0484bb5226301d51a910d40ba67a78cc9a8e38655cb0b",
+  "./js/import.js?v=1.2.183": "a82a2a07ca336e6c74cc277d166631b2be664df63c562ab9aaf7e22563320d15",
+  "./js/watch-push.js?v=1.2.183": "288c912e582e196715b7cac34b807f99e8dd6541cebf3115f42708a3dc5fa2c6",
+  "./js/energy-display.js?v=1.2.183": "102bc19657edfab2c9b290b1db2461708e2481baffb695a90a2b510188d7d159",
+  "./js/local-voice.js?v=1.2.183": "2463443499bea4ae28a4597107a277a94cb2a5082366e6eafae40e049746c6d6",
+  "./js/comparison.js?v=1.2.183": "c9f153dffb55e988fa4d883be14b94066b8910a9f14dd8ddb91647b789534189",
+  "./js/app-platform.js?v=1.2.183": "21bfdc7577b44ee07578fbd3d6c27004f569d79a2b640746228f13883748c127",
+  "./js/app-data.js?v=1.2.183": "4cd3daecda02960c19b35ec8bced41ac45b9b6e0418a58c71d55774bb8111a00",
+  "./js/app-activity.js?v=1.2.183": "f0ec3a1ae2150313ebe452a5cb1926d2459c246d86f967dcbf8b27a8f351bd25",
+  "./js/app-session.js?v=1.2.183": "4515109de0ecf896f7f0a5641c2b1e898a2c317e007d7e749d333f29f5d40af5",
+  "./js/app-reminders.js?v=1.2.183": "c25208d259c4498b43b54113821feb667851440d27203f36e84e359905290c55",
+  "./js/app-appearance.js?v=1.2.183": "b90a58562b2ec4573d3d9330c331a376e7cc1b004640f822602750e9783d684d",
+  "./js/app-timers.js?v=1.2.183": "7db0a81781b5a212f44eb2a41cfab5e71e846d9f2d8724320e8cbf9e40f228c5",
+  "./js/app-navigation.js?v=1.2.183": "eb57a5971c47ac31110ae156e99c23a701b9d0a28cbf2b308584d2307500e82c",
+  "./js/app-programs.js?v=1.2.183": "20ac91540b2cdc29970949f1dcbe5600abecdc8f8f3723d71b4bb215c5d89829",
+  "./js/app-measurements.js?v=1.2.183": "af7613b1852f6ae920edc66036791b3d4a828c6705ca90e19dd3089ff1c8db1d",
+  "./js/app-workouts.js?v=1.2.183": "2038e4a4760f7678c3e3c0c7cbee91e9dc533edd52b69aaab0371ead55e0e926",
+  "./js/app-run-ui.js?v=1.2.183": "338ab515247e32dfebe1b5f475aef13cde8094869ab3411b107b1daf0a9639cf",
+  "./js/app-quick-start.js?v=1.2.183": "858b170a23bcd8ffbdc3befbdc87d42e0b2926cef5ecc9afc61616eb29f1f205",
+  "./js/app-history.js?v=1.2.183": "2f63a6b3e45f1dd713fcb71f9e5f8a1ce3d4325e67c32ac7a6888dd2628eaf91",
+  "./js/app-settings.js?v=1.2.183": "77a3aa816e75d39ec361db078d9adb2d0ee41e17fade6f1e272ace713255a125",
+  "./js/app.js?v=1.2.183": "7df8ebdcd646cef890fd6ac6f312cc6b1721ef7712c8c1bc2c825d94867a3266",
+  "./js/ui-icons.js?v=1.2.183": "8d398b3b738e21bfa7614892f772488a4b4de0413d23b3e287c21e67eecb0934"
 };
 const PRECACHE_URLS = ['./manifest.json', './manifest.json?v=120', './icons/fit-icon-180-v120.png', './icons/fit-icon-192-v120.png', './icons/fit-icon-512-v120.png'];
 
@@ -96,11 +92,6 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith((async()=>{
-    if(url.pathname.startsWith(new URL('voice/v1/',self.registration.scope).pathname)){
-      const voiceCache=await caches.open('ft-local-voice-runtime-v1:'+new URL(self.registration.scope).pathname);
-      const local=await voiceCache.match(req);if(local)return local;
-      return fetch(req).catch(()=>new Response('Offline',{status:504}));
-    }
     const cache=await caches.open(CACHE_NAME);
     const cached=await cache.match(req);
     if(cached)return cached;
