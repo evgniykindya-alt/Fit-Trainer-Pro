@@ -3346,3 +3346,33 @@ body[data-appearance="fitness"] .notif-center-sheet .notif-toolbar {border-radiu
 #screen-settings .setting-dependent .notif-time-row {display:flex;align-items:center;gap:8px;}
 #screen-settings .setting-dependent .notif-time-row label {white-space:nowrap;}
 #screen-settings .setting-dependent .notif-time-row .select {min-width:0;max-width:100%;}
+
+/* Energy display mode: a pointer-transparent shade, independent of workout timing. */
+#ft-energy-shade{position:fixed;inset:0;z-index:20000;background:#000;opacity:var(--ft-energy-opacity,0);pointer-events:none;transition:opacity .16s linear}
+#ft-energy-shade[hidden],#ft-energy-wake[hidden]{display:none!important}
+#ft-energy-wake{position:fixed;bottom:calc(12px + var(--sab));left:50%;transform:translateX(-50%);z-index:20001;padding:8px 14px;min-height:44px;border:1px solid #ffffff36;border-radius:22px;background:#161616;color:#bbb;font:inherit;font-size:.8rem;cursor:pointer}
+html.ft-energy-black,body.ft-energy-black{background:#000!important}
+body.ft-energy-black #screen-run{
+ --bg:#000;--card:#111;--card-2:#181818;--card-3:#232323;
+ --text:#f2f2f2;--muted:#b0b0b0;--muted-2:#929292;
+ --border:#343434;--border-soft:#272727;--ft-divider:#343434;
+ --glass-surface:#101010;--glass-raised:#161616;--glass-edge:#343434;--glass-shadow:none;
+ --primary:#a8baff;--accent:#c9fa47;--primary-soft:#1d263b;--accent-soft:#25320c;
+ --danger:#ff647b;--warn:#ffd166;--blue:#8fc5ff;--water:#70d5ff;--warmup-ink:#b8a2ff;
+ background:#000!important;color:var(--text);color-scheme:dark;
+}
+body.ft-energy-black #screen-run :is(.back-btn,.btn,.timer-mute-btn,#next-exercise-block){background:#111!important;border-color:#343434!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+body.ft-energy-black #screen-run .btn.accent{color:var(--accent)!important}
+body.ft-energy-black #screen-run .btn.warn{color:var(--warn)!important}
+body.ft-energy-black #screen-run .btn.blue{color:var(--blue)!important}
+body.ft-energy-black #screen-run .btn.ghost{color:var(--text)!important}
+body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.water-timer-art *,.free-rest-art,.free-rest-art *,.expired-art,.expired-art *){animation-play-state:paused!important}
+.ft-energy-range-label{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.ft-energy-range-label output{color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+#set-energy-brightness{width:100%;accent-color:var(--accent);min-height:36px;margin:4px 0}
+.ft-energy-preview{position:relative;overflow:hidden;border:1px solid var(--border);border-radius:16px;margin:12px 0 6px;background:var(--card-2);color:var(--text)}
+.ft-energy-preview.is-black{background:#000;color:#c9fa47}
+.ft-energy-preview-face{padding:10px;text-align:center;display:grid;gap:4px}
+.ft-energy-preview-face span{font-size:.72rem;letter-spacing:1px}
+.ft-energy-preview-face strong{font-size:2rem;font-variant-numeric:tabular-nums;line-height:1.2}
+.ft-energy-preview-shade{position:absolute;inset:0;background:#000;opacity:var(--ft-energy-preview-opacity,.7);pointer-events:none}
