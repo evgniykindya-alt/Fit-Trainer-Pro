@@ -1,16 +1,16 @@
-/* Fit Trainer Pro — Silero V5.6 pre-rendered speech, stored locally. */
+/* Fit Trainer Pro — Silero V5 CIS — local neural synthesis + immediate timer audio. */
 const FTLocalVoice = (() => {
     'use strict';
-    const prefix='silero:', root='voice/silero-v1/';
+    const prefix='cis:', root='voice/cis-v1/';
     const voices=[
-        {id:'aidar',name:'Айдар',desc:'Мужской · Silero V5.6',sha:'5d7e1d528c930f7d768163dca0ab5a61e63e609e3dcb9182354a7b2a954951f3',size:33042285},
-        {id:'eugene',name:'Евгений',desc:'Мужской · Silero V5.6',sha:'353d0f59da105a9f8135b0c6ebce85fb1e3013a79e429d2279975784e12f9b48',size:23848442},
-        {id:'xenia',name:'Ксения (Xenia)',desc:'Женский · Silero V5.6',sha:'03075866a7a946abead2fb823a4425c0c2443917f0cb2a7f94992d50711f2131',size:26818338}
+        {id:'ru_alexandr',name:'Александр',desc:'Мужской · Silero CIS',sha:'96da582d77407d40a711e9cd3cc7a17b5cd978d65fc973cafc9de73ab7011cfb',size:14701979},
+        {id:'ru_igor',name:'Игорь',desc:'Мужской · Silero CIS',sha:'2d246b9b31cde9974d81d399d058935983d18b33765ca3a0bb80659b19da41e8',size:14546421},
+        {id:'ru_ekaterina',name:'Екатерина',desc:'Женский · Silero CIS',sha:'4e28e1c7bf4723b6495b4ff7e0a83b534ff4725e7ce44bc429460739beb3dc18',size:16237318}
     ];
     const packs=new Map(),packJobs=new Map(),installed=new Set();
     let dbPromise,loading,loaded=false,busy='',status='',previewAudio,generation=0,playing,playback=[],playingTask=false,playTimer,deferredAudio,localMedia,localUrl,currentTask=null;
     const voice=uri=>voices.find(v=>prefix+v.id===uri);
-    const supported=()=>typeof indexedDB!=='undefined' && !!globalThis.crypto?.subtle;
+    const supported=()=>typeof indexedDB!=='undefined' && !!globalThis.crypto?.subtle && typeof Worker!=='undefined' && typeof DecompressionStream!=='undefined' && typeof caches!=='undefined';
     const normalize=text=>String(text||'').replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F]/gu,' ').replace(/(^|[,.!?:;]\s*)цель(?=\s+\d)/giu,'$1Цель:').trim().replace(/\s+/g,' ').slice(0,300);
     const clean=text=>normalize(text).toLowerCase().replace(/[.!?]+$/,'').trim();
     const form=n=>n%10===1&&n%100!==11?0:n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14)?1:2;
@@ -57,13 +57,13 @@ const FTLocalVoice = (() => {
         match=t.match(/^(\d{1,3}) подход(?:а|ов)? по (\d{1,3}) (повторени[еяй]|секунд[аы]?)$/);
         if(match)return [...unitParts(+match[1],'set',pack),'по',...unitParts(+match[2],match[3].startsWith('сек')?'sec':'rep',pack)];
         match=t.match(/^(.*?)\s*,\s*((?:цель[: —-]* \d+ повторени[еяй]|\d+ подход(?:а|ов)? по .+))$/);
-        if(match)return [...phraseParts(match[1],pack,kind),...phraseParts(match[2],pack,kind)];
+        if(match){const a=phraseParts(match[1],pack,kind),b=phraseParts(match[2],pack,kind);return a.length&&b.length?[...a,...b]:[];}
         match=t.match(/^(отдых|необходимо попить воды)\.\s*следующее (.+)$/);
-        if(match)return [match[1],...phraseParts('следующее '+match[2],pack,kind)];
+        if(match){const parts=phraseParts('следующее '+match[2],pack,kind);return parts.length?[match[1],...parts]:[];}
         match=t.match(/^следующее (.+)$/);
-        if(match){const parts=phraseParts(match[1],pack,'exercise');return parts.length===1&&parts[0]==='упражнение'?['следующее упражнение']:['следующее',...parts];}
+        if(match){const parts=phraseParts(match[1],pack,'exercise');return parts.length?['следующее',...parts]:[];}
         match=t.match(/^(\d{1,3})\.\s*(.+)$/);
-        if(match)return [...numberParts(+match[1]),...phraseParts(match[2],pack,kind)];
+        if(match){const parts=phraseParts(match[2],pack,kind);return parts.length?[...numberParts(+match[1]),...parts]:[];}
         const parts=[];let rest=t;
         while(rest){
             match=rest.match(/^(\d{1,3}) (секунд[аы]?|минут[аы]?|час(?:а|ов)?|повторени[еяй]|подход(?:а|ов)?)(?: |$)/);
@@ -72,9 +72,8 @@ const FTLocalVoice = (() => {
             parts.push(...unitParts(+match[1],type,pack));rest=rest.slice(match[0].length).trim();
         }
         if(parts.length&&!rest)return parts;
-        // An unknown custom name never switches to Apple or says a wrong exercise name.
-        // Custom names can be imported as a generated Silero extension pack.
-        return kind==='button'?[]:[kind==='training'?'тренировка':'упражнение'];
+        // An unmatched phrase is synthesized locally, never replaced with a generic word.
+        return [];
     }
     function parsePack(b,id){
         const dv=new DataView(b),size=dv.getUint32(0,true);
@@ -94,20 +93,21 @@ const FTLocalVoice = (() => {
     }
     function db(){
         if(!dbPromise)dbPromise=new Promise((res,rej)=>{
-            const r=indexedDB.open('ft-silero-v1:'+new URL('.',document.baseURI).pathname,1);
-            r.onupgradeneeded=()=>r.result.createObjectStore('packs');
+            const r=indexedDB.open('ft-silero-cis-v1:'+new URL('.',document.baseURI).pathname,1);
+            r.onupgradeneeded=()=>{r.result.createObjectStore('packs');r.result.createObjectStore('phrases');};
             r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);
         }).catch(e=>{dbPromise=null;throw e;});
         return dbPromise;
     }
-    async function store(mode,fn){
-        const d=await db();return new Promise((res,rej)=>{const tx=d.transaction('packs',mode),r=fn(tx.objectStore('packs'));tx.oncomplete=()=>res(r.result);tx.onerror=tx.onabort=()=>rej(tx.error||Error('Хранилище недоступно'));});
+    async function store(mode,fn,table='packs'){
+        const d=await db();return new Promise((res,rej)=>{const tx=d.transaction(table,mode),r=fn(tx.objectStore(table));tx.oncomplete=()=>res(r.result);tx.onerror=tx.onabort=()=>rej(tx.error||Error('Хранилище недоступно'));});
     }
     async function migrate(){
         if(typeof DB==='undefined'||!DB.settings)return;
         let changed=false;
-        function visit(o){if(!o||typeof o!=='object')return;for(const k of Object.keys(o)){if(k==='voiceURI'&&typeof o[k]==='string'&&o[k].startsWith('piper:')){o[k]=null;changed=true;}else if(typeof o[k]==='object')visit(o[k]);}}
+        function visit(o){if(!o||typeof o!=='object')return;for(const k of Object.keys(o)){if(k==='voiceURI'&&typeof o[k]==='string'&&(o[k].startsWith('piper:')||o[k].startsWith('silero:'))){o[k]=null;changed=true;}else if(typeof o[k]==='object')visit(o[k]);}}
         for(const key of ['settings','workouts','templates','programs']){changed=false;visit(DB[key]);if(changed){await saveDB(key);status='Старые голоса удалены. Скачайте новый голос.';}}
+        try{indexedDB.deleteDatabase('ft-silero-v1:'+new URL('.',document.baseURI).pathname);}catch(e){}
         try{indexedDB.deleteDatabase('ft-local-voice-v1:'+new URL('.',document.baseURI).pathname);}catch(e){}
         try{globalThis.caches?.delete('ft-local-voice-runtime-v1:'+new URL('.',document.baseURI).pathname).catch(()=>{});}catch(e){}
     }
@@ -124,10 +124,100 @@ const FTLocalVoice = (() => {
     function loadPack(id){
         if(packs.has(id))return Promise.resolve(packs.get(id));
         if(packJobs.has(id))return packJobs.get(id);
-        const job=(async()=>{const blob=await store('readonly',s=>s.get(id));if(!blob)return null;const p=parsePack(await blob.arrayBuffer(),id);const extra=await store('readonly',s=>s.get('extra:'+id));if(extra)try{p.extra=parsePack(await extra.arrayBuffer(),id);}catch(e){}packs.set(id,p);return p;})().catch(()=>null).finally(()=>packJobs.delete(id));
+        const job=(async()=>{const blob=await store('readonly',s=>s.get(id));if(!blob)return null;const p=parsePack(await blob.arrayBuffer(),id);packs.set(id,p);return p;})().catch(()=>null).finally(()=>packJobs.delete(id));
         packJobs.set(id,job);return job;
     }
-    function prepare(uri){const v=voice(uri);if(v)load().then(()=>{if(installed.has(v.id))loadPack(v.id);});}
+    const engineCacheName=()=> 'ft-cis-model-v1:'+new URL('.',document.baseURI).pathname;
+    const engineURL=name=>new URL(root+name,document.baseURI).href;
+    const phraseMemory=new Map(),inflight=new Map(),engineRequests=new Map();
+    let engine,engineReady,serial=Promise.resolve(),sequence=0,idleTimer,warmItems=[],warmRunning=false,lastVoiceError=0;
+    const phraseKey=(id,text)=>id+'\n'+normalize(text).toLowerCase();
+    async function hash(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');}
+    async function installEngine(){
+        const cache=await caches.open(engineCacheName());
+        const r=await fetch(engineURL('assets.json'),{cache:'no-store'});if(!r.ok)throw Error('Нет описания движка');
+        const b=await r.arrayBuffer();if(await hash(b)!=='228af410f7be2ecc5d917b0538fbe88581edaebd845afb8c94f23cd9d17660f7')throw Error('Неверная версия движка');
+        const manifest=JSON.parse(new TextDecoder().decode(b));const list=Object.values(manifest).flat(),total=list.reduce((n,p)=>n+p.size,0);let downloaded=0;
+        for(const p of list){
+            const url=engineURL(p.file),local=await cache.match(url);
+            if(local&&Number(local.headers.get('Content-Length'))===p.size){downloaded+=p.size;continue;}
+            status='Движок '+Math.floor(downloaded/total*100)+'%';draw();
+            const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('Не удалось скачать движок');
+            const bytes=await res.arrayBuffer();
+            if(bytes.byteLength!==p.size||await hash(bytes)!==p.sha)throw Error('Повреждён файл движка');
+            await cache.put(url,new Response(bytes,{headers:{'Content-Length':String(p.size)}}));downloaded+=p.size;
+        }
+        await cache.put(engineURL('assets.json'),new Response(b,{headers:{'Content-Type':'application/json'}}));
+    }
+    function killEngine(){
+        clearTimeout(idleTimer);if(engine)engine.terminate();engine=null;engineReady=null;
+        for(const j of engineRequests.values()){clearTimeout(j.timer);j.reject(Error('Движок остановлен'));}
+        engineRequests.clear();
+    }
+    function workerAsk(type,text,id,timeout=45000){
+        return new Promise((resolve,reject)=>{
+            const request=++sequence,timer=setTimeout(()=>{engineRequests.delete(request);reject(Error('Движок не ответил'));killEngine();},timeout);
+            engineRequests.set(request,{resolve,reject,timer});
+            try{engine.postMessage({id:request,type,text,voice:id});}catch(e){clearTimeout(timer);engineRequests.delete(request);reject(e);}
+        });
+    }
+    function ensureEngine(){
+        if(engineReady)return engineReady;
+        engine=new Worker(engineURL('worker.js'));
+        engine.onmessage=e=>{const d=e.data;if(d.type==='progress'){if(busy){status='Подготовка нейросети…';draw();}return;}const j=engineRequests.get(d.id);if(!j)return;clearTimeout(j.timer);engineRequests.delete(d.id);d.ok?j.resolve(d):j.reject(Error(d.error));};
+        engine.onerror=()=>killEngine();
+        engineReady=workerAsk('init',null,null,60000).catch(e=>{killEngine();throw e;});
+        return engineReady;
+    }
+    function exclusive(fn){
+        const job=serial.then(async()=>{clearTimeout(idleTimer);try{return await fn();}finally{idleTimer=setTimeout(()=>{if(!inflight.size)killEngine();},120000);}});
+        serial=job.catch(()=>{});return job;
+    }
+    function touch(key,data){
+        phraseMemory.delete(key);phraseMemory.set(key,data);if(phraseMemory.size>80)phraseMemory.delete(phraseMemory.keys().next().value);return data;
+    }
+    async function storedPhrase(key){
+        if(phraseMemory.has(key))return touch(key,phraseMemory.get(key));
+        const d=await store('readonly',s=>s.get(key),'phrases').catch(()=>null);
+        return d?.pcm?.length?touch(key,d):null;
+    }
+    async function rememberPhrase(key,data){
+        touch(key,data);
+        try{
+            await store('readwrite',s=>s.put({...data,at:Date.now()},key),'phrases');
+            const keys=await store('readonly',s=>s.getAllKeys(),'phrases');
+            if(keys.length>160){const vals=await store('readonly',s=>s.getAll(),'phrases');const old=keys.map((k,i)=>[k,vals[i]?.at||0]).filter(x=>x[0]!==key).sort((a,b)=>a[1]-b[1]);for(const [k] of old.slice(0,keys.length-160))await store('readwrite',s=>s.delete(k),'phrases');}
+        }catch(e){}
+    }
+    function synth(id,text){
+        text=normalize(text);const key=phraseKey(id,text);
+        if(!text)return Promise.resolve(null);
+        if(inflight.has(key))return inflight.get(key);
+        const job=exclusive(async()=>{
+            const cached=await storedPhrase(key);if(cached)return cached;
+            await ensureEngine();
+            const data=await workerAsk('synth',text,id,30000);
+            if(!data.pcm?.length||data.rate!==24000)throw Error('Пустая фраза');
+            const value={pcm:data.pcm,rate:data.rate};await rememberPhrase(key,value);return value;
+        }).finally(()=>inflight.delete(key));
+        inflight.set(key,job);return job;
+    }
+    function queueWarm(id,text){
+        text=normalize(text);if(!text||warmItems.length>=35)return;
+        const key=phraseKey(id,text);if(phraseMemory.has(key)||inflight.has(key)||warmItems.some(x=>x.key===key))return;
+        warmItems.push({id,text,key});
+    }
+    function drainWarm(){
+        if(warmRunning||document.hidden||!warmItems.length)return;
+        const item=warmItems.shift();if(!installed.has(item.id)){setTimeout(drainWarm,0);return;}
+        warmRunning=true;synth(item.id,item.text).catch(()=>{}).finally(()=>{warmRunning=false;setTimeout(drainWarm,30);});
+    }
+    function prepare(uri,phrases=[]){
+        const v=voice(uri);if(!v)return;
+        load().then(async()=>{if(!installed.has(v.id))return;await loadPack(v.id);
+            if(phrases.length){const priority=new Set(phrases.map(t=>phraseKey(v.id,t)));warmItems=warmItems.filter(x=>!priority.has(x.key));const previous=warmItems;warmItems=[];for(const text of phrases)queueWarm(v.id,text);warmItems.push(...previous.slice(0,Math.max(0,35-warmItems.length)));}drainWarm();
+        }).catch(()=>{});
+    }
     function stopMedia() {
         clearTimeout(playTimer);playTimer=null;
         if(playing){try{playing.onended=null;playing.stop();}catch(_){}playing=null;}
@@ -147,13 +237,15 @@ const FTLocalVoice = (() => {
         return new Blob([b],{type:'audio/wav'});
     }
     function eligible(task,mark) {
-        return mark===generation && task.guard() && (!task.live||!document.hidden) && Date.now()-task.at<(task.urgent?4500:14000);
+        return mark===generation && task.guard() && (!task.live||!document.hidden) && Date.now()-task.at<(task.tick?950:task.urgent?4500:14000);
     }
     function lookup(task){
         const pack=packs.get(task.id);
         if(task.data)return task.data;
         if(!pack||!installed.has(task.id))return null;
-        return combine(pack,task.duration?durationParts(task.duration.seconds,task.duration.countdown,pack).slice(task.duration.plain?1:0):phraseParts(task.text,pack,task.onend?'training':task.button?'button':'exercise'));
+        if(task.duration){const k=task.duration.countdown&&!task.duration.plain&&task.duration.seconds===10?'осталось 10 секунд':null;return combine(pack,k&&has(pack,k)?[k]:durationParts(task.duration.seconds,task.duration.countdown,pack).slice(task.duration.plain?1:0));}
+        if(/^\d{1,3}$/.test(task.text)||/^подход \d{1,3}$/i.test(task.text)||has(pack,clean(task.text)))return combine(pack,phraseParts(task.text,pack));
+        return phraseMemory.get(phraseKey(task.id,task.text))||null;
     }
     async function pump() {
         if(playingTask || !playback.length)return;
@@ -169,12 +261,15 @@ const FTLocalVoice = (() => {
                 if(installed.has(task.id)) {
                     if(!packs.has(task.id))await bounded(loadPack(task.id),1000);
                     data=lookup(task);
+                    if(!data&&!task.tick&&!task.duration){const key=phraseKey(task.id,task.text);warmItems=warmItems.filter(x=>x.key!==key);data=await bounded(synth(task.id,task.text),task.urgent?3000:12000);}
                 }
             }
-        }catch(e){}
+        }catch(e){status='Озвучка: '+String(e.message||e).slice(0,100);draw();if(Date.now()-lastVoiceError>30000&&typeof showToast==='function'){lastVoiceError=Date.now();showToast('Не удалось озвучить фразу выбранным голосом');}}
         if(!eligible(task,mark)){done(false);return;}
         if(!data){done();return;}
         task.data=data;
+        // Preserve natural pitch/tempo; only enforce a lower bound for one-second tick slots.
+        if(task.tick)task.rate=Math.max(task.rate||.95,Math.min(1,data.pcm.length/data.rate/.9));
         const limit=Math.ceil(data.pcm.length/data.rate/(task.rate||1)*1000)+1200;
         try{
             const ctx=await bounded(task.context(),task.urgent?350:600);
@@ -215,15 +310,17 @@ const FTLocalVoice = (() => {
     }
     function foreground(){
         const v=voice(getEffectiveSetting('voiceURI'));
-        if(v){loadPack(v.id);prepareRun();}
+        if(v){loadPack(v.id);prepareRun();drainWarm();}
     }
     function route(uri,text,opts) {
         const v=voice(uri);
         if(!v)return false;if(!supported()){opts.onend?.();return true;}
         text=normalize(text);if(!text){opts.onend?.();return true;}
-        if(opts.replace){stop();try{if(globalThis.speechSynthesis?.speaking||globalThis.speechSynthesis?.pending)globalThis.speechSynthesis.cancel();}catch(e){}}else deferredAudio=null;
+        if(opts.tick&&currentTask?.tick){playback=playback.filter(x=>!x.tick);}
+        else if(opts.replace||opts.tick){stop();try{if(globalThis.speechSynthesis?.speaking||globalThis.speechSynthesis?.pending)globalThis.speechSynthesis.cancel();}catch(e){}}else deferredAudio=null;
         if(opts.live&&document.hidden){opts.onend?.();return true;}
         const task={...opts,id:v.id,text,at:Date.now()};
+        if(task.tick)task.rate=Math.min(task.rate||1,.95);
         task.data=lookup(task);
         // Never switch voices just because an exercise or button phrase is not cached.
         // Discard stale timings and cap queued announcements.
@@ -234,6 +331,7 @@ const FTLocalVoice = (() => {
         const v=voices.find(x=>x.id===id);if(!v||busy||!supported())return;
         busy=id;status='Скачивание…';draw();
         try{
+            await installEngine();
             const chunks=[];let n=0,last=-1;
             // Each asset is below GitHub's web upload file size limit.
             for(let i=1;i<=Math.ceil(v.size/16000000);i++){
@@ -250,39 +348,25 @@ const FTLocalVoice = (() => {
             if(hash!==v.sha)throw Error('Файл голоса повреждён');
             const pack=parsePack(bytes,id);
             if(!combine(pack,['preview']))throw Error('Нет контрольной фразы');
+            status='Проверка нейросети…';draw();await ensureEngine();
             await store('readwrite',s=>s.put(new Blob([bytes]),id));packs.set(id,pack);installed.add(id);
-            status='Голос готов. Можно выбрать.';
+            status='Голос готов. Можно выбрать.';clearTimeout(idleTimer);idleTimer=setTimeout(killEngine,120000);
         }catch(e){status='Не удалось установить: '+String(e.message||e).slice(0,120);}
         finally{busy='';draw();}
     }
     function choose(id){
         if(!installed.has(id)||busy)return;stop();try{speechSynthesis.cancel();}catch(e){}
-        DB.settings.voiceURI=prefix+id;saveDB('settings');for(const other of packs.keys())if(other!==id)packs.delete(other);renderVoiceOptions();prepare(prefix+id);
+        DB.settings.voiceURI=prefix+id;saveDB('settings');warmItems=warmItems.filter(x=>x.id===id);for(const other of packs.keys())if(other!==id)packs.delete(other);renderVoiceOptions();prepare(prefix+id);
     }
     async function remove(id){
         if(busy)return;busy=id;status='Удаление…';draw();stop();
         try{
-            await store('readwrite',s=>s.delete(id));await store('readwrite',s=>s.delete('extra:'+id));installed.delete(id);packs.delete(id);
+            await store('readwrite',s=>s.delete(id));installed.delete(id);packs.delete(id);warmItems=warmItems.filter(x=>x.id!==id);for(const k of await store('readonly',s=>s.getAllKeys(),'phrases'))if(k.startsWith(id+'\n')){phraseMemory.delete(k);await store('readwrite',s=>s.delete(k),'phrases');}if(!installed.size){killEngine();await caches.delete(engineCacheName());}
             if(DB.settings.voiceURI===prefix+id)DB.settings.voiceURI=null;
             if(DB.settings.quickStartPrefs?.voiceURI===prefix+id)DB.settings.quickStartPrefs.voiceURI=null;
             for(const k of ['settings','workouts','templates','programs']){let changed=false;const walk=o=>{if(!o||typeof o!=='object')return;for(const key of Object.keys(o)){if(key==='voiceURI'&&o[key]===prefix+id){o[key]=null;changed=true;}else if(typeof o[key]==='object')walk(o[key]);}};walk(DB[k]);if(changed)saveDB(k);}
             saveDB('settings');status='Голос удалён';renderVoiceOptions();
         }catch(e){status='Не удалось удалить голос';}finally{busy='';draw();}
-    }
-    function pickExtra(id){
-        const input=document.createElement('input');input.type='file';input.accept='.bin,application/octet-stream';
-        input.onchange=()=>{if(input.files?.[0])importExtra(id,input.files[0]);};input.click();
-    }
-    async function importExtra(id,file){
-        if(busy||!installed.has(id))return;busy=id;status='Импорт названий…';draw();
-        try{
-            if(file.size>64*1024*1024)throw Error('Файл больше 64 МБ');
-            const extra=parsePack(await file.arrayBuffer(),id);
-            if(!extra.custom)throw Error('Выберите файл дополнительных названий');
-            const base=await loadPack(id);if(!base)throw Error('Сначала скачайте голос');
-            await store('readwrite',s=>s.put(file,'extra:'+id));base.extra=extra;status='Названия добавлены: '+Object.keys(extra.clips).length;
-        }catch(e){status='Не удалось импортировать: '+String(e.message||e).slice(0,120);}
-        finally{busy='';draw();}
     }
     function preview(id){
         const v=voices.find(x=>x.id===id);if(!v)return;stop();try{speechSynthesis.cancel();}catch(e){}
@@ -294,8 +378,8 @@ const FTLocalVoice = (() => {
     function draw(){
         const el=document.getElementById('local-voice-options');if(!el)return;
         if(!supported()){el.textContent='Локальная озвучка недоступна в этом браузере.';return;}
-        el.innerHTML='<div class="sound-desc" style="padding:4px 0 8px">Silero V5.6. После скачивания работают без интернета. Таймеры, цели и стандартные названия озвучиваются готовыми фразами. Незнакомое название — «упражнение», без смены голоса.</div>'+
-            voices.map(v=>{const have=installed.has(v.id),sel=have&&DB.settings.voiceURI===prefix+v.id;return '<div class="sound-option ft-local-voice '+(sel?'selected':'')+'"><div class="sound-info"><div class="sound-name">'+v.name+(sel?' · выбран':'')+'</div><div class="sound-desc">'+v.desc+(have?' · установлен':' · '+Math.ceil(v.size/1048576)+' МБ')+'</div><div class="ft-local-voice-actions"><button class="btn" type="button" onclick="FTLocalVoice.preview(\''+v.id+'\')">▶ Слушать</button>'+(have?'<button class="btn '+(sel?'':'accent')+'" type="button" '+(sel||busy?'disabled':'')+' onclick="FTLocalVoice.choose(\''+v.id+'\')">'+(sel?'Выбран':'Выбрать')+'</button><button class="btn" type="button" '+(busy?'disabled':'')+' onclick="FTLocalVoice.remove(\''+v.id+'\')">Удалить</button><button class="btn" type="button" '+(busy?'disabled':'')+' onclick="FTLocalVoice.pickExtra(\''+v.id+'\')">Свои названия</button>':'<button class="btn accent" type="button" '+(busy?'disabled':'')+' onclick="FTLocalVoice.download(\''+v.id+'\')">Скачать</button>')+'</div></div></div>';}).join('')+'<div id="local-voice-status" class="sound-desc" role="status" aria-live="polite"></div>';
+        el.innerHTML='<div class="sound-desc" style="padding:4px 0 8px">Silero CIS. Один общий движок (~75 МБ) и отдельные быстрые таймерные фразы. После установки любой текст генерируется на устройстве. Интернет для тренировок не нужен.</div>'+
+            voices.map(v=>{const have=installed.has(v.id),sel=have&&DB.settings.voiceURI===prefix+v.id;return '<div class="sound-option ft-local-voice '+(sel?'selected':'')+'"><div class="sound-info"><div class="sound-name">'+v.name+(sel?' · выбран':'')+'</div><div class="sound-desc">'+v.desc+(have?' · установлен':' · '+Math.ceil(v.size/1048576)+' МБ')+'</div><div class="ft-local-voice-actions"><button class="btn" type="button" onclick="FTLocalVoice.preview(\''+v.id+'\')">▶ Слушать</button>'+(have?'<button class="btn '+(sel?'':'accent')+'" type="button" '+(sel||busy?'disabled':'')+' onclick="FTLocalVoice.choose(\''+v.id+'\')">'+(sel?'Выбран':'Выбрать')+'</button><button class="btn" type="button" '+(busy?'disabled':'')+' onclick="FTLocalVoice.remove(\''+v.id+'\')">Удалить</button>':'<button class="btn accent" type="button" '+(busy?'disabled':'')+' onclick="FTLocalVoice.download(\''+v.id+'\')">Скачать</button>')+'</div></div></div>';}).join('')+'<div id="local-voice-status" class="sound-desc" role="status" aria-live="polite"></div>';
         el.querySelector('#local-voice-status').textContent=status;
     }
     function render(){draw();load().then(draw);}
@@ -303,11 +387,39 @@ const FTLocalVoice = (() => {
     function announce(text,fallback,multiplier,replace,onend,urgent=false,duration=null){
         const uri=getEffectiveSetting('voiceURI');if(!voice(uri))return false;
         const session=runState,index=session?.index,phase=session?.phase,set=session?.currentSet;
-        return route(uri,text,{fallback,replace:replace||urgent,onend,urgent,duration,button:multiplier===1.25,live:true,context:getAudioCtx,rate:Math.min((getEffectiveSetting('voiceRate')||1)*multiplier,2),
-            guard:()=>runState===session&&session?.index===index&&session?.phase===phase&&session?.currentSet===set&&!session?.isMuted&&isVoiceMode()&&getEffectiveSetting('voiceURI')===uri});
+        const tick=phase==='countdown'&&/^\d+$/.test(normalize(text));const tickValue=session?.countdownValue;
+        return route(uri,text,{fallback,replace:replace||urgent,onend,urgent,duration,button:multiplier===1.25,tick,live:true,context:getAudioCtx,rate:Math.min(getEffectiveSetting('voiceRate')||1,(urgent||tick||duration?.countdown)? .95:2),
+            guard:()=>runState===session&&session?.index===index&&session?.phase===phase&&session?.currentSet===set&&!session?.isMuted&&isVoiceMode()&&getEffectiveSetting('voiceURI')===uri&&(!tick||session?.countdownValue===tickValue)});
     }
-    function unlock(){if(supported()&&(voice(DB.settings.voiceURI)||options().length)){unlockAudio();prepare(DB.settings.voiceURI);}}
-    function prepareRun(){if(typeof runState!=='undefined'&&runState&&isVoiceMode()&&!runState.isMuted)prepare(getEffectiveSetting('voiceURI'));}
+    function unlock(){if(supported()&&(voice(DB.settings.voiceURI)||options().length)){unlockAudio();const uri=typeof getEffectiveSetting==='function'?getEffectiveSetting('voiceURI'):DB.settings.voiceURI;prepare(uri);load().then(()=>{const v=voice(uri);if(v&&installed.has(v.id)&&!engineReady&&!inflight.size)exclusive(ensureEngine).catch(()=>{});});}}
+    function prepareRun(){
+        if(typeof runState==='undefined'||!runState||!isVoiceMode()||runState.isMuted)return;
+        const w=runState.workout,uri=getEffectiveSetting('voiceURI');if(!voice(uri)||!w?.exercises)return;
+        const phrases=[w.name],indexes=Array.from({length:w.exercises.length},(_,i)=>i).sort((a,b)=>Math.abs(a-runState.index)-Math.abs(b-runState.index));
+        for(const i of indexes){
+            const el=w.exercises[i],setting=k=>FTCore.elementSetting(el,k,FTCore.effective(w,DB.settings,k,!!runState.isTemp));
+            if(el.kind==='rest'){
+                const next=findNextElement(w.exercises,i);
+                let rest=setting('announceRestName')!==false?(el.restType==='water'?'Необходимо попить воды':'Отдых'):'';
+                if(next?.el.kind==='exercise'){
+                    const n=getExerciseNumber(w.exercises,next.idx),num=setting('announceNumbers'),name=setting('announceExerciseName')!==false;
+                    const part=num&&name?n+'. '+(next.el.name||''):num?String(n):name?(next.el.name||''):'';
+                    if(part)rest=rest?rest+'. Следующее '+part:'Следующее '+part;
+                }
+                if(rest)phrases.push(rest);continue;
+            }
+            if(el.kind!=='exercise')continue;
+            const n=getExerciseNumber(w.exercises,i),doNum=setting('announceNumbers'),doName=setting('announceExerciseName')!==false,doGoal=setting('announceExerciseGoal')!==false;
+            const name=doNum&&doName?n+'. '+(el.name||'Упражнение'):doNum?String(n):doName?(el.name||'Упражнение'):'';
+            let goal='';
+            if(doGoal){
+                if(el.type==='reps'||timedReps(el)){const r=el.targetReps||10;goal='Цель: '+r+' '+pluralReps(r);}
+                else if(el.type==='sets'){const count=el.setsCount||3,r=el.targetReps||10;goal=count+' '+pluralApproaches(count)+' по '+(el.setMode==='time'?(el.setDuration||45)+' секунд':r+' '+pluralReps(r));}
+            }
+            phrases.push([name,goal].filter(Boolean).join(', '));
+        }
+        prepare(uri,phrases.slice(0,16));
+    }
     function active(){return typeof getEffectiveSetting==='function'&&!!voice(getEffectiveSetting('voiceURI'));}
-    return {route,announce,prepare,prepareRun,unlock,stop,render,download,remove,choose,preview,pickExtra,importExtra,options,load,active,durationParts,phraseParts,parsePack,combine,retryAudio,resetOutput,foreground,normalize,migrate};
+    return {route,announce,prepare,prepareRun,unlock,stop,render,download,remove,choose,preview,options,load,active,durationParts,phraseParts,parsePack,combine,retryAudio,resetOutput,foreground,normalize,migrate};
 })();

@@ -130,7 +130,7 @@ function speak(text) {
 }
 function speakCritical(text, immediate = false, duration = null) {
     if (!isVoiceMode() || (runState && runState.isMuted)) return;
-    const fallback=()=>{if(!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);u.rate=(getEffectiveSetting('voiceRate')||1)*1.1;if(immediate)speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}};
+    const fallback=()=>{if(!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);u.rate=Math.min(getEffectiveSetting('voiceRate')||1,1);if(immediate)speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}};
     if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(text,fallback,1.1,false,null,immediate,duration))return;
     fallback();
 }
@@ -171,7 +171,7 @@ async function playEndBeep() {
 }
 function announcePause() { if (isBeepMode()) playBeep(400, 0.15); }
 function announceResume() { if (isBeepMode()) playBeep(620, 0.15); }
-function announceFinalCount(n) { if (runState && runState.isMuted) return; if (isVoiceMode()) speakCritical(String(n),true); else playBeep(600, 0.1); }
+function announceFinalCount(n) { if (runState && runState.isMuted) return; if (isVoiceMode()) { if(n===10)speakCritical('Осталось 10 секунд',true,{seconds:10,countdown:true});else speakCritical(String(n),true); } else playBeep(600, 0.1); }
 /* @ft-end b028 */
 
 /* @ft-start b029 */
