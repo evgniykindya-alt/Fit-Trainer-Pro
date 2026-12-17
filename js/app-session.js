@@ -545,10 +545,21 @@ function beginCurrentElementFlow(fromAuto = false) {
                 speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
                 const u = new SpeechSynthesisUtterance(wName);
                 applyVoiceToUtterance(u);
-                let proceeded = false;
+                let proceeded = false, watchdog;
                 const session = runState, index = session.index, element = session.workout.exercises[index];
-                const proceed = () => { if (proceeded) return; proceeded = true; session._flowStarting = false; if (!FTRunJournal.readyTargetMatches(runState, session, index, element)) return; proceedWithElement(fromAuto); };
-                u.onend = proceed; u.onerror = proceed; setTimeout(proceed, 4000);
+                const proceed = () => {
+                    if (proceeded) return;
+                    proceeded = true; clearTimeout(watchdog);
+                    // Give the title a clear breath before the next stage announcement.
+                    setTimeout(() => {
+                        session._flowStarting = false;
+                        if (!FTRunJournal.readyTargetMatches(runState, session, index, element)) return;
+                        proceedWithElement(fromAuto);
+                    }, 350);
+                };
+                u.onend = proceed; u.onerror = proceed;
+                const local = typeof FTLocalVoice!=='undefined' && FTLocalVoice.active();
+                watchdog = setTimeout(proceed, local ? 16000 : 8000);
                 if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(wName,()=>speechSynthesis.speak(u),1,true,proceed))return;
                 speechSynthesis.speak(u);
                 return;

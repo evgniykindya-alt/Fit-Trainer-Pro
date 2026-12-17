@@ -131,7 +131,21 @@ const FTLocalVoice = (() => {
     const engineURL=name=>new URL(root+name,document.baseURI).href;
     const phraseMemory=new Map(),inflight=new Map(),engineRequests=new Map();
     let engine,engineReady,serial=Promise.resolve(),sequence=0,idleTimer,warmItems=[],warmRunning=false,lastVoiceError=0;
-    const phraseKey=(id,text)=>id+'\n'+normalize(text).toLowerCase();
+    // Only repetition-goal announcements need new prosody and a new PCM cache key.
+    function goalSpeechParts(text){
+        const m=normalize(text).match(/^(?:(.*?)\s*,\s*)?цель\s*[:—-]?\s*(\d{1,3}\s+повторени[еяй])$/iu);
+        return m?[m[1]?.trim(), 'Цель '+m[2]].filter(Boolean):null;
+    }
+    const phraseKey=(id,text)=>id+'\n'+(goalSpeechParts(text)?'goal-flow-v2\n':'')+normalize(text).toLowerCase();
+    function joinGoalAudio(parts){
+        if(!parts.length||parts.some(d=>!d.pcm?.length||d.rate!==24000))throw Error('Пустая фраза');
+        if(parts.length===1)return {pcm:parts[0].pcm,rate:24000};
+        // Tiny boundary before the whole goal phrase; never separate «Цель» and the number.
+        const gap=4320,total=parts.reduce((sum,d)=>sum+d.pcm.length,0)+gap*(parts.length-1);
+        const pcm=new Float32Array(total);let offset=0;
+        for(const d of parts){pcm.set(d.pcm,offset);offset+=d.pcm.length+gap;}
+        return {pcm,rate:24000};
+    }
     async function hash(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');}
     async function installEngine(){
         const cache=await caches.open(engineCacheName());
@@ -196,9 +210,9 @@ const FTLocalVoice = (() => {
         const job=exclusive(async()=>{
             const cached=await storedPhrase(key);if(cached)return cached;
             await ensureEngine();
-            const data=await workerAsk('synth',text,id,30000);
-            if(!data.pcm?.length||data.rate!==24000)throw Error('Пустая фраза');
-            const value={pcm:data.pcm,rate:data.rate};await rememberPhrase(key,value);return value;
+            const parts=goalSpeechParts(text)||[text],audio=[];
+            for(const part of parts)audio.push(await workerAsk('synth',part,id,30000));
+            const value=joinGoalAudio(audio);await rememberPhrase(key,value);return value;
         }).finally(()=>inflight.delete(key));
         inflight.set(key,job);return job;
     }
@@ -244,7 +258,7 @@ const FTLocalVoice = (() => {
         if(task.data)return task.data;
         if(!pack||!installed.has(task.id))return null;
         if(task.duration){const k=task.duration.countdown&&!task.duration.plain&&task.duration.seconds===10?'осталось 10 секунд':null;return combine(pack,k&&has(pack,k)?[k]:durationParts(task.duration.seconds,task.duration.countdown,pack).slice(task.duration.plain?1:0));}
-        if(/^\d{1,3}$/.test(task.text)||/^подход \d{1,3}$/i.test(task.text)||has(pack,clean(task.text)))return combine(pack,phraseParts(task.text,pack));
+        if(!goalSpeechParts(task.text)&&(/^\d{1,3}$/.test(task.text)||/^подход \d{1,3}$/i.test(task.text)||has(pack,clean(task.text))))return combine(pack,phraseParts(task.text,pack));
         return phraseMemory.get(phraseKey(task.id,task.text))||null;
     }
     async function pump() {
@@ -421,5 +435,5 @@ const FTLocalVoice = (() => {
         prepare(uri,phrases.slice(0,16));
     }
     function active(){return typeof getEffectiveSetting==='function'&&!!voice(getEffectiveSetting('voiceURI'));}
-    return {route,announce,prepare,prepareRun,unlock,stop,render,download,remove,choose,preview,options,load,active,durationParts,phraseParts,parsePack,combine,retryAudio,resetOutput,foreground,normalize,migrate};
+    return {route,announce,prepare,prepareRun,unlock,stop,render,download,remove,choose,preview,options,load,active,durationParts,phraseParts,parsePack,combine,retryAudio,resetOutput,foreground,normalize,migrate,goalSpeechParts,joinGoalAudio};
 })();
