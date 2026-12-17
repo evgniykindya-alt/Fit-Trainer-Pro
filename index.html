@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.189">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.190">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.189</title>
+<title>Fit Trainer Pro v1.2.190</title>
 <link rel="icon" href="icons/fit-icon-192-v120.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=120">
 
 <link rel="apple-touch-icon" sizes="180x180" href="icons/fit-icon-180-v120.png">
-  <link rel="stylesheet" href="css/app.css?v=1.2.189">
+  <link rel="stylesheet" href="css/app.css?v=1.2.190">
 </head>
 <body>
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.189</h1>
+    <h1>💪 Fit Trainer Pro v1.2.190</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -197,7 +197,7 @@
                 <div class="editor-settings-card" style="margin:0; box-shadow:none;">
                     <div class="checkbox-row"><input type="checkbox" id="auto-start"><label for="auto-start">🔄 Автозапуск упражнения</label></div>
                     <div class="checkbox-row"><input type="checkbox" id="workout-countdown"><label for="workout-countdown">⏱ Обратный отсчёт перед упражнением</label></div>
-                    <label>Расчёт прогресса тренировки<select class="input" id="workout-progress-mode"><option value="inherit">Общие настройки</option><option value="sets">По подходам</option><option value="exercises">По упражнениям</option></select></label>
+                    <label>Расчёт прогресса тренировки<select class="input" id="workout-progress-mode"><option value="sets">По подходам</option><option value="exercises">По упражнениям</option></select></label>
 <div class="checkbox-row"><input type="checkbox" id="workout-reset-countdown"><label for="workout-reset-countdown">⏱ Обратный отсчёт при сбросе<span class="hint">После подтверждения сброса запустить отсчёт и снова начать таймер или секундомер</span></label></div>
 <div class="checkbox-row"><input type="checkbox" id="workout-smart-progression"><label for="workout-smart-progression">📈 Умная прогрессия нагрузки</label></div>
 <div id="workout-countdown-interval-row" class="editor-subrow" style="display:none;">
@@ -230,14 +230,14 @@
                         <label style="min-width:auto;">Режим:</label>
                         <select id="workout-sound-mode" class="select">
                             <option value="beep">🔔 Пикать</option>
-                            <option value="voice">🗣 Озвучивать</option>
+                            <option value="voice">🗣 Озвучивать</option><option value="off">Без звука</option>
                         </select>
                     </div>
                     <div class="checkbox-row"><input type="checkbox" id="workout-minute-beep"><label for="workout-minute-beep">⏱ Пикать каждую минуту</label></div>
                     <div id="workout-minute-beep-interval-row" class="editor-subrow" style="display:none;">
                         <label>Интервал:</label>
                         <select id="workout-minute-beep-interval" class="select">
-                            <option value="60">Каждую минуту</option><option value="120">Каждые 2 мин</option><option value="300">Каждые 5 мин</option><option value="600">Каждые 10 мин</option>
+                            <option value="15">Каждые 15 сек</option><option value="30">Каждые 30 сек</option><option value="60">Каждую минуту</option><option value="120">Каждые 2 мин</option><option value="300">Каждые 5 мин</option><option value="600">Каждые 10 мин</option>
                         </select>
                     </div>
                     <div class="checkbox-row"><input type="checkbox" id="workout-continuous-beep"><label for="workout-continuous-beep">🔁 Непрерывно повторять звук окончания отдыха</label></div>
@@ -247,7 +247,7 @@
             <div class="sound-section">
                 <div class="sound-section-title">Озвучка</div>
                 <div id="workout-announce-voice-hint" style="display:none; margin:0 0 10px; padding:10px 12px; border-radius:12px; background:var(--warn-soft); color:var(--warn); font-size:0.78rem; line-height:1.4;">
-                    Озвучка работает только в режиме «🗣 Озвучивать». Сейчас выбран «Пикать» — переключите режим в блоке «Звук».
+                    Голосовые параметры доступны только в режиме «Озвучивать».
                 </div>
                 <div class="editor-settings-card" style="margin:0; box-shadow:none;">
                     <div class="checkbox-row"><input type="checkbox" id="workout-announce-numbers"><label for="workout-announce-numbers">🔢 Озвучивать номер упражнения</label></div>
@@ -273,6 +273,7 @@
                 </div>
             </div>
 
+            <div id="workout-scope-extra"></div>
             <button type="button" class="btn ghost small" id="editor-reset-to-global-btn" onclick="resetWorkoutSettingsToGlobal()" style="width:100%; margin-top:4px;">↺ Использовать общие параметры</button>
             </div>
         </div>
@@ -532,21 +533,12 @@
 <div class="checkbox-row"><input id="set-hide-nav-activity" type="checkbox"><label for="set-hide-nav-activity">🔥 Скрыть «Активность»</label></div>
 <div class="checkbox-row"><input id="set-hide-nav-measurements" type="checkbox"><label for="set-hide-nav-measurements">📏 Скрыть «Замеры»</label></div>
 </div></div></div>
-</details><details class="settings-group" data-group="workout-preferences" open="">
-<summary>⚙️ Общие и личные параметры</summary>
-<div class="group-body">
-<div style="padding:10px 12px;background:var(--card-2);border:1px solid var(--border-soft);border-radius:12px;font-size:.82rem;line-height:1.45;color:var(--muted);">
-            По умолчанию все тренировки используют <b style="color:var(--text);">общие параметры</b> (звук, таймеры, повторы/вес).<br><br>
-            Если для одной тренировки нужны другие правила — откройте её в редакторе и нажмите <b style="color:var(--text);">«Настроить только эту тренировку»</b>. Остальные не изменятся.<br><br>
-            Быстрый старт всегда использует свои параметры отдельно.
-        </div>
-</div>
 </details><details class="settings-group" data-group="behavior" open="">
 <summary>🏋️ Управление тренировкой</summary>
-<div class="group-body">
+<div class="group-body"><p class="setting-note">Настройки тренировок по умолчанию. Личные параметры выбираются в редакторе, быстрый старт настраивается отдельно.</p>
 <div class="checkbox-row"><input id="set-wakelock" type="checkbox"><label for="set-wakelock">🔒 Не гасить экран<span class="hint">Экран не тухнет во время тренировки</span></label></div>
 
-<div class="checkbox-row"><input id="set-large-run-controls" type="checkbox"><label for="set-large-run-controls">🖐️ Крупные кнопки<span class="hint">Удобнее нажимать в зале</span></label></div><div class="checkbox-row"><input id="set-confirm-skip" type="checkbox"><label for="set-confirm-skip">→ Подтверждать пропуск<span class="hint">Спросить перед пропуском упражнения</span></label></div><div class="checkbox-row"><input id="set-show-start-time" type="checkbox"><label for="set-show-start-time">🕐 Показывать время старта</label></div><label>Расчёт прогресса тренировки<select class="input" id="set-progress-mode"><option value="sets">По подходам</option><option value="exercises">По упражнениям</option></select></label>
+<div class="checkbox-row"><input id="set-large-run-controls" type="checkbox"><label for="set-large-run-controls">🖐️ Крупные кнопки<span class="hint">Удобнее нажимать в зале</span></label></div><div class="checkbox-row"><input id="set-confirm-skip" type="checkbox"><label for="set-confirm-skip">→ Подтверждать пропуск<span class="hint">Спросить перед пропуском упражнения</span></label></div><div class="checkbox-row"><input id="set-show-start-time" type="checkbox"><label for="set-show-start-time">🕐 Показывать время старта</label></div><div class="checkbox-row"><input id="set-confirm-finish" type="checkbox"><label for="set-confirm-finish">Подтверждать завершение упражнения</label></div><div class="checkbox-row"><input id="set-skip-warmup" type="checkbox"><label for="set-skip-warmup">Пропускать разминку при автозапуске</label></div><label>Расчёт прогресса тренировки<select class="input" id="set-progress-mode"><option value="sets">По подходам</option><option value="exercises">По упражнениям</option></select></label>
 </div>
 </details><details class="settings-group" data-group="timers" open="">
 <summary>⏱ Таймеры и автозапуск</summary>
@@ -739,7 +731,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.189</strong><br>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.190</strong><br>
                 Данные хранятся локально.<br>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
@@ -781,33 +773,33 @@
 <div id="ft-energy-shade" aria-hidden="true" hidden></div>
 <button type="button" class="ft-energy-wake" id="ft-energy-wake" hidden onclick="ftEnergyWake()" aria-label="Восстановить яркость">☀ Яркость</button>
 
-  <script src="js/core.js?v=1.2.189" defer></script>
-  <script src="js/analytics.js?v=1.2.189" defer></script>
-  <script src="js/run-journal.js?v=1.2.189" defer></script>
-  <script src="js/history-store.js?v=1.2.189" defer></script>
-  <script src="js/formatters.js?v=1.2.189" defer></script>
-  <script src="js/migration.js?v=1.2.189" defer></script>
-  <script src="js/import.js?v=1.2.189" defer></script>
-  <script src="js/watch-push.js?v=1.2.189" defer></script>
-  <script src="js/energy-display.js?v=1.2.189" defer></script>
-  <script src="js/local-voice.js?v=1.2.189" defer></script>
-  <script src="js/comparison.js?v=1.2.189" defer></script>
-  <script src="js/app-platform.js?v=1.2.189" defer></script>
-  <script src="js/app-data.js?v=1.2.189" defer></script>
-  <script src="js/app-activity.js?v=1.2.189" defer></script>
-  <script src="js/app-session.js?v=1.2.189" defer></script>
-  <script src="js/app-reminders.js?v=1.2.189" defer></script>
-  <script src="js/app-appearance.js?v=1.2.189" defer></script>
-  <script src="js/app-timers.js?v=1.2.189" defer></script>
-  <script src="js/app-navigation.js?v=1.2.189" defer></script>
-  <script src="js/app-programs.js?v=1.2.189" defer></script>
-  <script src="js/app-measurements.js?v=1.2.189" defer></script>
-  <script src="js/app-workouts.js?v=1.2.189" defer></script>
-  <script src="js/app-run-ui.js?v=1.2.189" defer></script>
-  <script src="js/app-quick-start.js?v=1.2.189" defer></script>
-  <script src="js/app-history.js?v=1.2.189" defer></script>
-  <script src="js/app-settings.js?v=1.2.189" defer></script>
-  <script src="js/app.js?v=1.2.189" defer></script>
-  <script src="js/ui-icons.js?v=1.2.189" defer></script>
+  <script src="js/core.js?v=1.2.190" defer></script>
+  <script src="js/analytics.js?v=1.2.190" defer></script>
+  <script src="js/run-journal.js?v=1.2.190" defer></script>
+  <script src="js/history-store.js?v=1.2.190" defer></script>
+  <script src="js/formatters.js?v=1.2.190" defer></script>
+  <script src="js/migration.js?v=1.2.190" defer></script>
+  <script src="js/import.js?v=1.2.190" defer></script>
+  <script src="js/watch-push.js?v=1.2.190" defer></script>
+  <script src="js/energy-display.js?v=1.2.190" defer></script>
+  <script src="js/local-voice.js?v=1.2.190" defer></script>
+  <script src="js/comparison.js?v=1.2.190" defer></script>
+  <script src="js/app-platform.js?v=1.2.190" defer></script>
+  <script src="js/app-data.js?v=1.2.190" defer></script>
+  <script src="js/app-activity.js?v=1.2.190" defer></script>
+  <script src="js/app-session.js?v=1.2.190" defer></script>
+  <script src="js/app-reminders.js?v=1.2.190" defer></script>
+  <script src="js/app-appearance.js?v=1.2.190" defer></script>
+  <script src="js/app-timers.js?v=1.2.190" defer></script>
+  <script src="js/app-navigation.js?v=1.2.190" defer></script>
+  <script src="js/app-programs.js?v=1.2.190" defer></script>
+  <script src="js/app-measurements.js?v=1.2.190" defer></script>
+  <script src="js/app-workouts.js?v=1.2.190" defer></script>
+  <script src="js/app-run-ui.js?v=1.2.190" defer></script>
+  <script src="js/app-quick-start.js?v=1.2.190" defer></script>
+  <script src="js/app-history.js?v=1.2.190" defer></script>
+  <script src="js/app-settings.js?v=1.2.190" defer></script>
+  <script src="js/app.js?v=1.2.190" defer></script>
+  <script src="js/ui-icons.js?v=1.2.190" defer></script>
 </body>
 </html>
