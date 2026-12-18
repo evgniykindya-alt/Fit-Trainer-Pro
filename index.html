@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.202">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.206">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.202</title>
+<title>Fit Trainer Pro v1.2.206</title>
 <link rel="icon" href="icons/fit-icon-192-v120.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=120">
 
 <link rel="apple-touch-icon" sizes="180x180" href="icons/fit-icon-180-v120.png">
-  <link rel="stylesheet" href="css/app.css?v=1.2.202">
+  <link rel="stylesheet" href="css/app.css?v=1.2.206">
 </head>
 <body>
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.202</h1>
+    <h1>💪 Fit Trainer Pro v1.2.206</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -345,10 +345,12 @@
             </svg>
             <div class="big-timer warmup" id="warmup-timer">00:00</div>
         </div>
-        <button class="btn accent" id="warmup-finish-early-btn" onclick="finishWarmupEarly()">✓ Закончить разминку</button>
-        <button class="btn accent" id="warmup-confirm-btn" onclick="confirmWarmupFinished()" style="display:none;">✓ Завершить разминку</button>
-        <button class="btn warn" id="warmup-pause-btn" onclick="toggleWarmupPause()">❚❚ Пауза</button>
-        <button class="btn ghost" id="warmup-skip-btn" onclick="skipWarmupElement()" style="color:var(--muted);">→ Пропустить разминку</button>
+        <div class="run-stage-actions">
+            <button class="btn accent" id="warmup-finish-early-btn" onclick="finishWarmupEarly()">✓ Закончить разминку</button>
+            <button class="btn accent" id="warmup-confirm-btn" onclick="confirmWarmupFinished()" style="display:none;">✓ Завершить разминку</button>
+            <button class="btn warn" id="warmup-pause-btn" onclick="toggleWarmupPause()">❚❚ Пауза</button>
+            <button class="btn ghost" id="warmup-skip-btn" onclick="skipWarmupElement()" style="color:var(--muted);">→ Пропустить разминку</button>
+        </div>
     </div>
     <div id="phase-work" style="display:none;">
         <div class="timer-ring-wrap"><svg class="stage-art" viewBox="0 0 120 120" aria-hidden="true"><g class="stage-symbol" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M47 36 H73 M49 31 V41 M53 28 V44 M67 28 V44 M71 31 V41"/></g></svg>
@@ -366,9 +368,11 @@
             <div id="work-last-perf-meta" style="font-size:0.75rem; color:var(--muted); margin-top:4px;"></div>
         </div>
         <div id="work-set-timeline" class="set-timeline" style="display:none;"></div>
-        <button class="btn accent" id="work-finish-btn" onclick="finishExercise()">✓ Завершить упражнение</button>
-        <button class="btn warn" id="work-pause-btn" onclick="toggleWorkPause()" style="margin-top:8px;">❚❚ Пауза</button>
-        <button class="btn ghost" id="work-skip-btn" onclick="skipExercise()" style="margin-top:8px; color:var(--muted);">→ Пропустить упражнение</button>
+        <div class="run-stage-actions">
+            <button class="btn accent" id="work-finish-btn" onclick="finishExercise()">✓ Завершить упражнение</button>
+            <button class="btn warn" id="work-pause-btn" onclick="toggleWorkPause()">❚❚ Пауза</button>
+            <button class="btn ghost" id="work-skip-btn" onclick="skipExercise()" style="color:var(--muted);">→ Пропустить упражнение</button>
+        </div>
     </div>
     <div id="phase-rest" style="display:none;">
         <div class="free-rest-art" aria-hidden="true"><svg viewBox="0 0 160 160"><defs><clipPath id="free-drop-clip"><path d="M80 22 C68 48 45 72 45 96 A35 35 0 0 0 115 96 C115 72 92 48 80 22Z"/></clipPath></defs><g class="free-ripples" fill="none" stroke="currentColor"><circle cx="80" cy="80" r="54"/><circle cx="80" cy="80" r="68"/></g><g class="free-drop"><path d="M80 22 C68 48 45 72 45 96 A35 35 0 0 0 115 96 C115 72 92 48 80 22Z" fill="currentColor" fill-opacity=".08" stroke="currentColor" stroke-width="2"/><g clip-path="url(#free-drop-clip)"><path class="free-wave" d="M-160 83 Q-120 65 -80 83 T0 83 T80 83 T160 83 T240 83 T320 83 V160 H-160Z" fill="currentColor" opacity=".35"/><path class="free-wave second" d="M-160 94 Q-120 110 -80 94 T0 94 T80 94 T160 94 T240 94 T320 94 V160 H-160Z" fill="currentColor" opacity=".22"/><circle class="free-bubble" cx="72" cy="109" r="3" fill="currentColor"/><circle class="free-bubble second" cx="91" cy="114" r="4" fill="currentColor"/></g><path class="free-shine" d="M68 49 Q52 75 54 91" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/></g><g class="free-rest-waves" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M45 74 Q62 57 80 74 T115 74 M45 87 Q62 70 80 87 T115 87"/></g></svg></div><div id="rest-middle-icon" class="rest-icon-display" style="display:none;">💧</div>
@@ -400,7 +404,7 @@
         <div id="rest-note-block" style="display:none; margin:12px 0;">
             <textarea id="rest-note-textarea" class="input" placeholder="Например: отжался 55 раз" style="display:none; margin-top:8px; min-height:70px;"></textarea>
         </div>
-        <div class="rest-buttons">
+        <div class="rest-buttons run-stage-actions">
             <button class="btn accent" id="rest-skip-btn" onclick="skipRest()">→ Пропустить</button>            <button class="btn accent" id="rest-confirm-btn" onclick="confirmRestFinished()" style="display:none;">✓ Завершить отдых</button>            <button class="btn accent" id="rest-banner-btn" onclick="confirmBanner()" style="display:none;">▶ Продолжить</button>            <button class="btn warn" id="rest-pause-btn" onclick="toggleRestPause()">❚❚ Пауза</button>            <button class="btn blue" id="rest-undo-btn" onclick="undoLastElement()">↩ Предыдущее упражнение</button>
         </div>
     </div>
@@ -739,7 +743,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong id="app-version-text" style="color:var(--text);">Fit Trainer Pro v1.2.202</strong><br>
+<strong id="app-version-text" style="color:var(--text);">Fit Trainer Pro v1.2.206</strong><br>
                 Данные хранятся локально.<br>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
@@ -783,33 +787,33 @@
 <div id="ft-energy-shade" aria-hidden="true" hidden></div>
 <button type="button" class="ft-energy-wake" id="ft-energy-wake" hidden onclick="ftEnergyWake()" aria-label="Восстановить яркость">☀ Яркость</button>
 
-  <script src="js/core.js?v=1.2.202" defer></script>
-  <script src="js/analytics.js?v=1.2.202" defer></script>
-  <script src="js/run-journal.js?v=1.2.202" defer></script>
-  <script src="js/history-store.js?v=1.2.202" defer></script>
-  <script src="js/formatters.js?v=1.2.202" defer></script>
-  <script src="js/migration.js?v=1.2.202" defer></script>
-  <script src="js/import.js?v=1.2.202" defer></script>
-  <script src="js/watch-push.js?v=1.2.202" defer></script>
-  <script src="js/energy-display.js?v=1.2.202" defer></script>
-  <script src="js/local-voice.js?v=1.2.202" defer></script>
-  <script src="js/comparison.js?v=1.2.202" defer></script>
-  <script src="js/app-platform.js?v=1.2.202" defer></script>
-  <script src="js/app-data.js?v=1.2.202" defer></script>
-  <script src="js/app-activity.js?v=1.2.202" defer></script>
-  <script src="js/app-session.js?v=1.2.202" defer></script>
-  <script src="js/app-reminders.js?v=1.2.202" defer></script>
-  <script src="js/app-appearance.js?v=1.2.202" defer></script>
-  <script src="js/app-timers.js?v=1.2.202" defer></script>
-  <script src="js/app-navigation.js?v=1.2.202" defer></script>
-  <script src="js/app-programs.js?v=1.2.202" defer></script>
-  <script src="js/app-measurements.js?v=1.2.202" defer></script>
-  <script src="js/app-workouts.js?v=1.2.202" defer></script>
-  <script src="js/app-run-ui.js?v=1.2.202" defer></script>
-  <script src="js/app-quick-start.js?v=1.2.202" defer></script>
-  <script src="js/app-history.js?v=1.2.202" defer></script>
-  <script src="js/app-settings.js?v=1.2.202" defer></script>
-  <script src="js/app.js?v=1.2.202" defer></script>
-  <script src="js/ui-icons.js?v=1.2.202" defer></script>
+  <script src="js/core.js?v=1.2.206" defer></script>
+  <script src="js/analytics.js?v=1.2.206" defer></script>
+  <script src="js/run-journal.js?v=1.2.206" defer></script>
+  <script src="js/history-store.js?v=1.2.206" defer></script>
+  <script src="js/formatters.js?v=1.2.206" defer></script>
+  <script src="js/migration.js?v=1.2.206" defer></script>
+  <script src="js/import.js?v=1.2.206" defer></script>
+  <script src="js/watch-push.js?v=1.2.206" defer></script>
+  <script src="js/energy-display.js?v=1.2.206" defer></script>
+  <script src="js/local-voice.js?v=1.2.206" defer></script>
+  <script src="js/comparison.js?v=1.2.206" defer></script>
+  <script src="js/app-platform.js?v=1.2.206" defer></script>
+  <script src="js/app-data.js?v=1.2.206" defer></script>
+  <script src="js/app-activity.js?v=1.2.206" defer></script>
+  <script src="js/app-session.js?v=1.2.206" defer></script>
+  <script src="js/app-reminders.js?v=1.2.206" defer></script>
+  <script src="js/app-appearance.js?v=1.2.206" defer></script>
+  <script src="js/app-timers.js?v=1.2.206" defer></script>
+  <script src="js/app-navigation.js?v=1.2.206" defer></script>
+  <script src="js/app-programs.js?v=1.2.206" defer></script>
+  <script src="js/app-measurements.js?v=1.2.206" defer></script>
+  <script src="js/app-workouts.js?v=1.2.206" defer></script>
+  <script src="js/app-run-ui.js?v=1.2.206" defer></script>
+  <script src="js/app-quick-start.js?v=1.2.206" defer></script>
+  <script src="js/app-history.js?v=1.2.206" defer></script>
+  <script src="js/app-settings.js?v=1.2.206" defer></script>
+  <script src="js/app.js?v=1.2.206" defer></script>
+  <script src="js/ui-icons.js?v=1.2.206" defer></script>
 </body>
 </html>
