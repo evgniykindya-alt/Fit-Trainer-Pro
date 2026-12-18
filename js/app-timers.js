@@ -32,6 +32,7 @@ async function unlockAudio(event) {
     // Resume is called inside the user gesture, before any async work.
     const job=getAudioCtx(event?.isTrusted===true);
     if(typeof FTLocalVoice!=='undefined' && event?.isTrusted===true)FTLocalVoice.retryAudio();
+    try{if(!document.hidden && window.speechSynthesis?.paused)window.speechSynthesis.resume();}catch(e){}
     await job;
     if(typeof FTLocalVoice!=='undefined' && event?.isTrusted===true)FTLocalVoice.retryAudio();
 }
@@ -400,6 +401,7 @@ function startTimer(type, duration) {
     runState[`${type}Duration`] = duration || 0;
     runState[`${type}BeepPlayed`] = false;
     runState.lastBeepTargetTime = undefined;
+    delete runState._voiceReturnPending;delete runState._voiceReturnReport;
     ensureTicker(); updateTimersUI();
 }
 function pauseTimer(type) {
@@ -415,6 +417,7 @@ function resumeTimer(type) {
     runState[`${type}StartTime`] = nowMs();
     if(!runState[`${type}PushAttempt`])runState[`${type}PushAttempt`] = [Number(runState.startTime)||0,runState.index,runState.currentSet,type,Date.now()].join(':');
     runState[`${type}Paused`] = false;
+    if(runState._voiceReturnPending===type){delete runState._voiceReturnPending;runState._voiceReturnReport=true;}
     ensureTicker();
 }
 function stopTimer(type) {

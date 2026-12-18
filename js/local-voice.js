@@ -93,15 +93,33 @@ const FTLocalVoice = (() => {
         return {pcm,rate:pack.rate};
     }
     function db(){
-        if(!dbPromise)dbPromise=new Promise((res,rej)=>{
-            const r=indexedDB.open('ft-silero-cis-v1:'+new URL('.',document.baseURI).pathname,1);
-            r.onupgradeneeded=()=>{r.result.createObjectStore('packs');r.result.createObjectStore('phrases');};
-            r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);
-        }).catch(e=>{dbPromise=null;throw e;});
+        if(!dbPromise){
+            const pending=new Promise((res,rej)=>{
+                let finished=false,r;
+                const fail=e=>{if(finished)return;finished=true;clearTimeout(timer);rej(e);};
+                const timer=setTimeout(()=>fail(Error('Хранилище голоса не ответило')),2500);
+                try{r=indexedDB.open('ft-silero-cis-v1:'+new URL('.',document.baseURI).pathname,1);}catch(e){fail(e);return;}
+                r.onupgradeneeded=()=>{r.result.createObjectStore('packs');r.result.createObjectStore('phrases');};
+                r.onsuccess=()=>{
+                    const d=r.result;if(finished){d.close();return;}
+                    finished=true;clearTimeout(timer);
+                    const invalidate=()=>{if(dbPromise===pending)dbPromise=null;try{d.close();}catch(e){}};
+                    d.onversionchange=invalidate;d.onclose=invalidate;res(d);
+                };
+                r.onerror=()=>fail(r.error);r.onblocked=()=>fail(Error('Хранилище голоса занято'));
+            });
+            dbPromise=pending;pending.catch(()=>{if(dbPromise===pending)dbPromise=null;});
+        }
         return dbPromise;
     }
     async function store(mode,fn,table='packs'){
-        const d=await db();return new Promise((res,rej)=>{const tx=d.transaction(table,mode),r=fn(tx.objectStore(table));tx.oncomplete=()=>res(r.result);tx.onerror=tx.onabort=()=>rej(tx.error||Error('Хранилище недоступно'));});
+        const pending=db(),d=await pending;
+        try{return await new Promise((res,rej)=>{
+            const tx=d.transaction(table,mode),r=fn(tx.objectStore(table));
+            const timer=setTimeout(()=>{try{tx.abort();}catch(e){}rej(Error('Хранилище голоса не ответило'));},3500);
+            tx.oncomplete=()=>{clearTimeout(timer);res(r.result);};
+            tx.onerror=tx.onabort=()=>{clearTimeout(timer);rej(tx.error||Error('Хранилище недоступно'));};
+        });}catch(e){if(dbPromise===pending){dbPromise=null;try{d.close();}catch(_){} }throw e;}
     }
     async function migrate(){
         if(typeof DB==='undefined'||!DB.settings)return;
@@ -213,7 +231,7 @@ const FTLocalVoice = (() => {
             await ensureEngine();
             const parts=goalSpeechParts(text)||[text],audio=[];
             for(const part of parts)audio.push(await workerAsk('synth',part,id,30000));
-            const value=joinGoalAudio(audio);await rememberPhrase(key,value);return value;
+            const value=touch(key,joinGoalAudio(audio));rememberPhrase(key,value).catch(()=>{});return value;
         }).finally(()=>inflight.delete(key));
         inflight.set(key,job);return job;
     }
@@ -252,7 +270,7 @@ const FTLocalVoice = (() => {
         return new Blob([b],{type:'audio/wav'});
     }
     function eligible(task,mark) {
-        return mark===generation && task.guard() && (!task.live||!document.hidden) && Date.now()-task.at<(task.tick?950:task.urgent?4500:14000);
+        return mark===generation && task.guard() && (!task.live||!document.hidden) && Date.now()-task.at<(task.tick?950:task.duration?8000:task.urgent?4500:14000);
     }
     function lookup(task){
         const pack=packs.get(task.id);
@@ -272,7 +290,8 @@ const FTLocalVoice = (() => {
         let data=task.data;
         try{
             if(!data&&task.id){
-                await bounded(load(),1000);
+                data=lookup(task);
+                if(!data)await bounded(load(),1000);
                 if(installed.has(task.id)) {
                     if(!packs.has(task.id))await bounded(loadPack(task.id),1000);
                     data=lookup(task);
@@ -281,41 +300,57 @@ const FTLocalVoice = (() => {
             }
         }catch(e){status='Озвучка: '+String(e.message||e).slice(0,100);draw();if(Date.now()-lastVoiceError>30000&&typeof showToast==='function'){lastVoiceError=Date.now();showToast('Не удалось озвучить фразу выбранным голосом');}}
         if(!eligible(task,mark)){done(false);return;}
-        if(!data){done();return;}
+        if(!data){
+            // A stalled store/worker must not permanently silence the next announcement.
+            if(task.live && !task.tick && !task.onend && !task.retried){
+                task.retried=true;playback.unshift(task);done(false);return;
+            }
+            if(task.live && eligible(task,mark) && !task.tick && Date.now()-lastVoiceError>30000 && typeof showToast==='function'){
+                lastVoiceError=Date.now();showToast('Голос временно недоступен. Следующее сообщение будет повторно подготовлено.');
+            }
+            done();return;
+        }
         task.data=data;
         // Preserve natural pitch/tempo; only enforce a lower bound for one-second tick slots.
         if(task.tick)task.rate=Math.max(task.rate||.95,Math.min(1,data.pcm.length/data.rate/.9));
+        const recover=()=>{
+            if(ended||mark!==generation)return;
+            if(eligible(task,mark)){
+                if(typeof audioFreshGesture!=='undefined')audioFreshGesture=true;
+                if(!task.tick && !task.onend && !task.outputRetried){task.outputRetried=true;playback.unshift(task);done(false);return;}
+                if(task.live&&!task.onend&&!task.tick){deferredAudio=task;}
+                // On iOS a fresh audio context may require the next trusted tap.
+            }
+            done();
+        };
         const limit=Math.ceil(data.pcm.length/data.rate/(task.rate||1)*1000)+1200;
         try{
+            if(task.skipWebAudio)throw Error('Retry with local media');
             const ctx=await bounded(task.context(),task.urgent?350:600);
             if(!eligible(task,mark)){done(false);return;}
             if(!ctx||ctx.state!=='running')throw Error('Audio interrupted');
             const buffer=ctx.createBuffer(1,data.pcm.length,data.rate);buffer.copyToChannel(data.pcm,0);
             const node=ctx.createBufferSource();node.buffer=buffer;node.playbackRate.value=task.rate||1;
-            node.connect(ctx.destination);node.onended=()=>done();playing=node;node.start();
+            node.connect(ctx.destination);node.onended=()=>done();playing=node;const start=ctx.currentTime;node.start();
             // Safari can lose onended after an interruption; a watchdog always releases the queue.
-            playTimer=setTimeout(()=>done(),limit);return;
+            playTimer=setTimeout(()=>{if(ctx.state!=='running'||(Number.isFinite(start)&&ctx.currentTime-start < data.pcm.length/data.rate/(task.rate||1)*.8)){task.skipWebAudio=true;recover();}else done();},limit);return;
         }catch(e){if(mark!==generation)return;stopMedia();}
         // Use the SAME local PCM through HTML audio when Web Audio cannot resume.
         try{
             if(!eligible(task,mark)){done(false);return;}
             localUrl=URL.createObjectURL(wav(data));const audio=new Audio(localUrl);localMedia=audio;
-            audio.playbackRate=task.rate||1;audio.onended=()=>done();audio.onerror=()=>done();
+            audio.playbackRate=task.rate||1;audio.onended=()=>done();audio.onerror=()=>recover();
             const started=await bounded(Promise.resolve(audio.play()).then(()=>true).catch(()=>false),600);
             if(ended)return;
             if(!eligible(task,mark)){done(false);return;}
-            if(started){playTimer=setTimeout(()=>done(),limit);return;}
+            if(started){playTimer=setTimeout(()=>{if(audio.ended||audio.currentTime >= data.pcm.length/data.rate*.85)done();else recover();},limit);return;}
         }catch(e){}
-        if(mark===generation){
-            // A gesture can restore iOS audio; keep only the most recent, still relevant phrase.
-            if(task.live&&eligible(task,mark)&&!task.onend)deferredAudio=task;
-            done();
-        }
+        recover();
     }
     function resetOutput(){
-        const latest=deferredAudio||(currentTask?.data&&currentTask.live?currentTask:null);
+        const latest=deferredAudio||(currentTask?.live?currentTask:null)||playback.findLast(x=>x.live);
         stop();
-        if(latest&&eligible(latest,generation)&&!latest.onend)deferredAudio=latest;
+        if(latest&&eligible(latest,generation)&&!latest.onend){latest.outputRetried=false;latest.skipWebAudio=false;deferredAudio=latest;}
     }
     function retryAudio(){
         if(deferredAudio&&!playingTask){
@@ -325,14 +360,13 @@ const FTLocalVoice = (() => {
     }
     function foreground(){
         const v=voice(getEffectiveSetting('voiceURI'));
-        if(v){loadPack(v.id);prepareRun();drainWarm();}
+        if(v){load().then(()=>loadPack(v.id)).catch(()=>{});prepareRun();drainWarm();}
     }
     function route(uri,text,opts) {
         const v=voice(uri);
         if(!v)return false;if(!supported()){opts.onend?.();return true;}
         text=normalize(text);if(!text){opts.onend?.();return true;}
-        if(opts.tick&&currentTask?.tick){playback=playback.filter(x=>!x.tick);}
-        else if(opts.replace||opts.tick){stop();try{if(globalThis.speechSynthesis?.speaking||globalThis.speechSynthesis?.pending)globalThis.speechSynthesis.cancel();}catch(e){}}else deferredAudio=null;
+        if(opts.replace||opts.tick){stop();try{if(globalThis.speechSynthesis?.speaking||globalThis.speechSynthesis?.pending)globalThis.speechSynthesis.cancel();}catch(e){}}else deferredAudio=null;
         if(opts.live&&document.hidden){opts.onend?.();return true;}
         const task={...opts,id:v.id,text,at:Date.now()};
         if(task.tick)task.rate=Math.min(task.rate||1,.95);
@@ -404,7 +438,7 @@ const FTLocalVoice = (() => {
         const session=runState,index=session?.index,phase=session?.phase,set=session?.currentSet;
         const tick=phase==='countdown'&&/^\d+$/.test(normalize(text));const tickValue=session?.countdownValue;
         return route(uri,text,{fallback,replace:replace||urgent,onend,urgent,duration,tick,live:true,context:getAudioCtx,rate:tick?Math.min(getEffectiveSetting('voiceRate')||1,.95):(getEffectiveSetting('voiceRate')||1),
-            guard:()=>runState===session&&session?.index===index&&session?.phase===phase&&session?.currentSet===set&&!session?.isMuted&&isVoiceMode()&&getEffectiveSetting('voiceURI')===uri&&(!tick||session?.countdownValue===tickValue)});
+            guard:()=>runState===session&&session?.index===index&&session?.phase===phase&&session?.currentSet===set&&!session?.isMuted&&isVoiceMode()&&getEffectiveSetting('voiceURI')===uri&&(!tick||session?.countdownValue===tickValue)&&(!(duration||tick)||(!session?._menuOpen&&!session?.[phase+'Paused']))});
     }
     function unlock(){if(supported()&&(voice(DB.settings.voiceURI)||options().length)){unlockAudio();const uri=typeof getEffectiveSetting==='function'?getEffectiveSetting('voiceURI'):DB.settings.voiceURI;prepare(uri);load().then(()=>{const v=voice(uri);if(v&&installed.has(v.id)&&!engineReady&&!inflight.size)exclusive(ensureEngine).catch(()=>{});});}}
     function prepareRun(){
@@ -412,28 +446,30 @@ const FTLocalVoice = (() => {
         const w=runState.workout,uri=getEffectiveSetting('voiceURI');if(!voice(uri)||!w?.exercises)return;
         const phrases=[w.name],indexes=Array.from({length:w.exercises.length},(_,i)=>i).sort((a,b)=>Math.abs(a-runState.index)-Math.abs(b-runState.index));
         for(const i of indexes){
-            const el=w.exercises[i],setting=k=>FTCore.elementSetting(el,k,FTCore.effective(w,DB.settings,k,!!runState.isTemp));
+            const el=w.exercises[i],setting=k=>FTCore.resolved({...runState,index:i,phase:el.kind==='rest'?'rest':'work',restPhase:null},DB.settings,k);
             if(el.kind==='rest'){
                 const next=findNextElement(w.exercises,i);
-                let rest=setting('announceRestName')!==false?(el.restType==='water'?'Необходимо попить воды':'Отдых'):'';
+                let rest=setting('announceRestName')!==false?(el.restType==='water'?'Необходимо попить воды':el.circuit?.role==='round'?'Отдых между кругами':el.circuit?.role==='between'?'Отдых между упражнениями':'Отдых'):'';
                 if(next?.el.kind==='exercise'){
-                    const n=getExerciseNumber(w.exercises,next.idx),num=setting('announceNumbers'),name=setting('announceExerciseName')!==false;
+                    const n=next.el.circuit?.slot ?? getExerciseNumber(w.exercises,next.idx),num=setting('announceNumbers'),name=setting('announceExerciseName')!==false;
                     const part=num&&name?n+'. '+(next.el.name||''):num?String(n):name?(next.el.name||''):'';
                     if(part)rest=rest?rest+'. Следующее '+part:'Следующее '+part;
                 }
                 if(rest)phrases.push(rest);continue;
             }
             if(el.kind!=='exercise')continue;
-            const n=getExerciseNumber(w.exercises,i),doNum=setting('announceNumbers'),doName=setting('announceExerciseName')!==false,doGoal=setting('announceExerciseGoal')!==false;
-            const name=doNum&&doName?n+'. '+(el.name||'Упражнение'):doNum?String(n):doName?(el.name||'Упражнение'):'';
+            const n=el.circuit?.slot ?? getExerciseNumber(w.exercises,i),doNum=setting('announceNumbers'),doName=setting('announceExerciseName')!==false,doGoal=setting('announceExerciseGoal')!==false;
+            let name=doNum&&doName?n+'. '+(el.name||'Упражнение'):doNum?String(n):doName?(el.name||'Упражнение'):'';
+            if(doNum&&el.circuit?.role==='work'&&el.circuit.slot===1)name='Круг '+el.circuit.round+' из '+el.circuit.rounds+(name?', '+name:'');
             let goal='';
             if(doGoal){
                 if(el.type==='reps'||timedReps(el)){const r=el.targetReps||10;goal='Цель: '+r+' '+pluralReps(r);}
-                else if(el.type==='sets'&&Array.isArray(el.setTargets)&&el.setMode!=='time'){goal=(doNum?'Подход 1. ':'')+'Цель: '+FTCore.repGoal(el,1)+' '+pluralReps(FTCore.repGoal(el,1));}
+                else if(el.type==='sets'&&el.setMode!=='time'){goal=FTCore.setGoalSpeech(el,1,doNum,doGoal,pluralReps);}
                 else if(el.type==='sets'){const count=el.setsCount||3,r=el.targetReps||10;goal=count+' '+pluralApproaches(count)+' по '+(el.setMode==='time'?(el.setDuration||45)+' секунд':r+' '+pluralReps(r));}
             }
+            if(!doGoal&&el.type==='sets'&&el.setMode!=='time')goal=FTCore.setGoalSpeech(el,1,doNum,false,pluralReps);
             phrases.push([name,goal].filter(Boolean).join(', '));
-            if(doGoal&&el.type==='sets'&&Array.isArray(el.setTargets)&&el.setMode!=='time')for(let j=2;j<=Math.min(4,el.setsCount||3);j++){const r=FTCore.repGoal(el,j);phrases.push((doNum?'Подход '+j+'. ':'')+'Цель: '+r+' '+pluralReps(r));}
+            if((doNum||doGoal)&&el.type==='sets'&&el.setMode!=='time')for(let j=2;j<=Math.min(5,el.setsCount||3);j++)phrases.push(FTCore.setGoalSpeech(el,j,doNum,doGoal,pluralReps));
         }
         prepare(uri,phrases.slice(0,16));
     }

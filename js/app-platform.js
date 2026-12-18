@@ -447,13 +447,23 @@ function processNextConfirm() {
     const cancelText = item.options.cancelText || 'Отмена';
     const isDanger = item.options.danger !== false;
     const title = item.options.title || 'Подтверждение';
+    const notice = item.options.smartNotice;
+    const values = Array.isArray(notice?.values) ? notice.values.filter(Number.isFinite).slice(-5) : [];
+    const smart = values.length >= 3 && ['plateau','decline'].includes(notice.kind);
+    const bodyHtml = smart ? `<div class="ft-smart-notice ${notice.kind==='decline'?'decline':'plateau'}">
+        <div class="ft-smart-notice-name">${escapeHtml(notice.name)}</div>
+        <div class="ft-smart-notice-key"><strong>${notice.kind==='decline'?'−'+escapeHtml(String(notice.percent))+'%':values.length}</strong><span>${notice.kind==='decline'?'снижение результата':'тренировок без роста'}</span></div>
+        <div class="ft-smart-notice-metric">${escapeHtml(notice.metric)}</div>
+        <div class="ft-smart-notice-values">${values.map((n,i)=>`<div class="ft-smart-notice-value ${i===values.length-1?'latest':''}"><small>${i===values.length-1?'Последняя':i+1}</small><strong>${n}</strong></div>`).join('')}</div>
+        <div class="ft-smart-notice-description">${escapeHtml(notice.description)}</div>
+    </div>` : `<div style="text-align:center; white-space:pre-line; padding: 4px 8px; line-height: 1.5; color: var(--text); flex: 1; overflow-y: auto;">${escapeHtml(item.message)}</div>`;
     const overlay = document.createElement('div');
     overlay.className = 'notif-side-overlay';
     overlay.setAttribute('data-ft-confirm', '1');
     overlay.innerHTML = `<div class="notif-side-sheet">
         <div class="notif-side-grabber" id="confirm-grabber"><div class="notif-side-grabber-bar"></div></div>
         <h2 class="sheet-title">${escapeHtml(title)}</h2>
-        <div style="text-align:center; white-space:pre-line; padding: 4px 8px; line-height: 1.5; color: var(--text); flex: 1; overflow-y: auto;">${escapeHtml(item.message)}</div>
+        ${bodyHtml}
         <button type="button" class="btn ${isDanger ? 'danger' : 'accent'}" id="cc-ok">${escapeHtml(okText)}</button>
         <button type="button" class="btn ghost" id="cc-cancel">${escapeHtml(cancelText)}</button>
     </div>`;

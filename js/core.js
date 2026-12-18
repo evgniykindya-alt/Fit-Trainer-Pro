@@ -88,6 +88,14 @@ const FTCore = (() => {
   const validRepGoal = n => Number.isInteger(n) && n>=1 && n<=999;
   const hasSetGoals = e => e?.type==='sets' && e.setMode!=='time' && Array.isArray(e.setTargets);
   const repGoal = (e,set=1) => hasSetGoals(e)&&validRepGoal(e.setTargets[Math.max(0,set-1)])?e.setTargets[Math.max(0,set-1)]:(e?.targetReps||10);
+  // Set numbers give repetition goals context even when exercise numbering is off.
+  function setGoalSpeech(e,set,announceNumbers,announceGoal,pluralReps){
+    if(e?.type!=='sets'||e.setMode==='time')return '';
+    const parts=[];
+    if(announceNumbers||announceGoal)parts.push(set===1?'Первый подход':'Подход '+set);
+    if(announceGoal){const n=repGoal(e,set);parts.push('Цель: '+n+' '+pluralReps(n));}
+    return parts.join(', ');
+  }
   const setGoals = e => Array.from({length:Math.max(1,Math.min(999,Number(e?.setsCount)||3))},(_,i)=>Math.max(1,Math.min(999,Math.round(Number(repGoal(e,i+1))||10))));
   const validGoalArray = x => Array.isArray(x)&&x.length<=999&&x.every(validRepGoal);
   // Circuits are saved as ordinary exercise/rest stages. The flat queue is the
@@ -212,6 +220,6 @@ const FTCore = (() => {
     }
     return list;
   }
-  return {circuitConfig,circuitMeta,circuitGroupAt,circuitGroupsValid,buildCircuit,circuitLabel,circuitExerciseName,circuitWorkoutName,validRepGoal,hasSetGoals,repGoal,setGoals,scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
+  return {circuitConfig,circuitMeta,circuitGroupAt,circuitGroupsValid,buildCircuit,circuitLabel,circuitExerciseName,circuitWorkoutName,validRepGoal,hasSetGoals,repGoal,setGoalSpeech,setGoals,scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
 })();
 if(typeof module !== 'undefined') module.exports=FTCore;

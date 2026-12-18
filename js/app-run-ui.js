@@ -103,7 +103,7 @@ function renderRunProgress() {
     const info = runProgressInfo(runState, mode === 'exercises' ? 'exercises' : 'sets');
     const wrap = document.getElementById('run-progress');
     wrap.hidden = false;
-    document.getElementById('run-progress-count').textContent = `Пройдено ${info.done} из ${info.total} · ${mode === 'exercises' ? 'упр.' : 'подх.'}`;
+    document.getElementById('run-progress-count').textContent = `Пройдено ${info.done} из ${info.total}`;
     document.getElementById('run-progress-percent').textContent = info.percent + '%';
     const track = document.getElementById('progress-fill');
     track.innerHTML = info.fractions.map(f => `<span class="run-progress-segment"><i style="width:${f*100}%"></i></span>`).join('');
@@ -217,6 +217,8 @@ function updateTimersUI() {
     if (!runState) return;
     const session = runState;
     const { phase } = session;
+    const returning = !document.hidden && session._voiceReturnReport === true;
+    if(returning) delete session._voiceReturnReport;
     const workEl = runState.workout.exercises[runState.index];
     const isWorkTimer = phase === 'work' && FTCore.workDuration(workEl)>0;
     if (getEffectiveSetting('minuteBeep') && (phase === 'work' || (phase === 'rest' && !runState.restBannerMode) || phase === 'warmup')) {
@@ -226,12 +228,13 @@ function updateTimersUI() {
             const isCountdown = (phase === 'rest' && runState.restDuration>0) || (phase === 'warmup' && runState.warmupMode === 'timer') || isWorkTimer;
             const tt = (phase === 'rest') ? (runState.restDuration>0?getRemainingTime('rest'):getCurrentElapsed('rest')) : (phase === 'warmup' ? (runState.warmupMode === 'timer' ? getRemainingTime('warmup') : getCurrentElapsed('warmup')) : (isWorkTimer ? getRemainingTime('work') : getCurrentElapsed('work')));
             if (runState.lastBeepTargetTime === undefined) runState.lastBeepTargetTime = tt;
-            let trigger = false;
+            let trigger = returning && isVoiceMode() && tt > 0;
             if (isCountdown) { const prevBucket = Math.ceil(runState.lastBeepTargetTime / interval); const currBucket = Math.ceil(tt / interval); if (currBucket < prevBucket && tt > 0) trigger = true; }
             else { const prevBucket = Math.floor(runState.lastBeepTargetTime / interval); const currBucket = Math.floor(tt / interval); if (currBucket > prevBucket && tt > 0) trigger = true; }
             const localHidden=typeof FTLocalVoice!=='undefined' && FTLocalVoice.active() && isVoiceMode() && document.hidden;
             // Keep the last spoken bucket while hidden so only the latest time is announced on return.
-            const finalWarning=isCountdown && getFinalWarnSeconds()>0 && tt<=getFinalWarnSeconds();
+            const warningAlreadyMarked=phase==='work'?runState.timerBeepPlayed:runState[phase+'BeepPlayed'];
+            const finalWarning=isCountdown && getFinalWarnSeconds()>0 && tt<=getFinalWarnSeconds() && !(returning && localHidden===false && warningAlreadyMarked);
             if (trigger && !localHidden && !finalWarning) {
                 if (isVoiceMode() && !runState.isMuted) {
                     const seconds = Math.max(0, Math.round(tt));

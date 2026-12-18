@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.198';
+const APP_VERSION = '1.2.200';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -627,16 +627,10 @@ const durationClock = FTRunJournal.createClock(Date.now(), performance.now(), do
 /* @ft-block b059 */
 // После фона / блокировки экрана сразу догоняем UI по реальному времени
 if (typeof document !== 'undefined') {
-    window.addEventListener('pagehide', () => { if (runState && runState.phase !== 'finish') saveRunState(); });
-    document.addEventListener('freeze', () => { if (runState && runState.phase !== 'finish') saveRunState(); });
-    window.addEventListener('pageshow', () => {
-        if (!runState || runState.phase === 'finish') return;
-        restartTicker();
-    });
-    window.addEventListener('focus', () => {
-        if (!runState || runState.phase === 'finish') return;
-        restartTicker();
-    });
+    window.addEventListener('pagehide', () => { ftSuspendRunVoice(); if (runState && runState.phase !== 'finish') saveRunState(); });
+    document.addEventListener('freeze', () => { ftSuspendRunVoice(); if (runState && runState.phase !== 'finish') saveRunState(); });
+    window.addEventListener('pageshow', ftResumeRunVoice);
+    window.addEventListener('focus', ftResumeRunVoice);
 }
 /* @ft-block b060 */
 /* === СЕКУНДОМЕР-ТОЧКА === */
@@ -852,46 +846,55 @@ document.addEventListener('touchstart', (e) => {
 
 document.addEventListener('click', unlockAudio, { capture: true });
 document.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
+function ftSuspendRunVoice() {
+    if (hiddenAt) return;
+    hiddenAt = Date.now();
+    if (runState && isVoiceMode()) {
+        const phase=runState.phase,flag=phase==='work'?'timerFinished':phase+'Finished';
+        ftVoiceHiddenStage={session:runState,index:runState.index,set:runState.currentSet,phase,flag,finished:!!runState[flag]};
+        if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.active()){FTLocalVoice.stop();try{speechSynthesis.cancel();}catch(e){}}
+    }
+}
+function ftResumeRunVoice() {
+    if(document.hidden || !hiddenAt) return;
+    nowMs();
+    const previousVoiceStage=ftVoiceHiddenStage;ftVoiceHiddenStage=null;
+    hiddenAt=0; // Consume once: focus, pageshow and visibilitychange may all fire.
+    const sameStage=previousVoiceStage && runState===previousVoiceStage.session && runState.index===previousVoiceStage.index && runState.currentSet===previousVoiceStage.set && runState.phase===previousVoiceStage.phase;
+    const finishedVoiceStage=sameStage && !previousVoiceStage.finished && !!runState[previousVoiceStage.flag];
+    if(sameStage && !finishedVoiceStage && runNavigationUndo?.session!==runState && isVoiceMode()) runState._voiceReturnReport=true;
+    if(runState && isVoiceMode() && !runState.isMuted){
+        unlockAudio();
+        try{if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.active()) FTLocalVoice.foreground();}catch(e){}
+    }
+    if (runState?.phase === 'countdown') {
+        FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), !!runState.countdownWasHidden);
+        runState.countdownWasHidden = false;
+    }
+    if ((DB.settings.themeMode || 'auto') === 'auto') applyTheme();
+    if (runState && runState.phase !== 'finish') {
+        acquireWakeLock();
+        try { restartTicker(); renderRun(); } catch (e) { try { ensureTicker(); updateTimersUI(); } catch (e2) {} }
+        if(finishedVoiceStage && typeof FTLocalVoice!=='undefined' && FTLocalVoice.active() && runState===previousVoiceStage.session && runState.phase===previousVoiceStage.phase && runState.index===previousVoiceStage.index && runState.currentSet===previousVoiceStage.set && !runState.isMuted && !runState._menuOpen && !runState[runState.phase+'Paused']){
+            speakCritical(previousVoiceStage.phase==='rest'?'отдых закончен':previousVoiceStage.phase==='warmup'?'разминка завершена':'упражнение сделано',true);
+        }
+        saveRunState();
+    }
+    updateFooter();
+    if (document.getElementById('screen-home').classList.contains('active')) { try { renderHomeTodayBanner(); renderStreakBanner(); } catch(e) {} }
+    updateNotifGrabber();
+}
 document.addEventListener('visibilitychange', () => {
-    nowMs(); // close the previous visibility interval before updating timers
-    if (document.visibilityState === 'visible') {
-        const previousVoiceStage=ftVoiceHiddenStage;ftVoiceHiddenStage=null;
-        const localVoice=typeof FTLocalVoice!=='undefined' && FTLocalVoice.active() && isVoiceMode();
-        const finishedVoiceStage=localVoice && previousVoiceStage && runState===previousVoiceStage.session && runState.index===previousVoiceStage.index && runState.currentSet===previousVoiceStage.set && runState.phase===previousVoiceStage.phase && !previousVoiceStage.finished && !!runState[previousVoiceStage.flag];
-        if(localVoice){FTLocalVoice.stop();audioFreshGesture=/iPhone|iPad|iPod/i.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);unlockAudio();FTLocalVoice.foreground();}
-        hiddenAt = 0;
-        if (runState?.phase === 'countdown') {
-            FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), !!runState.countdownWasHidden);
-            runState.countdownWasHidden = false;
-        }
-        if ((DB.settings.themeMode || 'auto') === 'auto') applyTheme();
-        if (runState && runState.phase !== 'finish') {
-            acquireWakeLock();
-            // Перезапуск тикера + мгновенный пересчёт по wall-clock (не «отстаёт» после фона)
-            try { restartTicker(); renderRun(); } catch (e) { try { ensureTicker(); updateTimersUI(); } catch (e2) {} }
-            if(finishedVoiceStage && runState===previousVoiceStage.session && runState.phase===previousVoiceStage.phase && !runState.isMuted && !runState._menuOpen && !runState[runState.phase+'Paused']){
-                speakCritical(previousVoiceStage.phase==='rest'?'отдых закончен':previousVoiceStage.phase==='warmup'?'разминка завершена':'упражнение сделано',true);
-            }
-            saveRunState();
-        }
-        updateFooter();
-        if (document.getElementById('screen-home').classList.contains('active')) { try { renderHomeTodayBanner(); renderStreakBanner(); } catch(e) {} }
-        updateNotifGrabber();
-    } else {
-        hiddenAt = Date.now();
-        if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.active() && isVoiceMode() && runState){
-            const phase=runState.phase,flag=phase==='work'?'timerFinished':phase+'Finished';
-            ftVoiceHiddenStage={session:runState,index:runState.index,set:runState.currentSet,phase,flag,finished:!!runState[flag]};
-            FTLocalVoice.stop();try{speechSynthesis.cancel();}catch(e){}
-        }
-        if (runState?.phase === 'countdown') {
-            FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), false);
-            runState.countdownWasHidden = true;
-        }
-        if (runState && runState.phase !== 'finish') {
-            try { restartTicker(); } catch (e) {}
-            saveRunState();
-        }
+    nowMs();
+    if (!document.hidden) { ftResumeRunVoice(); return; }
+    ftSuspendRunVoice();
+    if (runState?.phase === 'countdown') {
+        FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), false);
+        runState.countdownWasHidden = true;
+    }
+    if (runState && runState.phase !== 'finish') {
+        try { restartTicker(); } catch (e) {}
+        saveRunState();
     }
 });
 

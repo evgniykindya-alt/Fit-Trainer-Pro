@@ -279,6 +279,7 @@ function restoreRunState(saved) {
         progressionSeen: saved.progressionSeen || [], smartSeen: saved.smartSeen || [], smartRestOffer: saved.smartRestOffer || null, smartMeasured: saved.smartMeasured || {},
         resetCountdownPhase: saved.resetCountdownPhase || null, countdownRestored: saved.phase === 'countdown', countdownRemainingMs: FTRunJournal.duration(saved.countdownRemainingMs, (saved.countdownValue ?? 3)*1000),
         workoutNameAnnounced: true, _flowStarting: false,
+        _voiceReturnPending: ['work','rest','warmup'].includes(restoredPhase) ? restoredPhase : null,
         isMuted: saved.isMuted || false,
         isDeload: saved.isDeload || false,
         deloadPercent: saved.deloadPercent ?? 35,
@@ -793,11 +794,11 @@ function startExerciseNow() {
                 const dur = el.setDuration || 45;
                 goalPart = `${sets} ${pluralApproaches(sets)} по ${dur} секунд`;
             } else {
-                const reps = el.targetReps || 10;
-                goalPart = FTCore.hasSetGoals(el)?`${doNum?'Подход 1. ':''}Цель: ${FTCore.repGoal(el,1)} ${pluralReps(FTCore.repGoal(el,1))}`:`${sets} ${pluralApproaches(sets)} по ${reps} ${pluralReps(reps)}`;
+                goalPart = FTCore.setGoalSpeech(el,1,doNum,doGoal,pluralReps);
             }
         }
     }
+    if (!doGoal && el.type==='sets' && el.setMode!=='time') goalPart=FTCore.setGoalSpeech(el,1,doNum,false,pluralReps);
     if (el.type === 'timer') {
         const dur = el.timerDuration || 60;
         if (isVoiceMode() && !runState.isMuted) {
@@ -1144,7 +1145,11 @@ function skipRest() {
 function beginBetweenSets() {
     runState.phase = 'work'; runState.workPaused = false;
     runState.restPhase = null; runState.restFinished = false; runState.restOvertime = 0;
-    if (runState.workout.exercises[runState.index]?.type==='sets'&&runState.workout.exercises[runState.index]?.setMode!=='time'&&Array.isArray(runState.workout.exercises[runState.index]?.setTargets)&&getEffectiveSetting('announceExerciseGoal')!==false){const n=FTCore.repGoal(runState.workout.exercises[runState.index],runState.currentSet);speakAtElementStart((getEffectiveSetting('announceNumbers')?`Подход ${runState.currentSet}. `:'')+`Цель: ${n} ${pluralReps(n)}`);}else if (getEffectiveSetting('announceNumbers')) speak(`Подход ${runState.currentSet}`);
+    const el=runState.workout.exercises[runState.index], doNum=getEffectiveSetting('announceNumbers');
+    if(el?.type==='sets'&&el.setMode!=='time'){
+        const speech=FTCore.setGoalSpeech(el,runState.currentSet,doNum,getEffectiveSetting('announceExerciseGoal')!==false,pluralReps);
+        if(speech)speakAtElementStart(speech);
+    }else if(doNum)speak(`Подход ${runState.currentSet}`);
     startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
     if (runNavigationUndo?.session === runState) { runNavigationUndo.holdWork = true; runState.workStartTime = null; document.getElementById('work-timer').innerText = formatTime(runState.workDuration || 0); }
     saveRunState(); renderRun();
@@ -1753,16 +1758,15 @@ async function smartBeforeExercise(session,el,index) {
     const key=String(el.exerciseId||index)+':'+hint.kind+(set?':set'+set:'');
     session.smartSeen ||= [];
     if(session.smartSeen.includes(key)) return;
-    const historyKey=JSON.stringify([session.workout.id,key]);
-    const previous=DB.settings.smartNoticeDates?.[historyKey];
-    if(previous && rows.slice(0,5).some(r=>r.date===previous)) return;
+    // A relevant trend remains visible on each new session, but never twice in one session.
     session.smartSeen.push(key); session._flowStarting=true; saveRunState();
     try {
         const canExtend=hint.kind==='decline' && el.type==='sets' && getEffectiveSetting('smartRest')!==false;
-        const answer=await customConfirm(`${el.name||'Упражнение'}${set?' · Подход '+set:''}\nПоследние результаты: ${hint.values.join(' / ')} повт.\n${hint.kind==='decline'?`Снижение на ${hint.percent}%. ${canExtend?'Увеличить отдых между подходами на 30 секунд только сегодня?':'Сравните условия последних тренировок.'}`:'Пять тренировок без роста. При необходимости измените нагрузку или отдых.'}`,{title:hint.kind==='decline'?'Снижение результата':'Стабильный результат',danger:false,okText:canExtend?'Увеличить на 30 сек':'Продолжить',cancelText:canExtend?'Оставить как есть':'Закрыть'});
+        const description=hint.kind==='decline'?(canExtend?'Увеличить отдых между подходами на 30 секунд только сегодня?':'Сравните условия последних тренировок.'):'При необходимости измените нагрузку или отдых.';
+        const name=(el.name||'Упражнение')+(set?' · Подход '+set:'');
+        const answer=await customConfirm(`${name}\nПоследние результаты: ${hint.values.join(' / ')} повт.\n${description}`,{title:hint.kind==='decline'?'Снижение результата':'Застой прогресса',danger:false,okText:canExtend?'Увеличить на 30 сек':'Продолжить',cancelText:canExtend?'Оставить как есть':'Закрыть',smartNotice:{name,values:hint.values,kind:hint.kind,percent:hint.percent,description,metric:el.type==='sets'&&!set?'Сумма повторений за тренировку':'Повторения'}});
         if(!FTRunJournal.readyTargetMatches(runState,session,index,el)) return;
         if(answer&&canExtend) el.restBetweenSets=(el.restBetweenSets??60)+30;
-        DB.settings.smartNoticeDates ||= {}; DB.settings.smartNoticeDates[historyKey]=rows[0].date; saveDB('settings');
         saveRunState();
     } finally { session._flowStarting=false; }
 }
