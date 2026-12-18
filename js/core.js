@@ -96,8 +96,17 @@ const FTCore = (() => {
     if(announceGoal){const n=repGoal(e,set);parts.push('Цель: '+n+' '+pluralReps(n));}
     return parts.join(', ');
   }
+  function setStartSpeech(e,name,goal){
+    if(e?.type!=='sets'||e.setMode==='time')return [name,goal].filter(Boolean).join(', ');
+    // The set label is already part of the goal; do not speak it twice for a named set.
+    if(goal&&/^(?:первый подход|подход 1)(?:,|$)/iu.test(goal)){
+      name=String(name||'').replace(/(?:^|[, ]+)(?:первый подход|подход 1)[.!]?$/iu,'').trim();
+    }
+    return [name,goal].filter(Boolean).join(', ');
+  }
   function betweenSetRestSpeech(set,announceRestName,announceNumbers){
-    return [announceRestName!==false?'Отдых':'',announceNumbers?'Следующий подход '+set:''].filter(Boolean).join('. ');
+    const rest=announceRestName!==false;
+    return [rest?'Отдых':'',rest||announceNumbers?'Следующий подход '+set:''].filter(Boolean).join('. ');
   }
   const setGoals = e => Array.from({length:Math.max(1,Math.min(999,Number(e?.setsCount)||3))},(_,i)=>Math.max(1,Math.min(999,Math.round(Number(repGoal(e,i+1))||10))));
   const validGoalArray = x => Array.isArray(x)&&x.length<=999&&x.every(validRepGoal);
@@ -223,6 +232,6 @@ const FTCore = (() => {
     }
     return list;
   }
-  return {circuitConfig,circuitMeta,circuitGroupAt,circuitGroupsValid,buildCircuit,circuitLabel,circuitExerciseName,circuitWorkoutName,validRepGoal,hasSetGoals,repGoal,setGoalSpeech,betweenSetRestSpeech,setGoals,scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
+  return {circuitConfig,circuitMeta,circuitGroupAt,circuitGroupsValid,buildCircuit,circuitLabel,circuitExerciseName,circuitWorkoutName,validRepGoal,hasSetGoals,repGoal,setGoalSpeech,setStartSpeech,betweenSetRestSpeech,setGoals,scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
 })();
 if(typeof module !== 'undefined') module.exports=FTCore;

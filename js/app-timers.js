@@ -401,7 +401,6 @@ function startTimer(type, duration) {
     runState[`${type}Duration`] = duration || 0;
     runState[`${type}BeepPlayed`] = false;
     runState.lastBeepTargetTime = undefined;
-    delete runState._voiceReturnPending;delete runState._voiceReturnReport;
     ensureTicker(); updateTimersUI();
 }
 function pauseTimer(type) {
@@ -417,7 +416,11 @@ function resumeTimer(type) {
     runState[`${type}StartTime`] = nowMs();
     if(!runState[`${type}PushAttempt`])runState[`${type}PushAttempt`] = [Number(runState.startTime)||0,runState.index,runState.currentSet,type,Date.now()].join(':');
     runState[`${type}Paused`] = false;
-    if(runState._voiceReturnPending===type){delete runState._voiceReturnPending;runState._voiceReturnReport=true;}
+    // Manual resume is not a new periodic announcement. Seed the actual frozen timer
+    // so the very next real boundary is not skipped before the first display tick.
+    const elapsed=Math.max(0,Math.floor(Number(runState[type+'ElapsedBeforePause'])||0));
+    const duration=Number(runState[type+'Duration'])||0;
+    runState.lastBeepTargetTime = duration>0?Math.max(0,duration-elapsed):elapsed;
     ensureTicker();
 }
 function stopTimer(type) {

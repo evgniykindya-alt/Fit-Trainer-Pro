@@ -279,7 +279,6 @@ function restoreRunState(saved) {
         progressionSeen: saved.progressionSeen || [], smartSeen: saved.smartSeen || [], smartRestOffer: saved.smartRestOffer || null, smartMeasured: saved.smartMeasured || {},
         resetCountdownPhase: saved.resetCountdownPhase || null, countdownRestored: saved.phase === 'countdown', countdownRemainingMs: FTRunJournal.duration(saved.countdownRemainingMs, (saved.countdownValue ?? 3)*1000),
         workoutNameAnnounced: true, _flowStarting: false,
-        _voiceReturnPending: ['work','rest','warmup'].includes(restoredPhase) ? restoredPhase : null,
         isMuted: saved.isMuted || false,
         isDeload: saved.isDeload || false,
         deloadPercent: saved.deloadPercent ?? 35,
@@ -779,6 +778,7 @@ function startExerciseNow() {
     if (doNum && doName) namePart = n + '. ' + (el.name || 'Упражнение');
     else if (doNum) namePart = String(n);
     else if (doName) namePart = (el.name || 'Упражнение');
+    if(!el.circuit&&el.type==='sets'&&el.setMode!=='time')namePart=doName?(el.name||'Упражнение'):'';
     const circle=el.circuit;
     if(doNum&&circle?.role==='work'&&circle.slot===1)namePart='Круг '+circle.round+' из '+circle.rounds+(namePart?', '+namePart:'');
     let goalPart = '';
@@ -808,7 +808,7 @@ function startExerciseNow() {
         }
         startTimer('work', dur);
     } else {
-        const speech = [namePart, goalPart].filter(Boolean).join(', ');
+        const speech = FTCore.setStartSpeech(el,namePart,goalPart);
         if (speech) speakAtElementStart(speech);
         startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
         if(typeof FTLocalVoice!=='undefined') FTLocalVoice.prepareBetweenSetRest?.();
@@ -1236,7 +1236,7 @@ function undoLastElement() {
         runState.restPhase = null; runState.restFinished = false; runState.restOvertime = 0;
         startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
         if (runNavigationUndo?.session === runState) { runNavigationUndo.holdWork = true; runState.workStartTime = null; document.getElementById('work-timer').innerText = formatTime(runState.workDuration || 0); }
-        if(isVoiceMode()&&el.type==='sets'&&el.setMode!=='time'&&Array.isArray(el.setTargets)&&getEffectiveSetting('announceExerciseGoal')!==false){const n=FTCore.repGoal(el,runState.currentSet);speakAtElementStart((getEffectiveSetting('announceNumbers')?`Подход ${runState.currentSet}. `:'')+`Цель: ${n} ${pluralReps(n)}`);}else if (isVoiceMode() && getEffectiveSetting('announceNumbers')) speak(`Подход ${runState.currentSet}`);
+        if(isVoiceMode()&&el.type==='sets'&&el.setMode!=='time'){const speech=FTCore.setGoalSpeech(el,runState.currentSet,getEffectiveSetting('announceNumbers'),getEffectiveSetting('announceExerciseGoal')!==false,pluralReps);if(speech)speakAtElementStart(speech);}else if (isVoiceMode() && getEffectiveSetting('announceNumbers')) speak(`Подход ${runState.currentSet}`);
         saveRunState(); renderRun();
         return;
     }

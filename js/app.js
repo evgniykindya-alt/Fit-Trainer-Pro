@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.201';
+const APP_VERSION = '1.2.202';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -862,7 +862,7 @@ function ftResumeRunVoice() {
     hiddenAt=0; // Consume once: focus, pageshow and visibilitychange may all fire.
     const sameStage=previousVoiceStage && runState===previousVoiceStage.session && runState.index===previousVoiceStage.index && runState.currentSet===previousVoiceStage.set && runState.phase===previousVoiceStage.phase;
     const finishedVoiceStage=sameStage && !previousVoiceStage.finished && !!runState[previousVoiceStage.flag];
-    if(sameStage && !finishedVoiceStage && runNavigationUndo?.session!==runState && isVoiceMode()) runState._voiceReturnReport=true;
+    // Reconnect audio only; the periodic timer decides whether an interval was missed.
     if(runState && isVoiceMode() && !runState.isMuted){
         unlockAudio();
         try{if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.active()) FTLocalVoice.foreground();}catch(e){}

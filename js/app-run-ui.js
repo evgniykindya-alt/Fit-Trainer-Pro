@@ -217,8 +217,6 @@ function updateTimersUI() {
     if (!runState) return;
     const session = runState;
     const { phase } = session;
-    const returning = !document.hidden && session._voiceReturnReport === true;
-    if(returning) delete session._voiceReturnReport;
     const workEl = runState.workout.exercises[runState.index];
     const isWorkTimer = phase === 'work' && FTCore.workDuration(workEl)>0;
     if (getEffectiveSetting('minuteBeep') && (phase === 'work' || (phase === 'rest' && !runState.restBannerMode) || phase === 'warmup')) {
@@ -228,13 +226,12 @@ function updateTimersUI() {
             const isCountdown = (phase === 'rest' && runState.restDuration>0) || (phase === 'warmup' && runState.warmupMode === 'timer') || isWorkTimer;
             const tt = (phase === 'rest') ? (runState.restDuration>0?getRemainingTime('rest'):getCurrentElapsed('rest')) : (phase === 'warmup' ? (runState.warmupMode === 'timer' ? getRemainingTime('warmup') : getCurrentElapsed('warmup')) : (isWorkTimer ? getRemainingTime('work') : getCurrentElapsed('work')));
             if (runState.lastBeepTargetTime === undefined) runState.lastBeepTargetTime = tt;
-            let trigger = returning && isVoiceMode() && tt > 0;
+            let trigger = false;
             if (isCountdown) { const prevBucket = Math.ceil(runState.lastBeepTargetTime / interval); const currBucket = Math.ceil(tt / interval); if (currBucket < prevBucket && tt > 0) trigger = true; }
             else { const prevBucket = Math.floor(runState.lastBeepTargetTime / interval); const currBucket = Math.floor(tt / interval); if (currBucket > prevBucket && tt > 0) trigger = true; }
             const localHidden=typeof FTLocalVoice!=='undefined' && FTLocalVoice.active() && isVoiceMode() && document.hidden;
             // Keep the last spoken bucket while hidden so only the latest time is announced on return.
-            const warningAlreadyMarked=phase==='work'?runState.timerBeepPlayed:runState[phase+'BeepPlayed'];
-            const finalWarning=isCountdown && getFinalWarnSeconds()>0 && tt<=getFinalWarnSeconds() && !(returning && localHidden===false && warningAlreadyMarked);
+            const finalWarning=isCountdown && getFinalWarnSeconds()>0 && tt<=getFinalWarnSeconds();
             if (trigger && !localHidden && !finalWarning) {
                 if (isVoiceMode() && !runState.isMuted) {
                     const seconds = Math.max(0, Math.round(tt));

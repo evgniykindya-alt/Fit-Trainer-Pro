@@ -55,7 +55,14 @@ const FTLocalVoice = (() => {
         match=t.match(/^(отдых\.\s*)?следующий подход (\d{1,3})$/);
         if(match){
             const next=has(pack,'следующий подход')?['следующий подход']:has(pack,'следующий')&&has(pack,'подход')?['следующий','подход']:[];
-            return next.length?[...(match[1]?['отдых']:[]),...next,...numberParts(+match[2])]:[];
+            const prefix=match[1]?['отдых']:[];
+            const full=[...prefix,...next,...numberParts(+match[2])];
+            if(next.length&&full.every(k=>has(pack,k)))return full;
+            // Existing offline packs may lack «следующий»; keep the actual set number audible.
+            const ordinal=phraseParts('подход '+match[2],pack,kind);
+            const link=has(pack,'далее')?['далее']:has(pack,'дальше')?['дальше']:[];
+            const fallback=[...prefix,...link,...ordinal];
+            return ordinal.length&&fallback.every(k=>has(pack,k))?fallback:[];
         }
         match=t.match(/^цель[: —-]* (\d{1,3}) повторени[еяй]$/);
         if(match)return ['цель',...unitParts(+match[1],'rep',pack)];
@@ -160,7 +167,11 @@ const FTLocalVoice = (() => {
         const m=normalize(text).match(/^(?:(.*?)\s*,\s*)?цель\s*[:—-]?\s*(\d{1,3}\s+повторени[еяй])$/iu);
         return m?[m[1]?.trim(), 'Цель '+m[2]].filter(Boolean):null;
     }
-    const phraseKey=(id,text)=>id+'\n'+(goalSpeechParts(text)?'goal-flow-v2\n':'')+normalize(text).toLowerCase();
+    function setStageSpeechParts(text){
+        const m=normalize(text).match(/^(?:(.*?)\s*,\s*)?(первый подход|подход \d{1,3})(?:\s*,\s*цель\s*[:—-]?\s*(\d{1,3}\s+повторени[еяй]))?$/iu);
+        return m?[m[1]?.trim(),m[2],m[3]?'Цель '+m[3]:null].filter(Boolean):null;
+    }
+    const phraseKey=(id,text)=>id+'\n'+(setStageSpeechParts(text)?'set-flow-v3\n':goalSpeechParts(text)?'goal-flow-v2\n':'')+normalize(text).toLowerCase();
     function joinGoalAudio(parts){
         if(!parts.length||parts.some(d=>!d.pcm?.length||d.rate!==24000))throw Error('Пустая фраза');
         if(parts.length===1)return {pcm:parts[0].pcm,rate:24000};
@@ -233,9 +244,13 @@ const FTLocalVoice = (() => {
         if(inflight.has(key))return inflight.get(key);
         const job=exclusive(async()=>{
             const cached=await storedPhrase(key);if(cached)return cached;
-            await ensureEngine();
-            const parts=goalSpeechParts(text)||[text],audio=[];
-            for(const part of parts)audio.push(await workerAsk('synth',part,id,30000));
+            const setParts=setStageSpeechParts(text),parts=setParts||goalSpeechParts(text)||[text],audio=[];
+            for(const part of parts){
+                const pack=packs.get(id);
+                const fixed=setParts&&pack&&/^(?:первый подход|подход \d{1,3})$/iu.test(part)?combine(pack,phraseParts(part,pack)):null;
+                if(fixed)audio.push(fixed);
+                else {await ensureEngine();audio.push(await workerAsk('synth',part,id,30000));}
+            }
             const value=touch(key,joinGoalAudio(audio));rememberPhrase(key,value).catch(()=>{});return value;
         }).finally(()=>inflight.delete(key));
         inflight.set(key,job);return job;
@@ -321,6 +336,8 @@ const FTLocalVoice = (() => {
         if(task.tick)task.rate=Math.max(task.rate||.95,Math.min(1,data.pcm.length/data.rate/.9));
         const recover=()=>{
             if(ended||mark!==generation)return;
+            if(task.heard?.()>=0.15){done();return;}
+            task.heard=null;
             if(eligible(task,mark)){
                 if(typeof audioFreshGesture!=='undefined')audioFreshGesture=true;
                 if(!task.tick && !task.onend && !task.outputRetried){task.outputRetried=true;playback.unshift(task);done(false);return;}
@@ -337,14 +354,14 @@ const FTLocalVoice = (() => {
             if(!ctx||ctx.state!=='running')throw Error('Audio interrupted');
             const buffer=ctx.createBuffer(1,data.pcm.length,data.rate);buffer.copyToChannel(data.pcm,0);
             const node=ctx.createBufferSource();node.buffer=buffer;node.playbackRate.value=task.rate||1;
-            node.connect(ctx.destination);node.onended=()=>done();playing=node;const start=ctx.currentTime;node.start();
+            node.connect(ctx.destination);node.onended=()=>done();playing=node;const start=ctx.currentTime;node.start();task.heard=()=>Math.max(0,ctx.currentTime-start);
             // Safari can lose onended after an interruption; a watchdog always releases the queue.
             playTimer=setTimeout(()=>{if(ctx.state!=='running'||(Number.isFinite(start)&&ctx.currentTime-start < data.pcm.length/data.rate/(task.rate||1)*.8)){task.skipWebAudio=true;recover();}else done();},limit);return;
         }catch(e){if(mark!==generation)return;stopMedia();}
         // Use the SAME local PCM through HTML audio when Web Audio cannot resume.
         try{
             if(!eligible(task,mark)){done(false);return;}
-            localUrl=URL.createObjectURL(wav(data));const audio=new Audio(localUrl);localMedia=audio;
+            localUrl=URL.createObjectURL(wav(data));const audio=new Audio(localUrl);localMedia=audio;task.heard=()=>Number(audio.currentTime)||0;
             audio.playbackRate=task.rate||1;audio.onended=()=>done();audio.onerror=()=>recover();
             const started=await bounded(Promise.resolve(audio.play()).then(()=>true).catch(()=>false),600);
             if(ended)return;
@@ -355,8 +372,9 @@ const FTLocalVoice = (() => {
     }
     function resetOutput(){
         const latest=deferredAudio||(currentTask?.live?currentTask:null)||playback.findLast(x=>x.live);
+        const heard=latest?.heard?.()||0;
         stop();
-        if(latest&&eligible(latest,generation)&&!latest.onend){latest.outputRetried=false;latest.skipWebAudio=false;deferredAudio=latest;}
+        if(latest&&heard<0.15&&eligible(latest,generation)&&!latest.onend){latest.outputRetried=false;latest.skipWebAudio=false;latest.heard=null;deferredAudio=latest;}
     }
     function retryAudio(){
         if(deferredAudio&&!playingTask){
@@ -477,6 +495,7 @@ const FTLocalVoice = (() => {
             if(el.kind!=='exercise')continue;
             const n=el.circuit?.slot ?? getExerciseNumber(w.exercises,i),doNum=setting('announceNumbers'),doName=setting('announceExerciseName')!==false,doGoal=setting('announceExerciseGoal')!==false;
             let name=doNum&&doName?n+'. '+(el.name||'Упражнение'):doNum?String(n):doName?(el.name||'Упражнение'):'';
+            if(!el.circuit&&el.type==='sets'&&el.setMode!=='time')name=doName?(el.name||'Упражнение'):'';
             if(doNum&&el.circuit?.role==='work'&&el.circuit.slot===1)name='Круг '+el.circuit.round+' из '+el.circuit.rounds+(name?', '+name:'');
             let goal='';
             if(doGoal){
@@ -485,12 +504,12 @@ const FTLocalVoice = (() => {
                 else if(el.type==='sets'){const count=el.setsCount||3,r=el.targetReps||10;goal=count+' '+pluralApproaches(count)+' по '+(el.setMode==='time'?(el.setDuration||45)+' секунд':r+' '+pluralReps(r));}
             }
             if(!doGoal&&el.type==='sets'&&el.setMode!=='time')goal=FTCore.setGoalSpeech(el,1,doNum,false,pluralReps);
-            phrases.push([name,goal].filter(Boolean).join(', '));
+            phrases.push(FTCore.setStartSpeech(el,name,goal));
             if((doNum||doGoal)&&el.type==='sets'&&el.setMode!=='time')for(let j=2;j<=Math.min(5,el.setsCount||3);j++)phrases.push(FTCore.setGoalSpeech(el,j,doNum,doGoal,pluralReps));
         }
         prepare(uri,phrases.slice(0,16));
         prepareBetweenSetRest();
     }
     function active(){return typeof getEffectiveSetting==='function'&&!!voice(getEffectiveSetting('voiceURI'));}
-    return {route,announce,prepare,prepareRun,prepareBetweenSetRest,unlock,stop,render,download,remove,choose,preview,options,load,active,durationParts,phraseParts,parsePack,combine,retryAudio,resetOutput,foreground,normalize,migrate,goalSpeechParts,joinGoalAudio};
+    return {route,announce,prepare,prepareRun,prepareBetweenSetRest,unlock,stop,render,download,remove,choose,preview,options,load,active,durationParts,phraseParts,parsePack,combine,retryAudio,resetOutput,foreground,normalize,migrate,goalSpeechParts,setStageSpeechParts,joinGoalAudio};
 })();
