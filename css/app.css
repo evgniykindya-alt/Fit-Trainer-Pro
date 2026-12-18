@@ -3605,3 +3605,8 @@ body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.
 .ft-smart-notice-value.latest{border-color:var(--primary)}
 .ft-smart-notice-value.latest strong{color:var(--primary)}
 .ft-smart-notice-description{font-size:.93rem;line-height:1.45;padding:3px 4px;overflow-wrap:anywhere}
+
+/* Short labels stay on one line; only the warning is red. */
+.ft-smart-notice-value small{white-space:nowrap;overflow-wrap:normal}
+.ft-backup-warning{color:var(--danger);font-size:.9rem;font-weight:650;line-height:1.45;text-align:center;padding:0 6px 6px}
+.ft-update-status{color:var(--muted);font-size:.84rem;line-height:1.45;text-align:center;margin:6px 0 0}
