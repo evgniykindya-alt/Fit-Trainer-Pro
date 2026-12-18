@@ -119,8 +119,8 @@ function getExerciseUniqueNames(workoutFilter) {
     (DB.history || []).forEach(r => {
         if (targetNorm && String(r.workoutId) !== targetNorm && r.workoutName !== targetNorm) return;
         const names = ensureExerciseNamesForRecord(r);
-        names.forEach(n => {
-            const name = (n || '').trim();
+        names.forEach((n,i) => {
+            const name = (r.exerciseCircuits?.[i]?FTCore.circuitExerciseName(n,r.exerciseCircuits[i]):n || '').trim();
             if (name) seen.add(name);
         });
     });
@@ -254,7 +254,7 @@ function renderActivityExerciseChart() {
     ];
     if(activityTab==='analysis'){
         metricOpts.push({v:'sets',t:'По подходам'});
-        const count=Math.max(0,...(DB.workouts||[]).filter(w=>activityExerciseWorkoutFilter==='all'||String(w.id)===activityExerciseWorkoutFilter||w.name===activityExerciseWorkoutFilter).flatMap(w=>w.exercises.filter(e=>e.kind==='exercise'&&normalizeExerciseName(e.name)===normalizeExerciseName(activityExerciseSelected)).map(e=>e.type==='sets'?Math.min(999,e.setsCount||3):1)));
+        const count=Math.max(0,...(DB.workouts||[]).filter(w=>activityExerciseWorkoutFilter==='all'||String(w.id)===activityExerciseWorkoutFilter||w.name===activityExerciseWorkoutFilter).flatMap(w=>w.exercises.filter(e=>e.kind==='exercise'&&normalizeExerciseName(e.circuit?FTCore.circuitWorkoutName(e,w.exercises):e.name)===normalizeExerciseName(activityExerciseSelected)).map(e=>e.type==='sets'?Math.min(999,e.setsCount||3):1)));
         for(let i=1;i<=count;i++)metricOpts.push({v:'set-'+i,t:'Подход '+i});
         metricOpts.push({v:'rest',t:'Средний отдых'});
     }
@@ -920,7 +920,7 @@ function renderSmartSetsChart(records){
     return `<div class="exercise-chart-wrap"><svg class="weight-chart-svg" viewBox="0 0 ${w} ${h}">${html}</svg></div><div class="ft-smart-legend">${legend}</div>${count>shown?'<small>Показаны первые 6 подходов. Остальные доступны в списке метрик.</small>':''}`;
 }
 function renderSmartActivity(graph='') {
-    const candidates=(DB.workouts||[]).filter(w=>activityExerciseWorkoutFilter==='all'||w.name===activityExerciseWorkoutFilter||String(w.id)===activityExerciseWorkoutFilter).flatMap(w=>w.exercises.filter(e=>e.kind==='exercise'&&normalizeExerciseName(e.name)===normalizeExerciseName(activityExerciseSelected)).map(e=>({w,e,rows:smartAnalysisRows(e,w.id)}))).filter(x=>x.rows.length).sort((a,b)=>Date.parse(b.rows[0].date)-Date.parse(a.rows[0].date));
+    const candidates=(DB.workouts||[]).filter(w=>activityExerciseWorkoutFilter==='all'||w.name===activityExerciseWorkoutFilter||String(w.id)===activityExerciseWorkoutFilter).flatMap(w=>w.exercises.filter(e=>e.kind==='exercise'&&normalizeExerciseName(e.circuit?FTCore.circuitWorkoutName(e,w.exercises):e.name)===normalizeExerciseName(activityExerciseSelected)).map(e=>({w,e,rows:smartAnalysisRows(e,w.id)}))).filter(x=>x.rows.length).sort((a,b)=>Date.parse(b.rows[0].date)-Date.parse(a.rows[0].date));
     const item=candidates[0]; if(!item) return '';
     const {w,e,rows}=item,last=rows[0],prev=rows[1],metric=activityExerciseMetric==='sets'?'sum':activityExerciseMetric,set=/^set-\d+$/.test(metric)?Number(metric.slice(4)):0;
     const repMetric=['max','sum','first'].includes(metric)||set>0;

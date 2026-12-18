@@ -325,7 +325,7 @@ function restListRows(log, finish = false) {
     const entries = structuredRestLog(log).sort((a,b)=>a.index-b.index || a.set-b.set);
     let cursor = 0;
     function row(e) {
-        const label = e.kind === 'water' ? 'Вода' : e.set > 1 ? 'Отдых · перед подходом ' + e.set : 'Отдых';
+        const label = e.kind === 'water' ? 'Вода' : e.set > 1 ? 'Отдых · перед подходом ' + e.set : e.name==='Отдых между кругами'?'Отдых между кругами':e.name==='Отдых между упражнениями'?'Отдых между упражнениями':'Отдых';
         return `<div class="history-rest-line"><span><span class="result-stage-icon" aria-hidden="true">${e.kind === 'water' ? '💧' : '🌊'}</span> ${label}</span><span>${formatTime(e.seconds)}</span></div>`;
     }
     return {
@@ -368,7 +368,7 @@ function recordRestStage(session, now) {
     const kind = !between && el.restType === 'water' ? 'water' : 'rest';
     const log = session.restLog ||= [];
     if (log.some(e=>e.index===session.index && e.set===set)) return;
-    log.push({index:session.index,set,kind,name:between ? (el.name || '') : '',seconds:Math.floor(FTRunJournal.elapsed(session,'rest',now))});
+    log.push({index:session.index,set,kind,name:between ? (el.name || '') : el.circuit?.role==='round'?'Отдых между кругами':el.circuit?.role==='between'?'Отдых между упражнениями':'',seconds:Math.floor(FTRunJournal.elapsed(session,'rest',now))});
 }
 /* @ft-end b062 */
 
@@ -474,7 +474,7 @@ async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
         acquireWakeLock(); enableExitProtection();
         if(typeof FTLocalVoice!=='undefined') FTLocalVoice.prepareRun();
         renderRun(); showScreen('screen-run'); saveRunState();
-        if (workoutForRun.autoStart) scheduleReadyFlow(400);
+        if (workoutForRun.exercises[0]?.circuit?autoStartCurrent():workoutForRun.autoStart) scheduleReadyFlow(400);
     } finally { startWorkoutInProgress = false; }
 }
 
@@ -778,6 +778,8 @@ function startExerciseNow() {
     if (doNum && doName) namePart = n + '. ' + (el.name || 'Упражнение');
     else if (doNum) namePart = String(n);
     else if (doName) namePart = (el.name || 'Упражнение');
+    const circle=el.circuit;
+    if(doNum&&circle?.role==='work'&&circle.slot===1)namePart='Круг '+circle.round+' из '+circle.rounds+(namePart?', '+namePart:'');
     let goalPart = '';
     if (doGoal) {
         if (el.type === 'reps' || timedReps(el)) {
@@ -1443,6 +1445,7 @@ function openRunMenu() {
 function openRunQueueEditor() {
     if (!runState || runState.phase === 'finish') return;
     if (hasOpenOverlay()) return;
+    if(runState.workout.exercises.some(e=>FTCore.circuitMeta(e))){showToast('Порядок кругов меняется до старта. Пропуск и отмена доступны на экране тренировки.');return;}
 
     const tempExercises = [];
     runState.workout.exercises.forEach((el, i) => {

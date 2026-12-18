@@ -126,7 +126,8 @@ function getQuickStartWorkoutSettings() {
     return settings;
 }
 
-async function quickStartPreset(type) {
+async function quickStartPreset(type, circuitWorkout = null) {
+    if(type==='circuit'&&(!circuitWorkout||!FTCore.workoutValid(circuitWorkout))){showToast('Проверьте круговую тренировку');return;}
     if(typeof FTLocalVoice!=='undefined') FTLocalVoice.unlock();
     if (importStaging || startWorkoutInProgress || pendingRunDiscard) return;
     startWorkoutInProgress = true;
@@ -159,7 +160,12 @@ async function quickStartPreset(type) {
 
     const quickPrefs = getQuickStartSettings();
     let workout = null;
-    if (type === 'tabata') {
+    if(type==='circuit'){
+        if(!circuitWorkout||!FTCore.workoutValid(circuitWorkout))return;
+        workout=JSON.parse(JSON.stringify(circuitWorkout));
+        // Identical quick configurations compare the same stage in later visits.
+        workout.exercises.forEach((e,i)=>{if(e.kind==='exercise')e.exerciseId='quick-circuit-'+i;});
+    } else if (type === 'tabata') {
         workout = { id: Date.now(), name: 'Tabata ⚡', autoStart: quickPrefs.autoStart, exercises: [] };
         for (let i = 0; i < 8; i++) {
             workout.exercises.push({ kind: 'exercise', name: 'Раунд ' + (i+1), type: 'timer', timerDuration: 20 });
@@ -184,8 +190,8 @@ async function quickStartPreset(type) {
     if (workout) {
         // Быстрые интервалы должны переходить дальше без режима «время вышло».
         workout.quickStart = true;
-        workout.settings = { ...(workout.settings || {}), ...getQuickStartWorkoutSettings() };
-        startTempWorkout(workout);
+        workout.settings = type==='circuit'?{...getQuickStartWorkoutSettings(),...(workout.settings||{})}:{ ...(workout.settings || {}), ...getQuickStartWorkoutSettings() };
+        if(type==='circuit')startTempWorkout(workout,{screen:'screen-home'});else startTempWorkout(workout);
     }
     } finally { startWorkoutInProgress = false; }
 }
@@ -268,7 +274,7 @@ function startTempWorkout(workout, origin = captureRunOrigin()) {
     renderRun();
     showScreen('screen-run');
     saveRunState();
-    if (workout.autoStart) scheduleReadyFlow(400);
+    if (workout.exercises[0]?.circuit?autoStartCurrent():workout.autoStart) scheduleReadyFlow(400);
 }
 
 function openQuickTimerSheet() {

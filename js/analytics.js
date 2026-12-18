@@ -9,7 +9,7 @@ function getExerciseProgressData(exName, periodDays, metric, workoutFilter) {
     for (const r of DB.history || []) {
         const key = String(r.workoutId);
         const ids = idsByWorkout.get(key) || new Set();
-        (r.exerciseNames || []).forEach((n,i) => { if (normalizeExerciseName(n) === targetNorm && r.exerciseIds?.[i]) ids.add(r.exerciseIds[i]); });
+        (r.exerciseNames || []).forEach((n,i) => { if (normalizeExerciseName(r.exerciseCircuits?.[i]?FTCore.circuitExerciseName(n,r.exerciseCircuits[i]):n) === targetNorm && r.exerciseIds?.[i]) ids.add(r.exerciseIds[i]); });
         idsByWorkout.set(key, ids);
     }
     (DB.history || []).forEach(r => {
@@ -28,7 +28,7 @@ function getExerciseProgressData(exName, periodDays, metric, workoutFilter) {
         for (let i = 0; i < names.length; i++) {
             const ids = idsByWorkout.get(String(r.workoutId));
             const id = r.exerciseIds?.[i];
-            if (normalizeExerciseName(names[i]) === targetNorm || (id && ids?.size === 1 && ids.has(id))) { exIdx = i; break; }
+            if (normalizeExerciseName(r.exerciseCircuits?.[i]?FTCore.circuitExerciseName(names[i],r.exerciseCircuits[i]):names[i]) === targetNorm || (id && ids?.size === 1 && ids.has(id))) { exIdx = i; break; }
         }
         if (exIdx === -1) return;
         const origIdx = origIdxs[exIdx] !== undefined ? origIdxs[exIdx] : exIdx;
@@ -103,6 +103,9 @@ function getLastExerciseStats(exerciseName, aliases = [], exerciseId = null, wor
     const key = normalizeExerciseName(exerciseName);
     const keys = new Set([key, ...aliases.map(normalizeExerciseName)]);
     if (!key || !Array.isArray(DB.history) || !DB.history.length) return null;
+    const current=(typeof runState!=='undefined'&&runState?.workout&&String(runState.workout.id)===String(workoutId)?runState.workout:null)||DB.workouts?.find(w=>String(w.id)===String(workoutId));
+    const circle=!!current?.exercises?.find(e=>e.exerciseId===exerciseId&&e.circuit);
+    const comparisonKey=circle&&typeof runState!=='undefined'&&runState?.isTemp&&typeof ftComparisonRunRef==='function'?ftComparisonRunRef(runState).comparisonKey:null;
     let best = null, bestTime = -Infinity;
     for (const r of DB.history) {
         const time = new Date(r.startTime).getTime();
@@ -112,7 +115,8 @@ function getLastExerciseStats(exerciseName, aliases = [], exerciseId = null, wor
         for (let i = 0; i < names.length; i++) {
             const sameWorkout = workoutId != null && String(r.workoutId) === String(workoutId);
             const recordedId = r.exerciseIds?.[i];
-            if (sameWorkout && exerciseId && recordedId ? recordedId !== exerciseId : !keys.has(normalizeExerciseName(names[i]))) continue;
+            if(circle){if(!(sameWorkout||comparisonKey&&comparisonKey===r.comparisonKey)||recordedId!==exerciseId)continue;}
+            else if (sameWorkout && exerciseId && recordedId ? recordedId !== exerciseId : !keys.has(normalizeExerciseName(names[i]))) continue;
             if (ensureExerciseTypesForRecord(r)?.[i] === 'time') continue;
             const orig = origIdxs[i] !== undefined ? origIdxs[i] : i;
             const sets = pickKeyedArray(r.setResults, orig);

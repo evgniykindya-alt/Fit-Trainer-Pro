@@ -351,6 +351,12 @@ function renderRun() {
     const elements = workout.exercises;
     if (index >= elements.length) { showFinishScreen(); return; }
     const el = elements[index];
+    const circleBadge=document.getElementById('ft-run-circuit');
+    if(circleBadge){
+        const m=FTCore.circuitMeta(el);
+        circleBadge.hidden=!m;
+        circleBadge.textContent=m?FTCore.circuitLabel(m)+(m.role==='round'?' · Отдых между кругами':m.role==='between'?' · Отдых':' · Упражнение '+m.slot+' из '+m.slots):'';
+    }
     const phaseLabel = document.getElementById('phase-label');
     const phaseHeaderEl = document.getElementById('phase-header-el');
     const currentExEl = document.getElementById('current-exercise');

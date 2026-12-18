@@ -82,6 +82,7 @@ async function showFinishScreen() {
     currentExEl.innerText = '';
     currentExEl.style.display = 'none';
     document.getElementById('start-time-display').style.display = 'none';
+    const cb=document.getElementById('ft-run-circuit');if(cb){cb.hidden=true;cb.textContent='';}
     const sb = document.getElementById('set-badge');
     if (sb) sb.style.display = 'none';
 
@@ -101,6 +102,7 @@ async function showFinishScreen() {
     });
 
     const sessionVol = calcSessionVolume(runState.setResults, runState.setWeights);
+    const circuitIds=[...new Set(runState.workout.exercises.filter(e=>e.circuit).map(e=>e.circuit.id))];
     const record = {
         id: Date.now(), workoutId: runState.workout.id, workoutName: runState.workout.name,
         comparisonKey: ftComparisonRunRef(runState).comparisonKey,
@@ -111,6 +113,7 @@ async function showFinishScreen() {
         exerciseTimes: [...runState.exerciseTimes],
         restLog: structuredRestLog(runState.restLog), restLogPartial: !!runState.restLogPartial,
         exerciseNames: runState.workout.exercises.filter(e => e.kind === 'exercise').map(e => e.name || ''),
+        ...(circuitIds.length?{exerciseCircuits:runState.workout.exercises.filter(e=>e.kind==='exercise').map(e=>e.circuit?{round:e.circuit.round,rounds:e.circuit.rounds,slot:e.circuit.slot,slots:e.circuit.slots,block:circuitIds.indexOf(e.circuit.id)+1}:null)}:{}),
         exerciseOriginalIndices,
         exerciseIds: runState.workout.exercises.filter(e => e.kind === "exercise").map(e => e.exerciseId || null),
         exerciseTypes,
@@ -173,7 +176,7 @@ async function showFinishScreen() {
         const hasWeight = Array.isArray(weights) && weights.length && weights.some(w => w > 0);
         const timeStr = isSkipped ? '⏭' : formatTime(t || 0);
         const timeColor = isSkipped ? 'var(--muted)' : 'var(--accent)';
-        exListHtml += resultExerciseRows(takeRest,i,exCounter,el.name,timeStr,timeColor,sets,weights);
+        exListHtml += resultExerciseRows(takeRest,i,exCounter,el.circuit?FTCore.circuitWorkoutName(el,runState.workout.exercises):el.name,timeStr,timeColor,sets,weights);
     });
     exListHtml += takeRest.before(Infinity);
 
@@ -563,7 +566,7 @@ function openHistoryItemDetail(id) {
         const hasWeight = Array.isArray(weights) && weights.length && weights.some(w => w > 0);
         const timeStr = isSkipped ? '⏭' : formatTime(t || 0);
         const timeColor = isSkipped ? 'var(--muted)' : 'var(--accent)';
-        exListHtml += resultExerciseRows(takeRest,origIdx,i+1,name,timeStr,timeColor,sets,weights);
+        exListHtml += resultExerciseRows(takeRest,origIdx,i+1,r.exerciseCircuits?.[i]?FTCore.circuitExerciseName(name,r.exerciseCircuits[i]):name,timeStr,timeColor,sets,weights);
         if(Array.isArray(r.exerciseSetTargets?.[i])&&new Set(r.exerciseSetTargets[i]).size>1)exListHtml+=`<div class="setting-note">Цели по подходам: ${r.exerciseSetTargets[i].map(n=>Number(n)||0).join(' / ')} повт.</div>`;
     });
     exListHtml += takeRest.before(Infinity);
@@ -1152,7 +1155,7 @@ async function editHistorySets(id) {
 function ftComparisonRunRef(s){
     const w=s.workout;
     return {workoutId:w.id,startTime:new Date(s.startTime).toISOString(),isDeload:!!s.isDeload,
-        comparisonKey:s.isTemp?'quick:'+JSON.stringify([w.name,w.exercises.map(e=>[e.kind,e.name,e.type,e.timerDuration,e.duration,e.setsCount,e.setMode,e.setDuration,e.targetReps,e.restBetweenSets,...(Array.isArray(e.setTargets)?[e.setTargets]:[])])]):null};
+        comparisonKey:s.isTemp?'quick:'+JSON.stringify([w.name,w.exercises.map(e=>[e.kind,e.name,e.type,e.timerDuration,e.duration,e.setsCount,e.setMode,e.setDuration,e.targetReps,e.restBetweenSets,...(Array.isArray(e.setTargets)?[e.setTargets]:[]),...(e.circuit?[[e.circuit.round,e.circuit.rounds,e.circuit.slot,e.circuit.slots,e.circuit.role]]:[])])]):null};
 }
 /* @ft-end b094 */
 
@@ -1171,7 +1174,7 @@ function ftCompareSummary(label,a,b,unit){
 }
 function ftCompareMarkup(current,prior){
     const rows=FTComparison.pairs(current,prior).map(({current:a,prior:b,ambiguous})=>{
-        const title=escapeHtml(a?.name||b?.name||'Упражнение');
+        const title=escapeHtml(a?.displayName||b?.displayName||a?.name||b?.name||'Упражнение');
         if(!a||!b)return '<div class="ft-compare-ex"><b>'+title+'</b><small>'+(ambiguous?'Не удалось однозначно сопоставить':a?'Нет в выбранной прошлой записи':'Нет в текущей записи')+'</small></div>';
         if(a.skipped||b.skipped)return '<div class="ft-compare-ex"><b>'+title+'</b><small>'+(a.skipped?'Пропущено в текущей записи':'Пропущено в прошлой записи')+'</small></div>';
         const type=a.type===b.type?a.type:null,unit=type==='time'?'сек':'повт.';
@@ -1223,7 +1226,7 @@ function openWorkoutComparison(id){
     const show=()=>{ov.querySelector('[data-compare-body]').innerHTML=ftCompareMarkup(current,candidates[Number(selector.value)]);};
     selector.onchange=show;show();
     const rows=FTComparison.rows(current),exselect=ov.querySelector('#ft-compare-exercise');
-    exselect.innerHTML=rows.map((r,i)=>'<option value="'+i+'">'+escapeHtml(r.name)+'</option>').join('');
+    exselect.innerHTML=rows.map((r,i)=>'<option value="'+i+'">'+escapeHtml(r.displayName||r.name)+'</option>').join('');
     const trend=()=>{const r=rows[Number(exselect.value)],body=ov.querySelector('[data-trend-body]');if(!r){body.textContent='Нет данных';return;}
         const records=[current,...candidates].filter(x=>!!x.isDeload===!!current.isDeload).sort((a,b)=>new Date(a.startTime)-new Date(b.startTime)).slice(-10);
         const pts=records.map(record=>{const pair=record===current?r:FTComparison.pairs(current,record)[Number(exselect.value)]?.prior;return {record,v:FTComparison.comparable(r,pair)?FTComparison.metric(pair):null};}).filter(x=>x.v!=null);

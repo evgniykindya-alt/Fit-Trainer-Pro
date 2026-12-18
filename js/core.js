@@ -90,7 +90,85 @@ const FTCore = (() => {
   const repGoal = (e,set=1) => hasSetGoals(e)&&validRepGoal(e.setTargets[Math.max(0,set-1)])?e.setTargets[Math.max(0,set-1)]:(e?.targetReps||10);
   const setGoals = e => Array.from({length:Math.max(1,Math.min(999,Number(e?.setsCount)||3))},(_,i)=>Math.max(1,Math.min(999,Math.round(Number(repGoal(e,i+1))||10))));
   const validGoalArray = x => Array.isArray(x)&&x.length<=999&&x.every(validRepGoal);
-  const workoutValid = w => object(w) && typeof w.name === 'string' && Array.isArray(w.exercises) && w.exercises.every(e => object(e) && (!e.kind || ['exercise','rest','warmup'].includes(e.kind)) && (!e.type || ['time','timer','reps','sets'].includes(e.type)) && (e.name == null || typeof e.name === 'string') && ['setTargets','deloadSetTargets'].every(k=>e[k]==null||validGoalArray(e[k])) && ['targetReps','setsCount','timerDuration','setDuration','restBetweenSets','duration'].every(k => e[k] == null || (typeof e[k] === 'number' && Number.isFinite(e[k]) && e[k]>=0))) && (w.settings == null || object(w.settings));
+  // Circuits are saved as ordinary exercise/rest stages. The flat queue is the
+  // single source of truth for the timer, journal, undo and individual goals.
+  const circuitInt=(v,min,max,d)=>Number.isInteger(Number(v))&&v!==null&&v!==''?Math.max(min,Math.min(max,Number(v))):d;
+  const circuitConfig=c=>({rounds:circuitInt(c?.rounds,1,20,3),between:circuitInt(c?.between,0,3600,0),after:circuitInt(c?.after,0,3600,120),auto:typeof c?.auto==='boolean'?c.auto:true});
+  function circuitMeta(e){
+    const c=e?.circuit;
+    if(!object(c)||typeof c.id!=='string'||!c.id||c.id.length>120||typeof c.slotId!=='string'||!c.slotId||c.slotId.length>120)return null;
+    if(!Number.isInteger(c.round)||!Number.isInteger(c.rounds)||c.round<1||c.round>c.rounds||c.rounds>20||!Number.isInteger(c.slot)||!Number.isInteger(c.slots)||c.slot<1||c.slot>c.slots||c.slots<2||c.slots>12)return null;
+    if(!Number.isInteger(c.between)||c.between<0||c.between>3600||!Number.isInteger(c.after)||c.after<0||c.after>3600||typeof c.auto!=='boolean')return null;
+    if(e.kind==='exercise'&&c.role==='work'||e.kind==='rest'&&(c.role==='between'||c.role==='round'))return c;
+    return null;
+  }
+  function circuitGroupAt(list,index){
+    const first=circuitMeta(list[index]);
+    if(!first||first.role!=='work'||first.round!==1||first.slot!==1)return null;
+    const cfg=circuitConfig(first),slots=[],stages=[];
+    let pos=index;
+    for(let round=1;round<=cfg.rounds;round++)for(let slot=1;slot<=first.slots;slot++){
+      const e=list[pos],m=circuitMeta(e);
+      if(!m||m.id!==first.id||m.round!==round||m.slot!==slot||m.slots!==first.slots||m.rounds!==cfg.rounds||m.between!==cfg.between||m.after!==cfg.after||m.auto!==cfg.auto||m.role!=='work')return null;
+      if(round===1){if(slots.some(x=>x.circuit.slotId===m.slotId))return null;slots.push(e);}
+      else if(slots[slot-1].circuit.slotId!==m.slotId)return null;
+      stages.push(e);pos++;
+      const role=slot<first.slots?'between':round<cfg.rounds?'round':null,seconds=role==='between'?cfg.between:role==='round'?cfg.after:0;
+      if(seconds>0){
+        const rest=list[pos],r=circuitMeta(rest);
+        if(!r||r.id!==first.id||r.round!==round||r.slot!==slot||r.slotId!==m.slotId||r.role!==role||r.slots!==first.slots||r.rounds!==cfg.rounds||r.between!==cfg.between||r.after!==cfg.after||r.auto!==cfg.auto||rest.duration!==seconds)return null;
+        stages.push(rest);pos++;
+      }
+    }
+    return {id:first.id,start:index,end:pos,config:cfg,slots,stages};
+  }
+  function circuitGroupsValid(list){
+    const ids=new Set();
+    for(let i=0;i<list.length;){
+      if(list[i]?.circuit==null){i++;continue;}
+      const g=circuitGroupAt(list,i);if(!g||ids.has(g.id))return false;
+      ids.add(g.id);i=g.end;
+    }
+    return true;
+  }
+  function buildCircuit(id,slots,config,previous=[],makeId){
+    if(typeof id!=='string'||!id||id.length>120||!Array.isArray(slots)||slots.length<2||slots.length>12||typeof makeId!=='function')throw Error('Некорректный круговой блок');
+    const cfg=circuitConfig(config),copy=x=>JSON.parse(JSON.stringify(x));
+    const old=new Map(previous.map(e=>{const c=circuitMeta(e);return [c?[c.slotId,c.round,c.role].join('|'):'',e];}));
+    const slotIds=slots.map(e=>e.circuit?.slotId||makeId());
+    if(new Set(slotIds).size!==slotIds.length)throw Error('Повторяющийся этап');
+    const out=[];
+    const meta=(round,slot,role)=>({id,round,slot,slots:slots.length,slotId:slotIds[slot-1],role,...cfg});
+    const applyAuto=(e,prior)=>{
+      if(!prior||prior.circuit?.auto!==cfg.auto)e.individualSettings={...(e.individualSettings||{}),autoStart:cfg.auto};
+      return e;
+    };
+    for(let round=1;round<=cfg.rounds;round++)for(let slot=1;slot<=slots.length;slot++){
+      const src=slots[slot-1],prior=old.get([slotIds[slot-1],round,'work'].join('|'));
+      const stage=copy(prior||src);
+      stage.kind='exercise';stage.circuit=meta(round,slot,'work');
+      stage.exerciseId=prior?.exerciseId||(round===1&&src.exerciseId?src.exerciseId:makeId());
+      out.push(applyAuto(stage,prior));
+      const role=slot<slots.length?'between':round<cfg.rounds?'round':null,seconds=role==='between'?cfg.between:role==='round'?cfg.after:0;
+      if(seconds>0){
+        const oldRest=old.get([slotIds[slot-1],round,role].join('|'));
+        const rest=oldRest?copy(oldRest):{kind:'rest',restType:'rest',name:'Отдых',notes:''};
+        rest.duration=seconds;rest.circuit=meta(round,slot,role);out.push(applyAuto(rest,oldRest));
+      }
+    }
+    return out;
+  }
+  function circuitExerciseName(name,c){
+    if(!circuitLabel(c))return String(name||'Упражнение');
+    return String(name||'Упражнение')+(Number.isInteger(c.block)&&c.block>1?' · Блок '+c.block:'')+' · Круг '+c.round;
+  }
+  function circuitWorkoutName(e,list){
+    if(!e?.circuit)return String(e?.name||'Упражнение');
+    const ids=[...new Set(list.filter(x=>x.circuit).map(x=>x.circuit.id))];
+    return circuitExerciseName(e.name,{...e.circuit,block:ids.indexOf(e.circuit.id)+1});
+  }
+  function circuitLabel(c){return c&&Number.isInteger(c.round)&&Number.isInteger(c.rounds)&&c.round>=1&&c.round<=c.rounds&&c.rounds<=20?'Круг '+c.round+' из '+c.rounds:'';}
+  const workoutValid = w => object(w) && typeof w.name === 'string' && Array.isArray(w.exercises) && w.exercises.every(e => object(e) && (!e.kind || ['exercise','rest','warmup'].includes(e.kind)) && (!e.type || ['time','timer','reps','sets'].includes(e.type)) && (e.name == null || typeof e.name === 'string') && ['setTargets','deloadSetTargets'].every(k=>e[k]==null||validGoalArray(e[k])) && ['targetReps','setsCount','timerDuration','setDuration','restBetweenSets','duration'].every(k => e[k] == null || (typeof e[k] === 'number' && Number.isFinite(e[k]) && e[k]>=0))) && (w.settings == null || object(w.settings)) && circuitGroupsValid(w.exercises);
   function validateBackup(d) {
     const safe = (root) => { const stack = [root], seen = new WeakSet(); while (stack.length) { const x = stack.pop(); if (!x || typeof x !== 'object') continue; if (seen.has(x)) continue; seen.add(x); for (const k of Object.keys(x)) { if (['__proto__','constructor','prototype'].includes(k)) throw Error('Недопустимый ключ резервной копии'); if (x[k] && typeof x[k] === 'object') stack.push(x[k]); } } };
     safe(d);
@@ -100,6 +178,7 @@ const FTCore = (() => {
     if (d.history && !d.history.every(r=>Number.isFinite(new Date(r.startTime).getTime()) && r.startTime && ['exerciseNames','exerciseTimes','exerciseTypes','exerciseOriginalIndices'].every(k=>r[k]==null || Array.isArray(r[k])) && ['setResults','setWeights'].every(k=>r[k]==null || object(r[k]) || Array.isArray(r[k])) && Object.values(r.setResults||{}).every(v=>v==='skipped'||(typeof v==='number'&&Number.isFinite(v)&&v>=0)||Array.isArray(v)&&v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0)) && Object.values(r.setWeights||{}).every(v=>Array.isArray(v)&&v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0)))) throw Error('Некорректная история');
     if (d.history && !d.history.every(r => (r.exerciseNames || []).every(n => typeof n === 'string') && (r.exerciseTimes || []).every(n => n === null || typeof n === 'number' && Number.isFinite(n)) && (r.exerciseOriginalIndices || []).every(n => Number.isInteger(n) && n >= 0))) throw Error('Некорректные данные упражнений в истории');
     if (d.history && !d.history.every(r => ['exerciseIds','exerciseTargets'].every(k => r[k] == null || Array.isArray(r[k]) && (!r.exerciseNames || r[k].length === r.exerciseNames.length) && r[k].every(v => v === null || (k === 'exerciseIds' ? typeof v === 'string' && !!v : Number.isInteger(v) && v > 0))))) throw Error('Некорректные цели или идентификаторы истории');
+    if(d.history&&!d.history.every(r=>r.exerciseCircuits==null||Array.isArray(r.exerciseCircuits)&&Array.isArray(r.exerciseNames)&&r.exerciseCircuits.length===r.exerciseNames.length&&r.exerciseCircuits.every(c=>c===null||object(c)&&Number.isInteger(c.round)&&Number.isInteger(c.rounds)&&c.round>=1&&c.round<=c.rounds&&c.rounds<=20&&Number.isInteger(c.slot)&&Number.isInteger(c.slots)&&c.slot>=1&&c.slot<=c.slots&&c.slots<=12&&Number.isInteger(c.block)&&c.block>=1)))throw Error('Некорректные данные кругов');
     if (d.history && !d.history.every(r=>r.exerciseSetTargets==null||(Array.isArray(r.exerciseSetTargets)&&(!r.exerciseNames||r.exerciseSetTargets.length===r.exerciseNames.length)&&r.exerciseSetTargets.every(a=>a===null||validGoalArray(a))))) throw Error('Некорректные цели подходов');
     if (d.history && !d.history.every(r=>r.restLog == null || ((v)=>Array.isArray(v) && v.every(e=>e && Number.isSafeInteger(e.index) && e.index>=0 && Number.isSafeInteger(e.set) && e.set>=1 && ['rest','water'].includes(e.kind) && typeof e.name==='string' && Number.isFinite(e.seconds) && e.seconds>=0))(r.restLog))) throw Error('Некорректная история отдыха');
     if (d.type != null && d.type !== 'fit-trainer-backup') throw Error('Неверный тип резервной копии');
@@ -133,6 +212,6 @@ const FTCore = (() => {
     }
     return list;
   }
-  return {validRepGoal,hasSetGoals,repGoal,setGoals,scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
+  return {circuitConfig,circuitMeta,circuitGroupAt,circuitGroupsValid,buildCircuit,circuitLabel,circuitExerciseName,circuitWorkoutName,validRepGoal,hasSetGoals,repGoal,setGoals,scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
 })();
 if(typeof module !== 'undefined') module.exports=FTCore;

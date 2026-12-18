@@ -12,12 +12,13 @@
    const keys=Object.keys(r.setResults||{}).filter(k=>/^\d+$/.test(k)).map(Number).sort((a,b)=>a-b);
    return names.map((name,i)=>{
      const idx=Array.isArray(indices)&&indices.length===names.length?indices[i]:keys.length===names.length?keys[i]:i;
+     const c=r.exerciseCircuits?.[i],round=Number.isInteger(c?.round)&&c.round>0&&c.round<=20?c.round:null;
      const raw=r.setResults?.[idx],type=r.exerciseTypes?.[i]||null,elapsed=num(r.exerciseTimes?.[i]);
      const skipped=raw==='skipped'||r.exerciseTimes?.[i]<0;
      const measured=type==='reps'?r.exerciseMeasured?.[i]===true:null;
      const values=Array.isArray(raw)?raw.map(num):[];
      const weights=Array.isArray(r.setWeights?.[idx])?r.setWeights[idx].map(num):[];
-     return {id:r.exerciseIds?.[i]||null,name:String(name||'Упражнение'),type,mode:r.exerciseModes?.[i]||null,elapsed,values,weights,measured,skipped,aliases:[]};
+     return {id:r.exerciseIds?.[i]||null,name:String(name||'Упражнение'),round,displayName:round?String(name||'Упражнение')+(Number.isInteger(c.block)&&c.block>1?' · Блок '+c.block:'')+' · Круг '+round:String(name||'Упражнение'),type,mode:r.exerciseModes?.[i]||null,elapsed,values,weights,measured,skipped,aliases:[]};
    });
  }
  function matches(a,b){if(a.id&&b.id)return a.id===b.id;return [a.name,...(a.aliases||[])].some(n=>norm(n)&&norm(n)===norm(b.name));}

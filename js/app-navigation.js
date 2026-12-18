@@ -585,6 +585,19 @@ function saveNewOrder() {
         return;
     }
 
+    if(dbKey==='circuitSlots'){
+        const index=Number(container.id.replace('ft-circuit-slots-',''));
+        const order=Array.from(container.querySelectorAll(sel)).map(el=>Number(el.dataset.circuitSlot));
+        ftCircuitReorderSlots(index,order);return;
+    }
+    if (dbKey === 'editorExercises'&&sel==='.ft-editor-unit'){
+        const order=Array.from(container.querySelectorAll(sel)).map(el=>Number(el.dataset.editorIndex));
+        const units=ftEditorUnits(editorExercises),byIndex=new Map(units.map(u=>[u.start,u]));
+        if(order.length!==units.length||new Set(order).size!==units.length||order.some(i=>!byIndex.has(i)))return;
+        const reordered=order.flatMap(i=>{const u=byIndex.get(i);return editorExercises.slice(u.start,u.end);});
+        if(liveEditor&&reordered.slice(0,liveEditor.session.index+1).some((el,i)=>el!==editorExercises[i])){renderEditorExercises();return;}
+        editorExercises=reordered;collapsedEditorElements={};allEditorCollapsed=false;updateCollapseAllBtn();renderEditorExercises();return;
+    }
     if (dbKey === 'editorExercises') {
         const els = Array.from(container.querySelectorAll(sel));
         const oldIdxs = els.map(el => parseInt(el.dataset.editorIndex)).filter(n => !isNaN(n));
