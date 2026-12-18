@@ -3558,6 +3558,27 @@ body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.
 .exercise-body .ft-set-rest-row>label{white-space:normal;flex:1 1 105px;min-width:0}
 .exercise-body .ft-set-goal-toggle{margin-top:12px;clear:both}
 .exercise-body .ft-set-goal-toggle>label{min-width:0;overflow-wrap:break-word}
+/* Common exercise editor: leave real space between a field row and its next option.
+   Applies to repeats, timed repeats and individual set goals in every editor. */
+.exercise-body > :is(.type-row,.rest-row) + .checkbox-row {
+    margin-top:12px;
+}
+.exercise-body > :is(.type-row,.rest-row) > input[type="number"] {
+    box-sizing:border-box;
+    min-height:49px;
+    min-width:0;
+    max-width:100%;
+    font-family:inherit;
+    font-size:1rem;
+    text-align:center;
+}
+.exercise-body > .rest-row {
+    flex-wrap:wrap;
+}
+.exercise-body > .rest-row > .select {
+    min-width:100px;
+}
+
 .ft-circuit-rest>.rest-row{flex-wrap:wrap}
 .ft-circuit-rest>.rest-row .select{min-width:105px}
 .ft-circuit-content>.btn{margin:0}
