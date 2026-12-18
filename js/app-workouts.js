@@ -457,7 +457,7 @@ async function resetWorkoutSettingsToGlobal() {
     showToast('✓ Общие параметры');
 }
 function openEditor(id, isTemplate, liveWorkout = null) {
-    ftQuickCircuitDraft=false;ftCircuitOpenDetails.clear();const saveBtn=document.getElementById('editor-save-btn');if(saveBtn)saveBtn.textContent='💾 Сохранить';
+    ftQuickCircuitDraft=false;ftCircuitOpenDetails.clear();ftCircuitSelection.clear();ftCircuitCustomRest.clear();const saveBtn=document.getElementById('editor-save-btn');if(saveBtn)saveBtn.textContent='💾 Сохранить';
     if (!liveWorkout) liveEditor = null;
     document.getElementById("live-editor-note").style.display = liveWorkout ? "block" : "none";
     editingId = id; editingIsTemplate = isTemplate;
@@ -605,7 +605,7 @@ function handleDurationSelect(i, value) {
 function renderTimerDurationRow(i, el) {
     const presets = REST_PRESETS;
     const cur = (typeof el.timerDuration === 'number' && el.timerDuration > 0) ? el.timerDuration : 60;
-    const isPreset = presets.some(p => p.v === cur);
+    const isPreset = !el.customTimerDuration && presets.some(p => p.v === cur);
     let html = `<div class="rest-row"><label>Длительность:</label><select class="select" onchange="handleTimerDurationSelect(${i}, this.value)" style="flex:1; margin:0;">`;
     presets.forEach(p => { html += `<option value="${p.v}" ${isPreset && p.v === cur ? 'selected' : ''}>${p.t}</option>`; });
     html += `<option value="custom" ${!isPreset ? 'selected' : ''}>Другое...</option>`;
@@ -617,10 +617,10 @@ function renderTimerDurationRow(i, el) {
 function handleTimerDurationSelect(i, value) {
     const el = editorExercises[i];
     if (!el) return;
-    if (value === 'custom') {
-        if (typeof el.timerDuration !== 'number' || el.timerDuration < 5) el.timerDuration = 60;
-    } else {
-        el.timerDuration = parseInt(value);
+    for(const j of ftCircuitIndices(i)){
+        const stage=editorExercises[j];
+        if(value==='custom'){stage.customTimerDuration=true;if(typeof stage.timerDuration!=='number'||stage.timerDuration<5)stage.timerDuration=60;}
+        else{stage.customTimerDuration=false;stage.timerDuration=parseInt(value);}
     }
     renderEditorExercises();
 }
@@ -778,7 +778,15 @@ function ftScopeGroupWrite(scope,index,keys,enabled){
         if(!enabled)delete obj[prefix+k];
         else if((el?FTCore.validElementSetting(k,values[k]):FTCore.scopeValueValid(prefix+k,values[k])))obj[prefix+k]=values[k];
     }
-    if(el){if(Object.keys(obj).length)el[field]=obj;else delete el[field];}
+    if(el){
+        if(Object.keys(obj).length)el[field]=obj;else delete el[field];
+        if(typeof ftCircuitIndices==='function')for(const j of ftCircuitIndices(index)){
+            if(j===index)continue;
+            const target=editorExercises[j],own={...(target[field]||{})};
+            for(const k of keys){if(Object.hasOwn(obj,k))own[k]=obj[k];else delete own[k];}
+            if(Object.keys(own).length)target[field]=own;else delete target[field];
+        }
+    }
     if(scope.startsWith('phase-quick-')){obj.profile='custom';saveQuickStartSettings();ftQuickProfileChanged();}
     ftRefreshScopeUI();
 }
@@ -787,11 +795,11 @@ function ftToggleScopeGroup(input,scope,index,keylist){
 }
 function ftSetScopeValue(scope,index,key,raw){
     if(['element','between'].includes(scope)&&typeof liveEditor!=='undefined'&&liveEditor&&index<liveEditor.session.index)return;
-    if(scope==='element')updateIndividualSetting(index,key,raw);
+    if(scope==='element'){for(const j of (typeof ftCircuitIndices==='function'?ftCircuitIndices(index):[index]))updateIndividualSetting(j,key,raw);}
     else if(scope==='between'){
-        const el=editorExercises[index];if(!el)return;el.restIndividualSettings ||= {};
+        for(const j of (typeof ftCircuitIndices==='function'?ftCircuitIndices(index):[index])){const el=editorExercises[j];if(!el)continue;el.restIndividualSettings ||= {};
         if(raw==='inherit')delete el.restIndividualSettings[key];else {let v;try{v=JSON.parse(raw);}catch{return;}if(FTCore.validElementSetting(key,v))el.restIndividualSettings[key]=v;}
-        if(!Object.keys(el.restIndividualSettings).length)delete el.restIndividualSettings;
+        if(!Object.keys(el.restIndividualSettings).length)delete el.restIndividualSettings;}
     }else if(scope.startsWith('phase-')){
         const [,parent,phase]=scope.split('-'),pk='phase_'+phase+'_'+key;
         if(raw==='inherit'){if(parent==='quick'){const q=getQuickStartSettings();delete q[pk];q.profile='custom';saveQuickStartSettings();}else delete ftEditorExtra[pk];}
@@ -849,18 +857,23 @@ function renderIndividualSettings(i,el) {
 function ftOpenIndividualSettings(panel,i) {
     if(!panel.open||panel.dataset.loaded==='1'||!editorExercises[i])return;
     const template=document.createElement('template');template.innerHTML=renderIndividualSettings(i,editorExercises[i]);
-    panel.dataset.loaded='1';panel.innerHTML=template.content.firstElementChild.innerHTML;ftRefreshScopeUI();
+    panel.dataset.loaded='1';
+    const restIndices=panel.dataset.ftCircuitRest==='1'?ftCircuitIndices(i,true):null;
+    panel.innerHTML=template.content.firstElementChild.innerHTML;
+    if(restIndices)panel.querySelector('summary').insertAdjacentHTML('afterend',ftCircuitScopeRow(i,restIndices,true));
+    ftRefreshScopeUI();
     if(liveEditor&&i<liveEditor.session.index)panel.querySelectorAll('input,select,button,textarea').forEach(el=>el.disabled=true);
 }
-function ftIndividualSettingsShell(i){
-    return '<details class="individual-settings" ontoggle="ftOpenIndividualSettings(this,'+i+')"><summary>Дополнительные настройки</summary></details>';
+function ftIndividualSettingsShell(i,key='',rest=false){
+    return '<details class="individual-settings" '+(rest?'data-ft-circuit-rest="1" ':'')+(key?'data-ft-circuit-detail="'+escapeHtml(key)+'" '+(ftCircuitOpenDetails.has(key)?'open':''):'')+' ontoggle="ftOpenIndividualSettings(this,'+i+')"><summary>Дополнительные настройки</summary></details>';
 }
 let ftQuickCircuitDraft=false;
 let ftCircuitOpenDetails=new Set();
+let ftCircuitSelection=new Map(),ftCircuitCustomRest=new Set();
 function ftCircuitNewExercise(){return {kind:'exercise',name:'',type:'reps',targetReps:10,timerDuration:30,notes:'',setsCount:3,setMode:'reps',setDuration:45,restBetweenSets:60};}
 function ftAddCircuit(){
     if(liveEditor){showToast('Круговые блоки добавляются до начала тренировки');return;}
-    editorExercises.push(...FTCore.buildCircuit(newExerciseId(),[ftCircuitNewExercise(),ftCircuitNewExercise()],{rounds:3,between:0,after:120,auto:ftQuickCircuitDraft?getQuickStartSettings().autoStart:!!DB.settings.defaultAutoStart},[],newExerciseId));
+    editorExercises.push(...FTCore.buildCircuit(newExerciseId(),[ftCircuitNewExercise(),ftCircuitNewExercise()],{rounds:3,between:0,after:120,auto:!!ftScopeValue('workout','autoStart')},[],newExerciseId));
     renderEditorExercises();
 }
 function ftOpenQuickCircuit(){
@@ -945,36 +958,78 @@ function ftEditorMoveUnit(index,delta){
     if(liveEditor&&next.slice(0,liveEditor.session.index+1).some((el,i)=>el!==editorExercises[i]))return;
     editorExercises=next;collapsedEditorElements={};renderEditorExercises();
 }
-function ftCircuitOpenSlot(index,slot){
-    const g=FTCore.circuitGroupAt(editorExercises,index);
-    if(!g||!g.slots[slot])return;
-    const block=document.querySelector('.ft-circuit-block[data-editor-index="'+index+'"]');
-    const advanced=block?.querySelector('.ft-circuit-advanced'),round=advanced?.querySelector('.ft-circuit-round');
-    if(!advanced||!round)return;
-    advanced.open=true;round.open=true;
-    const exercise=round.querySelectorAll('.ft-circuit-stage')[slot];
-    if(exercise){exercise.classList.remove('collapsed');const panel=exercise.querySelector('.individual-settings');if(panel)panel.open=true;exercise.scrollIntoView?.({block:'nearest'});}
+// A single editor card per exercise; only the selected round is rendered.
+function ftCircuitKey(e){const c=e?.circuit;return c?JSON.stringify([c.id,c.role,c.role==='work'?c.slotId:'']):'';}
+function ftCircuitIndices(i,all=false){
+    const e=editorExercises[i],c=e?.circuit;
+    if(!c||(!all&&ftCircuitSelection.get(ftCircuitKey(e))))return [i];
+    return editorExercises.flatMap((x,j)=>x.circuit?.id===c.id&&x.circuit.role===c.role&&(c.role!=='work'||x.circuit.slotId===c.slotId)?[j]:[]);
 }
-function ftCircuitRender(g,markup){
-    const i=g.start, cfg=g.config;
-    const vals=(key,label,max)=>'<label class="ft-circuit-row"><span>'+label+'</span><input class="input" type="number" min="0" max="'+max+'" step="1" value="'+cfg[key]+'" onchange="ftCircuitConfig('+i+',\''+key+'\',this.value)" aria-label="'+label+' (сек.)"><span class="ft-circuit-unit-label">сек.</span></label>';
-    const slotRows=g.slots.map((e,j)=>{
-      const type=e.type||'time',num=type==='timer'?e.timerDuration||60:e.targetReps||10;
-      const goal=type==='timer'||type==='reps'?'<input class="input" type="number" min="'+(type==='timer'?5:1)+'" max="'+(type==='timer'?86400:999)+'" value="'+num+'" aria-label="Общая цель" onchange="ftCircuitSetSlot('+i+','+j+',\''+(type==='timer'?'timerDuration':'targetReps')+'\',this.value)"><span>'+(type==='timer'?'сек.':'повт.')+'</span>':'';
-      return '<div class="ft-circuit-slot" data-circuit-slot="'+j+'"><div class="ft-circuit-slot-head"><span class="ft-circuit-grip" aria-hidden="true">⠿</span><input class="input" aria-label="Название упражнения" placeholder="Название упражнения" value="'+escapeHtml(e.name||'')+'" onchange="ftCircuitSetSlot('+i+','+j+',\'name\',this.value)"><button type="button" class="icon-btn" aria-label="Вверх" '+(j===0?'disabled':'')+' onclick="ftCircuitMoveSlot('+i+','+j+',-1)">↑</button><button type="button" class="icon-btn" aria-label="Вниз" '+(j===g.slots.length-1?'disabled':'')+' onclick="ftCircuitMoveSlot('+i+','+j+',1)">↓</button><button type="button" class="icon-btn delete-btn" aria-label="Удалить упражнение" onclick="ftCircuitRemoveSlot('+i+','+j+')">×</button></div><div class="ft-circuit-slot-type"><select class="select" aria-label="Тип упражнения" onchange="ftCircuitSetSlot('+i+','+j+',\'type\',this.value)">'+[['reps','Повторы'],['timer','Таймер'],['time','Секундомер'],['sets','Подходы']].map(([k,t])=>'<option value="'+k+'" '+(type===k?'selected':'')+'>'+t+'</option>').join('')+'</select>'+goal+'<button type="button" class="icon-btn" aria-label="Настройки по кругам" onclick="ftCircuitOpenSlot('+i+','+j+')">⚙</button></div></div>';
-    }).join('');
-    const rounds=Array.from({length:cfg.rounds},(_,r)=>{
-        const stages=g.stages.map((e,j)=>({e,j})).filter(x=>x.e.circuit.round===r+1);
-        const key=escapeHtml(g.id+':'+(r+1));return '<details class="ft-circuit-round" data-ft-circuit-detail="'+key+'" '+(ftCircuitOpenDetails.has(g.id+':'+(r+1))?'open':'')+'><summary>Круг '+(r+1)+' · настройки этапов</summary><div class="ft-circuit-round-body">'+stages.map(({e,j})=>e.kind==='rest'?'<div class="ft-circuit-rest"><strong>'+(e.circuit.role==='round'?'Отдых между кругами':'Отдых между упражнениями')+' · '+formatTime(e.duration)+'</strong>'+ftIndividualSettingsShell(i+j)+'</div>':markup[i+j]).join('')+'</div></details>';
-    }).join('');
-    return '<div class="ft-editor-unit ft-circuit-block" data-editor-index="'+i+'" data-editor-count="'+(g.end-i)+'"><details class="ft-circuit-details" '+(collapsedEditorElements[i]?'':'open')+' ontoggle="collapsedEditorElements['+i+']=!this.open"><summary><span>↻ Круговой блок</span><small>'+cfg.rounds+' × '+g.slots.length+'</small></summary><div class="ft-circuit-content"><div class="ft-circuit-row"><strong>Количество кругов</strong><div class="ft-circuit-stepper"><button class="btn ghost small" type="button" onclick="ftCircuitConfig('+i+',\'rounds\','+(cfg.rounds-1)+')" '+(cfg.rounds<=1?'disabled':'')+'>−</button><b>'+cfg.rounds+'</b><button class="btn ghost small" type="button" onclick="ftCircuitConfig('+i+',\'rounds\','+(cfg.rounds+1)+')" '+(cfg.rounds>=20?'disabled':'')+'>+</button></div></div><div class="ft-circuit-slots" id="ft-circuit-slots-'+i+'">'+slotRows+'</div><button class="btn ghost" type="button" onclick="ftCircuitAddSlot('+i+')">＋ Добавить упражнение</button>'+vals('between','Отдых между упражнениями',3600)+vals('after','Отдых между кругами',3600)+'<div class="checkbox-row"><input type="checkbox" id="ft-circuit-auto-'+i+'" '+(cfg.auto?'checked':'')+' onchange="ftCircuitConfig('+i+',\'auto\',this.checked)"><label for="ft-circuit-auto-'+i+'">Автоматический переход</label></div><details class="ft-circuit-advanced" data-ft-circuit-detail="'+escapeHtml(g.id+':advanced')+'" '+(ftCircuitOpenDetails.has(g.id+':advanced')?'open':'')+'><summary>Индивидуальные настройки по кругам</summary><p class="setting-note">Цели, таймер, звук, вес и остальные параметры каждого этапа. Общие поля сверху применяются ко всем кругам.</p>'+rounds+'</details></div></details><div class="ft-circuit-actions"><button class="btn ghost small" onclick="ftEditorMoveUnit('+i+',-1)">↑ Блок</button><button class="btn ghost small" onclick="ftEditorMoveUnit('+i+',1)">↓ Блок</button><button class="btn danger small" onclick="ftCircuitDelete('+i+')">Удалить блок</button></div></div>';
+function ftCircuitPick(i,value){
+    const e=editorExercises[i];if(!e?.circuit)return;
+    const options=ftCircuitIndices(i,true),n=Number(value);
+    if(n!==0&&!options.some(j=>j+1===n))return;
+    ftCircuitSelection.set(ftCircuitKey(e),n===0?0:editorExercises[n-1].circuit.round+':'+editorExercises[n-1].circuit.slotId);
+    renderEditorExercises();
 }
-function renderEditorExercises() {
-    const c = document.getElementById('exercises-list');
-    if(c.querySelectorAll)for(const d of c.querySelectorAll('[data-ft-circuit-detail]')){const k=d.dataset.ftCircuitDetail;if(d.open)ftCircuitOpenDetails.add(k);else ftCircuitOpenDetails.delete(k);}
-    if (editorExercises.length === 0) { c.innerHTML = '<div class="empty-state">Добавьте упражнения или отдых</div>'; return; }
-    const markup = editorExercises.map((el, i) => {
-        const isCollapsed = !!collapsedEditorElements[i];
+function ftCircuitSelected(indices){
+    const e=editorExercises[indices[0]],raw=ftCircuitSelection.get(ftCircuitKey(e));
+    const selected=indices.find(j=>editorExercises[j].circuit.round+':'+editorExercises[j].circuit.slotId===raw);
+    if(selected===undefined){ftCircuitSelection.delete(ftCircuitKey(e));return indices[0];}
+    return selected;
+}
+function ftCircuitScopeRow(i,indices,isRest=false){
+    if(indices.length===1)return '';
+    const e=editorExercises[i],all=!ftCircuitSelection.get(ftCircuitKey(e));
+    const signature=x=>JSON.stringify(Object.fromEntries(Object.entries(x).filter(([k])=>!['exerciseId','circuit','previousNames'].includes(k)).sort(([a],[b])=>a.localeCompare(b))));
+    const differs=indices.some(j=>signature(editorExercises[j])!==signature(editorExercises[indices[0]]));
+    const options=indices.map(j=>{
+        const x=editorExercises[j],c=x.circuit;
+        const previous=editorExercises[j-1]?.name||'Упражнение '+c.slot;
+        const label=isRest?(c.role==='between'?'Круг '+c.round+' · после '+previous:'После круга '+c.round):'Круг '+c.round;
+        return '<option value="'+(j+1)+'" '+(!all&&j===i?'selected':'')+'>'+escapeHtml(label)+'</option>';
+    }).join('');
+    return '<div class="ft-circuit-scope"><label>Настройки для</label><select aria-label="Настройки для" class="select" onchange="ftCircuitPick('+i+',this.value)"><option value="0" '+(all?'selected':'')+'>'+(isRest?'Все такие паузы':'Все круги')+'</option>'+options+'</select><div class="ft-circuit-hint">'+(all?(differs?'Есть различия. Показаны значения '+(isRest?'первой паузы':'первого круга')+'. Изменённое поле применится ко всем.':'Любое изменение применяется ко всем '+(isRest?'таким паузам.':'кругам.')):'Изменения только для выбранного '+(isRest?'отдыха.':'круга. Название общее.'))+'</div></div>';
+}
+function ftCircuitIconButton(label,action,path,disabled=false,extra=''){
+    return '<button type="button" class="icon-btn '+extra+'" aria-label="'+label+'" title="'+label+'" '+(disabled?'disabled':'')+' onclick="event.stopPropagation();'+action+'"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg></button>';
+}
+function ftCircuitControls(up,down,del,first,last){
+    return '<div class="exercise-controls">'+ftCircuitIconButton('Вверх',up,'M18 15l-6-6-6 6',first)+ftCircuitIconButton('Вниз',down,'M6 9l6 6 6-6',last)+ftCircuitIconButton('Удалить',del,'M18 6L6 18M6 6l12 12',false,'delete-btn')+'</div>';
+}
+function ftCircuitRestSelect(index,key,value){
+    const g=FTCore.circuitGroupAt(editorExercises,index);if(!g)return;
+    const id=g.id+':'+key;
+    if(value==='custom'){ftCircuitCustomRest.add(id);renderEditorExercises();return;}
+    ftCircuitCustomRest.delete(id);ftCircuitConfig(index,key,Number(value));
+}
+function ftCircuitRestRow(g,key,label){
+    const i=g.start,cur=g.config[key],custom=ftCircuitCustomRest.has(g.id+':'+key)||!(cur===0||REST_PRESETS.some(p=>p.v===cur));
+    const opts=[{v:0,t:'Без отдыха'},...REST_PRESETS.filter(p=>p.v>0)].map(p=>'<option value="'+p.v+'" '+(!custom&&cur===p.v?'selected':'')+'>'+escapeHtml(p.t)+'</option>').join('');
+    const stages=g.stages.flatMap((e,j)=>e.circuit.role===(key==='between'?'between':'round')?[i+j]:[]);
+    let advanced='';
+    if(stages.length){
+        const idx=ftCircuitSelected(stages);
+        advanced=ftIndividualSettingsShell(idx,ftCircuitKey(editorExercises[idx])+':rest',true);
+    }
+    return '<div class="exercise-block rest-block ft-circuit-rest"><div class="ft-circuit-rest-title">🌊 '+label+'</div><div class="rest-row"><label>Длительность:</label><select class="select" aria-label="'+label+'" onchange="ftCircuitRestSelect('+i+',\''+key+'\',this.value)">'+opts+'<option value="custom" '+(custom?'selected':'')+'>Другое…</option></select></div>'+(custom?'<div class="type-row"><label>Секунды:</label><input type="number" min="0" max="3600" value="'+cur+'" onchange="ftCircuitConfig('+i+',\''+key+'\',this.value)"><span>'+formatTime(cur)+'</span></div>':'')+advanced+'</div>';
+}
+function ftCircuitRender(g,renderSlot,unitIndex=0,unitCount=1){
+    const i=g.start,cfg=g.config;
+    const slots=g.slots.map((e,j)=>{
+        const ids=g.stages.flatMap((x,k)=>x.circuit.role==='work'&&x.circuit.slotId===e.circuit.slotId?[i+k]:[]);
+        const idx=ftCircuitSelected(ids);
+        return renderSlot(editorExercises[idx],idx,{g,j,ids});
+    }).join('');
+    const controls=ftCircuitControls('ftEditorMoveUnit('+i+',-1)','ftEditorMoveUnit('+i+',1)','ftCircuitDelete('+i+')',unitIndex===0,unitIndex===unitCount-1);
+    return '<div class="ft-editor-unit ft-circuit-block exercise-block" data-editor-index="'+i+'" data-editor-count="'+(g.end-i)+'"><div class="exercise-header ft-circuit-header"><strong>🔁 Круговой блок</strong>'+controls+'</div><details class="ft-circuit-details" '+(collapsedEditorElements[i]?'':'open')+' ontoggle="collapsedEditorElements['+i+']=!this.open"><summary>'+cfg.rounds+' '+(cfg.rounds===1?'круг':cfg.rounds>=2&&cfg.rounds<=4?'круга':'кругов')+' · '+g.slots.length+' '+(g.slots.length<=4?'упражнения':'упражнений')+'</summary><div class="ft-circuit-content"><div class="type-row ft-circuit-count"><label>Количество кругов:</label><select class="select" aria-label="Количество кругов" onchange="ftCircuitConfig('+i+',\'rounds\',this.value)">'+Array.from({length:20},(_,j)=>'<option value="'+(j+1)+'" '+(cfg.rounds===j+1?'selected':'')+'>'+(j+1)+'</option>').join('')+'</select></div><div class="ft-circuit-slots" id="ft-circuit-slots-'+i+'">'+slots+'</div><button class="btn ghost ft-circuit-add" type="button" onclick="ftCircuitAddSlot('+i+')">+ Добавить упражнение</button>'+ftCircuitRestRow(g,'between','Отдых между упражнениями')+(cfg.rounds>1?ftCircuitRestRow(g,'after','Отдых между кругами'):'')+'<div class="checkbox-row"><input type="checkbox" id="ft-circuit-auto-'+i+'" '+(cfg.auto?'checked':'')+' onchange="ftCircuitConfig('+i+',\'auto\',this.checked)"><label for="ft-circuit-auto-'+i+'">Автоматический переход<span class="hint">Общий для кругового блока</span></label></div></div></details></div>';
+}
+function ftEditorExerciseNumber(i){
+    const unique=new Set();let n=0;for(let j=0;j<=i;j++){const e=editorExercises[j];if(e.kind!=='exercise')continue;const key=e.circuit?ftCircuitKey(e):null;if(key&&unique.has(key))continue;if(key)unique.add(key);n++;}
+    return n;
+}
+function ftEditorElementMarkup(el,i,slot=null){
+        const isCollapsed = slot?false:!!collapsedEditorElements[i];
         const dupBtn = `<button class="icon-btn dup-btn" onclick="event.stopPropagation(); duplicateEditorElement(${i})" aria-label="Дублировать">📋</button>`;
         let header = '', body = '', extraClass = '';
         if (el.kind === 'warmup') {
@@ -988,9 +1043,13 @@ function renderEditorExercises() {
             header = `<div class="exercise-header"><div class="exercise-number">${isWater ? '💧' : '🌊'}</div><input type="text" class="exercise-name-input" value="${escapeHtml(isWater ? 'Необходимо попить воды' : 'Отдых')}" onchange="updateElement(${i}, 'name', this.value)" placeholder="Название"><div class="exercise-controls"><button class="icon-btn" onclick="moveElement(${i},-1)" ${i===0?'disabled':''} aria-label="Вверх"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg></button><button class="icon-btn" onclick="moveElement(${i},1)" ${i===editorExercises.length-1?'disabled':''} aria-label="Вниз"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>${dupBtn}<button class="icon-btn delete-btn" onclick="removeElement(${i})" aria-label="Удалить"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div></div>`;
             body = `<div class="exercise-body"><div class="type-row"><label>Тип:</label><select class="select" onchange="updateElement(${i}, 'restType', this.value); renderEditorExercises();"><option value="rest" ${!isWater ? 'selected' : ''}>🌊 Обычный отдых</option><option value="water" ${isWater ? 'selected' : ''}>💧 Необходимо попить воды</option></select></div>${renderDurationRow(i, el, REST_PRESETS, 'Длительность:')}</div>`;
         } else {
-            const num = getExerciseNumber(editorExercises, i);
+            const num = slot?slot.j+1:ftEditorExerciseNumber(i);
             const exType = el.type || 'time';
             header = `<div class="exercise-header"><div class="exercise-number">${num}</div><input type="text" class="exercise-name-input" value="${escapeHtml(el.name)}" onchange="updateElement(${i}, 'name', this.value)" placeholder="Название"><div class="exercise-controls"><button class="icon-btn" onclick="moveElement(${i},-1)" ${i===0?'disabled':''} aria-label="Вверх"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg></button><button class="icon-btn" onclick="moveElement(${i},1)" ${i===editorExercises.length-1?'disabled':''} aria-label="Вниз"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>${dupBtn}<button class="icon-btn delete-btn" onclick="removeElement(${i})" aria-label="Удалить"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div></div>`;
+            if(slot){
+                const {g,j}=slot;
+                header=`<div class="exercise-header ft-circuit-exercise-header"><div class="exercise-number">${num}</div><input type="text" class="exercise-name-input" aria-label="Название упражнения для всех кругов" value="${escapeHtml(el.name||'')}" onchange="ftCircuitRename(${i},this.value)" placeholder="Название">${ftCircuitControls('ftCircuitMoveSlot('+g.start+','+j+',-1)','ftCircuitMoveSlot('+g.start+','+j+',1)','ftCircuitRemoveSlot('+g.start+','+j+')',j===0,j===g.slots.length-1)}</div>`;
+            }
             body = `<div class="type-row"><label>Тип:</label><select class="select" onchange="updateElement(${i}, 'type', this.value); renderEditorExercises();"><option value="time" ${exType === 'time' ? 'selected' : ''}>⏱ Секундомер</option><option value="timer" ${exType === 'timer' ? 'selected' : ''}>⏳ Таймер</option><option value="reps" ${exType === 'reps' ? 'selected' : ''}>🔢 Повторы</option><option value="sets" ${exType === 'sets' ? 'selected' : ''}>🔁 Подходы</option></select>${exType === 'reps' ? `<input type="number" value="${el.targetReps || 10}" min="1" step="1" onchange="updateElement(${i}, 'targetReps', parseInt(this.value)||10);"><span style="color:var(--muted); font-size:0.85rem;">повт.</span>` : ''}${exType === 'sets' ? `<label style="margin-left:6px;">Подходов:</label><input type="number" value="${el.setsCount || 3}" min="1" step="1" onchange="updateElement(${i}, 'setsCount', Math.max(1,Math.min(999,parseInt(this.value)||3))); renderEditorExercises();">` : ''}</div>`;
             if (exType === 'timer') { body += renderTimerDurationRow(i, el); }
             if (['time','timer'].includes(exType)) body += `<div class="checkbox-row timed-reps-row"><input type="checkbox" id="timed-reps-${i}" ${el.trackReps ? 'checked' : ''} onchange="updateElement(${i}, 'trackReps', this.checked); renderEditorExercises();"><label for="timed-reps-${i}">🔢 Повторы</label></div>${el.trackReps ? `<div class="type-row"><label>Цель:</label><input class="input" type="number" min="1" max="999" step="1" value="${el.targetReps || 10}" onchange="updateElement(${i}, 'targetReps', Math.max(1, Math.min(999, parseInt(this.value)||10))); this.value=editorExercises[${i}].targetReps;"><span>повт.</span></div>` : ''}`;
@@ -1008,10 +1067,15 @@ function renderEditorExercises() {
             }
             body += `<div class="notes-row"><label>📝</label><textarea class="input" placeholder="Постоянная заметка" onchange="updateElement(${i}, 'notes', this.value)" style="margin:0;">${escapeHtml(el.notes || '')}</textarea></div>`;
         }
-        return `<div class="exercise-block ${el.circuit?'ft-circuit-stage':'ft-editor-unit'} ${extraClass} ${isCollapsed ? 'collapsed' : ''}" onclick="onExerciseBlockClick(event, ${i})" data-editor-index="${i}">${header}<div class="exercise-body">${body}${ftIndividualSettingsShell(i)}</div></div>`;
-    });
+        return `<div class="exercise-block ${slot?'ft-circuit-slot':'ft-editor-unit'} ${extraClass} ${isCollapsed?'collapsed':''}" ${slot?'data-circuit-slot="'+slot.j+'"':'onclick="onExerciseBlockClick(event, '+i+')"'} data-editor-index="${i}">${header}<div class="exercise-body">${slot?ftCircuitScopeRow(i,slot.ids):''}${body}${ftIndividualSettingsShell(i,slot?ftCircuitKey(el)+':'+(ftCircuitSelection.get(ftCircuitKey(el))||'all'):'')}</div></div>`;
+}
+
+function renderEditorExercises() {
+    const c = document.getElementById('exercises-list');
+    if(c.querySelectorAll)for(const d of c.querySelectorAll('[data-ft-circuit-detail]')){const k=d.dataset.ftCircuitDetail;if(d.open)ftCircuitOpenDetails.add(k);else ftCircuitOpenDetails.delete(k);}
+    if (editorExercises.length === 0) { c.innerHTML = '<div class="empty-state">Добавьте упражнения или отдых</div>'; return; }
     const units=ftEditorUnits(editorExercises),hasCircuits=units.some(u=>u.g);
-    c.innerHTML=units.map(u=>u.g?ftCircuitRender(u.g,markup):markup[u.start]).join('');
+    c.innerHTML=units.map((u,j)=>u.g?ftCircuitRender(u.g,ftEditorElementMarkup,j,units.length):ftEditorElementMarkup(editorExercises[u.start],u.start)).join('');
     if (liveEditor) {
         c.querySelectorAll(".exercise-block").forEach((item, i) => {
             if (i < liveEditor.session.index) item.querySelectorAll("input,select,textarea,button").forEach(el => el.disabled = true);
@@ -1028,12 +1092,20 @@ function renderEditorExercises() {
         });
         if(hasCircuits)c.querySelectorAll('.ft-circuit-slot').forEach(item=>initDragAndDrop(item,{containerSelector:'#'+item.parentElement.id,itemSelector:'.ft-circuit-slot',dbKey:'circuitSlots'}));
     } catch (e) { console.warn('[editor drag init]', e); }
+    c.querySelectorAll('details.individual-settings[open][data-ft-circuit-detail]').forEach(panel=>{
+        const match=panel.getAttribute('ontoggle')?.match(/this,(\d+)/);
+        if(match)ftOpenIndividualSettings(panel,Number(match[1]));
+    });
     ftRefreshScopeUI();
 }
 function addExercise() { editorExercises.push({ kind: 'exercise', name: '', type: 'time', notes: '', targetReps: 10, setsCount: 3, setMode: 'reps', setDuration: 45, restBetweenSets: 60, timerDuration: 60 }); renderEditorExercises(); }
 function addWarmup() { editorExercises.push({ kind: 'warmup', name: 'Разминка', duration: 180, mode: 'timer' }); renderEditorExercises(); }
 function addRest() { editorExercises.push({ kind: 'rest', restType: 'rest', duration: 60, notes: '' }); renderEditorExercises(); }
-function updateElement(i, f, v) {
+function ftCircuitRename(i,v){for(const j of ftCircuitIndices(i,true))ftUpdateElementSingle(j,'name',v);}
+function updateElement(i,f,v){
+    for(const j of ftCircuitIndices(i,f==='name'))ftUpdateElementSingle(j,f,v);
+}
+function ftUpdateElementSingle(i, f, v) {
     if (!editorExercises[i]) return;
     if (f === 'name' && editorExercises[i].kind === 'exercise') {
         const e = editorExercises[i];
@@ -1081,7 +1153,7 @@ async function saveWorkout() {
         const hasExercise = editorExercises.some(e => e.kind === 'exercise');
         if (!hasExercise) { showToast('Добавь хотя бы одно упражнение'); return; }
         if(typeof FTCore.circuitGroupsValid==='function'&&!FTCore.circuitGroupsValid(editorExercises)){showToast('Проверьте структуру кругового блока');return;}
-        const emptyNames = editorExercises.filter(e => e.kind === 'exercise' && !String(e.name || "").trim());
+        const emptyNames = editorExercises.filter(e => e.kind === 'exercise' && (!e.circuit||e.circuit.round===1) && !String(e.name || "").trim());
         if (emptyNames.length > 0) {
             const ok = await customConfirm(`У ${emptyNames.length} упражнений не указано название. Установить «Упражнение»?`, { danger: false, okText: 'Продолжить' });
             if (!ok) return;
@@ -1212,9 +1284,9 @@ function saveCurrentRunAsTemplate() {
 /* @ft-end b057 */
 
 /* @ft-start b087 */
-function toggleSetGoals(i,enabled){const e=editorExercises[i];if(!e||e.type!=='sets'||e.setMode==='time')return;if(enabled)e.setTargets=FTCore.setGoals(e);else{delete e.setTargets;delete e.deloadSetTargets;}renderEditorExercises();}
-function setIndividualGoal(i,j,input){const e=editorExercises[i];if(!FTCore.hasSetGoals(e))return;const a=FTCore.setGoals(e);if(j<0||j>=a.length)return;a[j]=Math.max(1,Math.min(999,parseInt(input.value)||10));e.setTargets=a;input.value=a[j];}
-function applySuggestedReps(i,set=0){const e=editorExercises[i];if(!e)return;const n=set?progressionHint(e,editingId,false,set)?.next:suggestExerciseReps(e);if(n!=null){if(set&&FTCore.hasSetGoals(e)){e.setTargets=FTCore.setGoals(e);e.setTargets[set-1]=n;}else e.targetReps=n;renderEditorExercises();}}
+function toggleSetGoals(i,enabled){for(const j of (typeof ftCircuitIndices==='function'?ftCircuitIndices(i):[i])){const e=editorExercises[j];if(!e||e.type!=='sets'||e.setMode==='time')continue;if(enabled)e.setTargets=FTCore.setGoals(e);else{delete e.setTargets;delete e.deloadSetTargets;}}renderEditorExercises();}
+function setIndividualGoal(i,j,input){const n=Math.max(1,Math.min(999,parseInt(input.value)||10));for(const idx of (typeof ftCircuitIndices==='function'?ftCircuitIndices(i):[i])){const e=editorExercises[idx];if(!FTCore.hasSetGoals(e))continue;const a=FTCore.setGoals(e);if(j<0||j>=a.length)continue;a[j]=n;e.setTargets=a;}input.value=n;}
+function applySuggestedReps(i,set=0){const e=editorExercises[i];if(!e)return;const n=set?progressionHint(e,editingId,false,set)?.next:suggestExerciseReps(e);if(n!=null){for(const j of (typeof ftCircuitIndices==='function'?ftCircuitIndices(i):[i])){const target=editorExercises[j];if(set&&FTCore.hasSetGoals(target)){target.setTargets=FTCore.setGoals(target);if(set<=target.setTargets.length)target.setTargets[set-1]=n;}else if(!set)target.targetReps=n;}renderEditorExercises();}}
 function progressionHint(e, workoutId, isDeload = false, set = 0) {
     if (!e || !(e.type==='reps'||timedReps(e)||(e.type==='sets'&&e.setMode!=='time'))) return null;
     const target=set?FTCore.repGoal(e,set):e.targetReps||10, count=e.type==='sets'?(e.setsCount||3):1;
