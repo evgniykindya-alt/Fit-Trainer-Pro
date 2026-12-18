@@ -770,7 +770,7 @@ function startExerciseNow() {
     runState.timerBeepPlayed = false;
     runState.timerFinished = false;
     const el = runState.workout.exercises[runState.index];
-    const n = getExerciseNumber(runState.workout.exercises, runState.index);
+    const n = el.circuit?.slot ?? getExerciseNumber(runState.workout.exercises, runState.index);
     const doNum = getEffectiveSetting('announceNumbers');
     const doName = getEffectiveSetting('announceExerciseName') !== false;
     const doGoal = getEffectiveSetting('announceExerciseGoal') !== false;
@@ -830,11 +830,11 @@ function beginRestPhase(restEl) {
     const doNum = getEffectiveSetting('announceNumbers');
     const doExName = getEffectiveSetting('announceExerciseName') !== false;
     let speech = '';
-    if (doRestName) speech = isWater ? 'Необходимо попить воды' : 'Отдых';
+    if (doRestName) speech = isWater ? 'Необходимо попить воды' : restEl.circuit?.role === 'round' ? 'Отдых между кругами' : restEl.circuit?.role === 'between' ? 'Отдых между упражнениями' : 'Отдых';
     if (next) {
         const nx = next.el;
         if (nx.kind === 'exercise') {
-            const num = getExerciseNumber(runState.workout.exercises, next.idx);
+            const num = nx.circuit?.slot ?? getExerciseNumber(runState.workout.exercises, next.idx);
             let nextPart = '';
             if (doNum && doExName) nextPart = num + '. ' + (nx.name || '');
             else if (doNum) nextPart = String(num);
@@ -932,6 +932,12 @@ async function finishExercise() {
             const isLastSet = runState.currentSet >= totalSets;
             if (!isLastSet) {
                 runState.currentSet++;
+                // No artificial rest/alarm for consecutive sets in a circuit.
+                if (el.circuit?.role === 'work' && el.restBetweenSets === 0) {
+                    runState.smartRestOffer = null;
+                    beginBetweenSets();
+                    return;
+                }
                 runState.phase = 'rest'; runState.restPhase = 'between-sets';
                 runState.restFinished = false; runState.restBeepPlayed = false; runState.restBannerMode = false;
                 runState.restResetSeconds = 0;

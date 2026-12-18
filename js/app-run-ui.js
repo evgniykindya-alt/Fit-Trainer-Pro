@@ -112,7 +112,7 @@ function restNextDetails(el, setNo = 1) {
     if (el?.kind !== 'exercise') return [];
     const details = [];
     if (el.type === 'sets') details.push(`Подход ${setNo} из ${el.setsCount || 3}`);
-    if (el.type === 'reps' || (el.type === 'sets' && el.setMode === 'reps') || timedReps(el)) details.push(`Цель: ${Array.isArray(el.setTargets)?FTCore.repGoal(el,1):el.targetReps||10}`);
+    if (el.type === 'reps' || (el.type === 'sets' && el.setMode === 'reps') || timedReps(el)) details.push(`Цель: ${Array.isArray(el.setTargets)?FTCore.repGoal(el,setNo):el.targetReps||10}`);
     return details;
 }
 /* @ft-end b065 */
@@ -355,7 +355,7 @@ function renderRun() {
     if(circleBadge){
         const m=FTCore.circuitMeta(el);
         circleBadge.hidden=!m;
-        circleBadge.textContent=m?FTCore.circuitLabel(m)+(m.role==='round'?' · Отдых между кругами':m.role==='between'?' · Отдых':' · Упражнение '+m.slot+' из '+m.slots):'';
+        circleBadge.textContent=m?FTCore.circuitLabel(m):'';
     }
     const phaseLabel = document.getElementById('phase-label');
     const phaseHeaderEl = document.getElementById('phase-header-el');
@@ -397,7 +397,7 @@ function renderRun() {
             const prevEx = prevIdx >= 0 ? elements[prevIdx] : null;
             currentExEl.innerText = prevEx ? (prevEx.name || 'Упражнение') : 'Отдых';
             const isWater = el.restType === 'water';
-            phaseLabel.innerText = isWater ? 'НЕОБХОДИМО ПОПИТЬ ВОДЫ' : 'ОТДЫХ';
+            phaseLabel.innerText = isWater ? 'НЕОБХОДИМО ПОПИТЬ ВОДЫ' : el.circuit?.role === 'round' ? 'ОТДЫХ МЕЖДУ КРУГАМИ' : el.circuit?.role === 'between' ? 'ОТДЫХ МЕЖДУ УПРАЖНЕНИЯМИ' : 'ОТДЫХ';
             let info = el.duration === null || el.duration === 0 ? `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">Без таймера</p>` : `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">${formatTime(el.duration)}</p>`;
             if (timedReps(el)) info += `<p style="text-align:center;color:var(--blue)">Цель: ${el.targetReps || 10} повт.</p>`;
             const canUndo = runNavigationUndo?.session === runState || (elements[index-1]?.kind !== 'rest' && runState.exerciseTimes.length > 0);
@@ -406,8 +406,8 @@ function renderRun() {
             document.getElementById('phase-ready').style.display = 'block';
         } else {
             currentExEl.innerText = el.name || 'Упражнение';
-            const exNum = getExerciseNumber(elements, index);
-            const totalEx = getTotalExerciseCount(elements);
+            const exNum = el.circuit?.slot ?? getExerciseNumber(elements, index);
+            const totalEx = el.circuit?.slots ?? getTotalExerciseCount(elements);
             phaseLabel.innerText = `УПРАЖНЕНИЕ ${exNum} / ${totalEx}`;
             let info = '';
             if (el.type === 'reps') info = `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">🔢 ${el.targetReps || 10} ${pluralReps(el.targetReps || 10)}</p>`;
@@ -421,8 +421,8 @@ function renderRun() {
         }
     } else if (phase === 'countdown') {
         currentExEl.innerText = el.name || 'Упражнение';
-        const exNum = getExerciseNumber(elements, index);
-        const totalEx = getTotalExerciseCount(elements);
+        const exNum = el.circuit?.slot ?? getExerciseNumber(elements, index);
+        const totalEx = el.circuit?.slots ?? getTotalExerciseCount(elements);
         phaseLabel.innerText = runState.resetCountdownPhase ? 'ПОВТОРНЫЙ СТАРТ' : `УПРАЖНЕНИЕ ${exNum} / ${totalEx}`;
         document.getElementById('countdown-timer').innerText = Math.max(1, runState.countdownValue || 0);
         const countRing = document.querySelector('#phase-countdown .stage-count-ring');
@@ -463,8 +463,8 @@ function renderRun() {
         document.getElementById('phase-warmup').style.display = 'block';
     } else if (phase === 'work') {
         currentExEl.innerText = el.name || 'Упражнение';
-        const exNum = getExerciseNumber(elements, index);
-        const totalEx = getTotalExerciseCount(elements);
+        const exNum = el.circuit?.slot ?? getExerciseNumber(elements, index);
+        const totalEx = el.circuit?.slots ?? getTotalExerciseCount(elements);
         phaseLabel.innerText = `УПРАЖНЕНИЕ ${exNum} / ${totalEx}`;
         const workTimer = document.getElementById('work-timer');
         const pauseBtn = document.getElementById('work-pause-btn');
@@ -542,7 +542,7 @@ function renderRestElement(el) {
     if (runState.restFinished) { phaseLabel.innerText = expiredPhaseLabel(!isBanner); phaseLabel.className = 'phase-label finished'; }
     else if (isBetween) { phaseLabel.innerText = 'ОТДЫХ МЕЖДУ ПОДХОДАМИ'; phaseLabel.className = 'phase-label'; }
     else if (isWater) { phaseLabel.innerText = 'НЕОБХОДИМО ПОПИТЬ ВОДЫ'; phaseLabel.className = 'phase-label'; }
-    else { phaseLabel.innerText = 'ОТДЫХ'; phaseLabel.className = 'phase-label'; }
+    else { phaseLabel.innerText = el.circuit?.role === 'round' ? 'ОТДЫХ МЕЖДУ КРУГАМИ' : el.circuit?.role === 'between' ? 'ОТДЫХ МЕЖДУ УПРАЖНЕНИЯМИ' : 'ОТДЫХ'; phaseLabel.className = 'phase-label'; }
     const middleIcon = document.getElementById('rest-middle-icon');
     const ringWrap = document.getElementById('rest-ring-wrap');
     const restPhase = document.getElementById('phase-rest');
@@ -595,7 +595,8 @@ function renderRestElement(el) {
                 const nx = next.el;
                 labelEl.innerText = 'Далее';
                 if (nx.kind === 'exercise') {
-                    const num = getExerciseNumber(runState.workout.exercises, next.idx);
+                    const num = nx.circuit?.slot ?? getExerciseNumber(runState.workout.exercises, next.idx);
+                    if (nx.circuit?.role === 'work' && nx.circuit.round !== el.circuit?.round) labelEl.innerText = FTCore.circuitLabel(nx.circuit) + ' · далее';
                     const info = nx.type === 'timer' ? ` (${formatTime(nx.timerDuration || 60)})` : '';
                     detailsEl.textContent = restNextDetails(nx).join(' · ');
                     nameEl.innerText = (getEffectiveSetting('announceNumbers') ? `${num}. ` : '') + (nx.name || 'Упражнение') + info;
