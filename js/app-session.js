@@ -252,7 +252,7 @@ function restoreRunState(saved) {
     runState = {
         workout, index: saved.index || 0, phase: restoredPhase,
         currentSet: saved.currentSet || 1, restPhase: saved.restPhase || null,
-        setResults: saved.setResults || {}, setWeights: saved.setWeights || {}, exerciseNotes: saved.exerciseNotes || {},
+        setResults: saved.setResults || {}, setGoalResults: saved.setGoalResults || {}, setWeights: saved.setWeights || {}, exerciseNotes: saved.exerciseNotes || {},
         workoutNoteDraft: saved.workoutNoteDraft || '',
         currentExerciseWorkTime: saved.currentExerciseWorkTime || 0,
         lastSetElapsed: saved.lastSetElapsed || 0,
@@ -435,7 +435,7 @@ async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
                     const copy = Object.assign({}, el);
                     if (copy.type === 'reps') copy.targetReps = Math.max(1, Math.round((copy.targetReps || 10) * 0.65));
                     if (copy.type === 'sets') {
-                        if (copy.setMode === 'reps') copy.targetReps = Math.max(1, Math.round((copy.targetReps || 10) * 0.65));
+                        if (copy.setMode === 'reps') {copy.targetReps = Math.max(1, Math.round((copy.targetReps || 10) * 0.65));if(FTCore.hasSetGoals(el))copy.setTargets=FTCore.setGoals(el).map((n,i)=>FTCore.validRepGoal(el.deloadSetTargets?.[i])?el.deloadSetTargets[i]:Math.max(1,Math.round(n*.65)));}
                         if (copy.setMode === 'time') copy.setDuration = Math.max(5, Math.round((copy.setDuration || 45) * 0.65));
                     }
                     if (copy.type === 'timer') copy.timerDuration = Math.max(5, Math.round((copy.timerDuration || 60) * 0.65));
@@ -449,7 +449,7 @@ async function startWorkout(id, isDeload, origin = captureRunOrigin()) {
         runState = {
             workout: workoutForRun, index: 0, phase: 'ready',
             currentSet: 1, restPhase: null,
-            setResults: {}, setWeights: {}, exerciseNotes: {}, workoutNoteDraft: '',
+            setResults: {}, setGoalResults: {}, setWeights: {}, exerciseNotes: {}, workoutNoteDraft: '',
             currentExerciseWorkTime: 0, lastSetElapsed: 0,
             warmupFinished: false, warmupBeepPlayed: false, warmupMode: 'timer',
             warmupSeconds: 0, warmupDuration: 0, warmupElapsedBeforePause: 0,
@@ -588,15 +588,17 @@ async function proceedWithElement(fromAuto) {
         session.progressionSeen ||= [];
         const key = el.exerciseId || String(index);
         if (!session.progressionSeen.includes(key) && getEffectiveSetting('smartProgression') !== false) {
-            const hint = progressionHint(el, session.workout.id, session.isDeload);
-            if (hint && runNavigationUndo?.session === session) { runNavigationUndo.readyFlow = [0, fromAuto]; return; }
+            const individual=Array.isArray(el.setTargets)&&el.type==='sets'&&el.setMode!=='time';
+            const hints=individual?FTCore.setGoals(el).map((_,i)=>({hint:progressionHint(el,session.workout.id,session.isDeload,i+1),set:i+1})).filter(x=>x.hint):[{hint:progressionHint(el,session.workout.id,session.isDeload),set:0}].filter(x=>x.hint);
+            if (hints.length && runNavigationUndo?.session === session) { runNavigationUndo.readyFlow = [0, fromAuto]; return; }
             session.progressionSeen.push(key);
-            if (hint) {
+            if (hints.length) {
                 session._flowStarting = true; saveRunState();
-                try { const answer = await askSetResult({defaultReps: hint.next, goalPrompt: {...hint, name: el.name || ''}});
-                    if (runState !== session || session.index !== index || session.phase !== 'ready') return;
-                    if (answer && answer.reps > 0) { persistExerciseGoal(session, el, answer.reps, true); }
-                } finally { session._flowStarting = false; }
+                try { for(const {hint,set} of hints){
+                    const answer=await askSetResult({defaultReps:hint.next,goalPrompt:{...hint,name:(el.name||'')+(set?' · Подход '+set:'')}});
+                    if(runState!==session||session.index!==index||session.phase!=='ready')return;
+                    if(answer&&answer.reps>0)persistExerciseGoal(session,el,Math.min(999,answer.reps),true,set);
+                }} finally {session._flowStarting=false;}
             }
         }
         if (runState !== session || session.index !== index || session.phase !== 'ready') return;
@@ -790,7 +792,7 @@ function startExerciseNow() {
                 goalPart = `${sets} ${pluralApproaches(sets)} по ${dur} секунд`;
             } else {
                 const reps = el.targetReps || 10;
-                goalPart = `${sets} ${pluralApproaches(sets)} по ${reps} ${pluralReps(reps)}`;
+                goalPart = FTCore.hasSetGoals(el)?`${doNum?'Подход 1. ':''}Цель: ${FTCore.repGoal(el,1)} ${pluralReps(FTCore.repGoal(el,1))}`:`${sets} ${pluralApproaches(sets)} по ${reps} ${pluralReps(reps)}`;
             }
         }
     }
@@ -883,20 +885,21 @@ async function finishExercise() {
             } else if (runState.setWeights && runState.setWeights[runState.index] && runState.setWeights[runState.index].length) {
                 lastW = Number(runState.setWeights[runState.index][runState.setWeights[runState.index].length - 1]) || 0;
             }
-            let defaultRepsVal = el.targetReps || 0;
+            const goal=Array.isArray(el.setTargets)?FTCore.repGoal(el,setNo):el.targetReps||10;
+            let defaultRepsVal = el.targetReps ? goal : (Array.isArray(el.setTargets)?goal:0);
             if (canAskReps && getEffectiveSetting('autoFillReps')) {
-                defaultRepsVal = getSuggestedReps(el.name, setNo, el.targetReps || 0);
+                defaultRepsVal = getSuggestedReps(el.name, setNo, defaultRepsVal);
             }
             const previousStats = canAskReps ? getLastExerciseStats(el.name, el.previousNames || [], el.exerciseId, runState.workout.id) : null;
             const previousReps = previousStats?.sets?.[setNo - 1];
             asked = await askSetResult({
-                targetReps: canAskReps ? (el.targetReps || 10) : null,
+                targetReps: canAskReps ? goal : null,
                 previousReps: Number.isFinite(previousReps) ? previousReps : null,
                 compareReps: canAskReps&&ftComparisonEnabled('live')?FTComparison.livePrevious(ftComparisonRunRef(runState),{...el,comparisonMode:smartExerciseMode(el)},DB.history,setNo):null,
                 askReps: canAskReps,
                 askWeight: canAskWeight,
                 defaultReps: defaultRepsVal,
-                defaultWeight: lastW || 0, allowGoal: canAskReps && !runState.isTemp && (el.type !== 'sets' || setNo >= (el.setsCount || 3))
+                defaultWeight: lastW || 0, allowGoal: canAskReps && !runState.isTemp, goalLabel: Array.isArray(el.setTargets)&&el.type==='sets'?'Установить как цель подхода '+setNo:el.type==='sets'?'Установить как общую цель':null
             });
             if (!stillCurrent()) return;
             if (asked === null) {
@@ -908,7 +911,7 @@ async function finishExercise() {
         if (!stillCurrent()) return;
         runState.smartMeasured ||= {};
         runState.smartMeasured[finishIndex] = runState.smartMeasured[finishIndex] !== false && !!(asked && canAskReps);
-        if (asked?.asGoal && asked.reps > 0) persistExerciseGoal(runState, el, asked.reps);
+        if (asked?.asGoal && asked.reps > 0) persistExerciseGoal(runState, el, Math.min(999,asked.reps),false,Array.isArray(el.setTargets)&&el.type==='sets'?(runState.currentSet||1):0);
         const elapsed = getCurrentElapsed('work');
         stopTimer('work'); runState.workPaused = false;
         runState.timerFinished = false;
@@ -919,8 +922,9 @@ async function finishExercise() {
         if (el.type === 'sets') {
             if (!runState.setResults[runState.index]) runState.setResults[runState.index] = [];
             if (!runState.setWeights[runState.index]) runState.setWeights[runState.index] = [];
-            let val = (asked && asked.reps != null) ? asked.reps : (el.setMode === 'time' ? Math.min(elapsed, el.setDuration || elapsed) : (el.targetReps || 0));
+            let val = (asked && asked.reps != null) ? asked.reps : (el.setMode === 'time' ? Math.min(elapsed, el.setDuration || elapsed) : (Array.isArray(el.setTargets)?FTCore.repGoal(el,runState.currentSet):el.targetReps||0));
             runState.setResults[runState.index].push(val);
+            if(el.setMode!=='time'){runState.setGoalResults ||= {};const goals=runState.setGoalResults[runState.index] ||= [];while(goals.length<runState.currentSet-1)goals.push(Math.max(1,Math.min(999,Math.round(Number(Array.isArray(el.setTargets)?FTCore.repGoal(el,goals.length+1):el.targetReps)||10))));goals[runState.currentSet-1]=Math.max(1,Math.min(999,Math.round(Number(Array.isArray(el.setTargets)?FTCore.repGoal(el,runState.currentSet):el.targetReps)||10)));}
             if (canAskWeight) runState.setWeights[runState.index].push(asked && asked.weight != null ? asked.weight : 0);
             const totalSets = el.setsCount || 3;
             const isLastSet = runState.currentSet >= totalSets;
@@ -932,7 +936,7 @@ async function finishExercise() {
                 startTimer('rest', el.restBetweenSets ?? 60);
                 runState.smartRestOffer = null;
                 if (asked && canAskReps && !runState.isDeload && getEffectiveSetting('smartDecline') !== false && getEffectiveSetting('smartRest') !== false && !(runState.setWeights[runState.index]||[]).some(w=>Number(w)!==0)) {
-                    const hint=smartSetDecline(smartAnalysisRows(el,runState.workout.id),runState.currentSet-2,val);
+                    const hint=smartSetDecline(smartAnalysisRows(el,runState.workout.id).filter(r=>!r.weights?.some(w=>w>0)),runState.currentSet-2,val);
                     if(hint) {
                         const key=String(el.exerciseId||runState.index)+':rest';
                         runState.smartSeen ||= [];
@@ -1005,7 +1009,7 @@ function beginRunNavigationUndo(label) {
     if (!session || session.phase === 'finish') return;
     saveRunState();
     const snapshot = {...session};
-    for (const key of ['setResults','setWeights','exerciseNotes','exerciseTimes','restLog','_removedExercises','progressionSeen','smartSeen','smartRestOffer','smartMeasured']) {
+    for (const key of ['setResults','setGoalResults','setWeights','exerciseNotes','exerciseTimes','restLog','_removedExercises','progressionSeen','smartSeen','smartRestOffer','smartMeasured']) {
         if (session[key] !== undefined) snapshot[key] = JSON.parse(JSON.stringify(session[key]));
     }
     for (const type of ['work','rest','warmup']) {
@@ -1060,6 +1064,7 @@ async function skipExercise() {
         runState.workPaused = false;
         runState.timerFinished = false;
         runState.setResults[runState.index] = 'skipped';
+        if(runState.setGoalResults)delete runState.setGoalResults[runState.index];
         if (runState.setWeights) delete runState.setWeights[runState.index];
         runState.exerciseTimes.push(-1);
         runState.currentSet = 1; runState.restPhase = null;
@@ -1131,7 +1136,7 @@ function skipRest() {
 function beginBetweenSets() {
     runState.phase = 'work'; runState.workPaused = false;
     runState.restPhase = null; runState.restFinished = false; runState.restOvertime = 0;
-    if (getEffectiveSetting('announceNumbers')) speak(`Подход ${runState.currentSet}`);
+    if (runState.workout.exercises[runState.index]?.type==='sets'&&runState.workout.exercises[runState.index]?.setMode!=='time'&&Array.isArray(runState.workout.exercises[runState.index]?.setTargets)&&getEffectiveSetting('announceExerciseGoal')!==false){const n=FTCore.repGoal(runState.workout.exercises[runState.index],runState.currentSet);speakAtElementStart((getEffectiveSetting('announceNumbers')?`Подход ${runState.currentSet}. `:'')+`Цель: ${n} ${pluralReps(n)}`);}else if (getEffectiveSetting('announceNumbers')) speak(`Подход ${runState.currentSet}`);
     startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
     if (runNavigationUndo?.session === runState) { runNavigationUndo.holdWork = true; runState.workStartTime = null; document.getElementById('work-timer').innerText = formatTime(runState.workDuration || 0); }
     saveRunState(); renderRun();
@@ -1206,6 +1211,7 @@ function undoLastElement() {
         if (!el) return;
         if (runState.setResults[runState.index] && runState.setResults[runState.index].length > 0) runState.setResults[runState.index].pop();
         if (runState.setWeights && runState.setWeights[runState.index] && runState.setWeights[runState.index].length > 0) runState.setWeights[runState.index].pop();
+        if(runState.setGoalResults?.[runState.index])runState.setGoalResults[runState.index].pop();
         runState.currentSet = Math.max(1, runState.currentSet - 1);
         runState.totalWorkTime = Math.max(0, runState.totalWorkTime - (runState.lastSetElapsed || 0));
         runState.currentExerciseWorkTime = Math.max(0, (runState.currentExerciseWorkTime || 0) - (runState.lastSetElapsed || 0));
@@ -1214,7 +1220,7 @@ function undoLastElement() {
         runState.restPhase = null; runState.restFinished = false; runState.restOvertime = 0;
         startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
         if (runNavigationUndo?.session === runState) { runNavigationUndo.holdWork = true; runState.workStartTime = null; document.getElementById('work-timer').innerText = formatTime(runState.workDuration || 0); }
-        if (isVoiceMode() && getEffectiveSetting('announceNumbers')) speak(`Подход ${runState.currentSet}`);
+        if(isVoiceMode()&&el.type==='sets'&&el.setMode!=='time'&&Array.isArray(el.setTargets)&&getEffectiveSetting('announceExerciseGoal')!==false){const n=FTCore.repGoal(el,runState.currentSet);speakAtElementStart((getEffectiveSetting('announceNumbers')?`Подход ${runState.currentSet}. `:'')+`Цель: ${n} ${pluralReps(n)}`);}else if (isVoiceMode() && getEffectiveSetting('announceNumbers')) speak(`Подход ${runState.currentSet}`);
         saveRunState(); renderRun();
         return;
     }
@@ -1228,6 +1234,7 @@ function undoLastElement() {
     if (runState.exerciseTimes.length > 0) runState.exerciseTimes.pop();
     runState.lastFinishedWorkElapsed = Math.max(0, Number(runState.exerciseTimes.at(-1)) || 0);
     runState.setResults[prev] = [];
+    if(runState.setGoalResults)runState.setGoalResults[prev]=[];
     if (runState.setWeights) runState.setWeights[prev] = [];
     runState.currentExerciseWorkTime = 0; runState.lastSetElapsed = 0;
     runState.index = prev; runState.currentSet = 1;
@@ -1494,7 +1501,7 @@ function openRunQueueEditor() {
             const isPast = (el._origIndex >= 0 && el._origIndex < runState.index) || isDone || isSkipped || isPastWarmup;
 
             if (el.kind === 'exercise') {
-                if (el.type === 'sets') sub = `${el.setsCount || 3}×${el.setMode === 'time' ? (el.setDuration || 45) + 'с' : (el.targetReps || 10) + 'п'}`;
+                if (el.type === 'sets') sub = `${Array.isArray(el.setTargets)&&el.setMode!=='time'?FTCore.setGoals(el).join('/')+'п':(el.setsCount||3)+'×'+(el.setMode==='time'?(el.setDuration||45)+'с':(el.targetReps||10)+'п')}`;
                 else if (el.type === 'reps') sub = `${el.targetReps || 10} повт.`;
                 else if (el.type === 'timer') sub = formatTime(el.timerDuration || 60);
                 else sub = 'секундомер';
@@ -1729,9 +1736,12 @@ async function cancelWorkout() {
 /* @ft-start b090 */
 async function smartBeforeExercise(session,el,index) {
     if(session.isDeload || session._flowStarting || getEffectiveSetting('askWeight') || (!timedReps(el)&&!getEffectiveSetting('askReps'))) return;
-    const rows=smartAnalysisRows(el,session.workout.id), hint=smartTrend(rows);
-    if(!hint || getEffectiveSetting(hint.kind==='decline'?'smartDecline':'smartPlateau')===false) return;
-    const key=String(el.exerciseId||index)+':'+hint.kind;
+    const rows=smartAnalysisRows(el,session.workout.id).filter(r=>!r.weights?.some(w=>w>0));
+    const enabled=h=>h&&getEffectiveSetting(h.kind==='decline'?'smartDecline':'smartPlateau')!==false;
+    let hint=smartTrend(rows),set=0;
+    if(!enabled(hint)&&Array.isArray(el.setTargets)){for(let i=1;i<=(el.setsCount||3);i++){const h=smartTrend(rows,'sum',i);if(enabled(h)){hint=h;set=i;break;}}}
+    if(!enabled(hint))return;
+    const key=String(el.exerciseId||index)+':'+hint.kind+(set?':set'+set:'');
     session.smartSeen ||= [];
     if(session.smartSeen.includes(key)) return;
     const historyKey=JSON.stringify([session.workout.id,key]);
@@ -1739,8 +1749,8 @@ async function smartBeforeExercise(session,el,index) {
     if(previous && rows.slice(0,5).some(r=>r.date===previous)) return;
     session.smartSeen.push(key); session._flowStarting=true; saveRunState();
     try {
-        const canExtend=hint.kind==='decline' && el.type==='sets';
-        const answer=await customConfirm(`${el.name||'Упражнение'}\nПоследние результаты: ${hint.values.join(' / ')} повт.\n${hint.kind==='decline'?`Снижение на ${hint.percent}%. ${canExtend?'Увеличить отдых между подходами на 30 секунд только сегодня?':'Можно увеличить отдых перед следующим подходом или тренировкой.'}`:'Пять тренировок без роста. При необходимости измените нагрузку или отдых.'}`,{title:hint.kind==='decline'?'Снижение результата':'Стабильный результат',danger:false,okText:canExtend?'Увеличить на 30 сек':'Продолжить',cancelText:canExtend?'Оставить как есть':'Закрыть'});
+        const canExtend=hint.kind==='decline' && el.type==='sets' && getEffectiveSetting('smartRest')!==false;
+        const answer=await customConfirm(`${el.name||'Упражнение'}${set?' · Подход '+set:''}\nПоследние результаты: ${hint.values.join(' / ')} повт.\n${hint.kind==='decline'?`Снижение на ${hint.percent}%. ${canExtend?'Увеличить отдых между подходами на 30 секунд только сегодня?':'Сравните условия последних тренировок.'}`:'Пять тренировок без роста. При необходимости измените нагрузку или отдых.'}`,{title:hint.kind==='decline'?'Снижение результата':'Стабильный результат',danger:false,okText:canExtend?'Увеличить на 30 сек':'Продолжить',cancelText:canExtend?'Оставить как есть':'Закрыть'});
         if(!FTRunJournal.readyTargetMatches(runState,session,index,el)) return;
         if(answer&&canExtend) el.restBetweenSets=(el.restBetweenSets??60)+30;
         DB.settings.smartNoticeDates ||= {}; DB.settings.smartNoticeDates[historyKey]=rows[0].date; saveDB('settings');

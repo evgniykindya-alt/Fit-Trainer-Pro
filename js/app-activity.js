@@ -173,11 +173,11 @@ function renderExerciseChart(records) {
             trendD = `<path class="trend-line" d="M${x1.toFixed(1)},${y1.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}"/>`;
         }
     } catch(e) {}
-    const dots = points.map(p => {
+    const dots = points.map((p,i) => {
         const isRecord = p.r.value === maxVal;
         const dateIso = p.r.date instanceof Date ? p.r.date.toISOString() : String(p.r.date);
         const type = p.r.type || 'reps';
-        return `<circle class="dot${isRecord ? ' record' : ''}" tabindex="0" role="button" aria-label="${p.r.value} · ${formatShortDate(p.r.date)}" data-ex-value="${p.r.value}" data-ex-date="${dateIso}" data-ex-type="${type}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isRecord ? 6 : 5}"><title>${p.r.value} · ${formatShortDate(p.r.date)}</title></circle>`;
+        return `${typeof activityTab!=='undefined'&&activityTab==='analysis'&&(points.length<=8||i===0||i===points.length-1)?'<text class="ft-chart-number" x="'+p.x.toFixed(1)+'" y="'+(p.y-9).toFixed(1)+'" text-anchor="middle">'+(Math.round(p.r.value*10)/10)+'</text>':''}<circle class="dot${isRecord ? ' record' : ''}" tabindex="0" role="button" aria-label="${p.r.value} · ${formatShortDate(p.r.date)}" data-ex-value="${p.r.value}" data-ex-date="${dateIso}" data-ex-type="${type}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isRecord ? 6 : 5}"><title>${p.r.value} · ${formatShortDate(p.r.date)}</title></circle>`;
     }).join('');
     const labels = points.map((p, i) => {
         if (i !== 0 && i !== points.length - 1 && i !== Math.floor(points.length / 2)) return '';
@@ -252,6 +252,13 @@ function renderActivityExerciseChart() {
         { v: 'max', t: 'Макс. повторы' }, { v: 'sum', t: 'Сумма повторов' }, { v: 'first', t: 'Первый подход' },
         { v: 'weight-max', t: 'Макс. вес' }, { v: 'weight-sum', t: 'Сумма весов' }, { v: 'weight-first', t: 'Первый вес' }, { v: 'pace', t: 'Повторы / мин' }, { v: 'volume', t: 'Тоннаж' }, { v: 'duration', t: 'Время' }
     ];
+    if(activityTab==='analysis'){
+        metricOpts.push({v:'sets',t:'По подходам'});
+        const count=Math.max(0,...(DB.workouts||[]).filter(w=>activityExerciseWorkoutFilter==='all'||String(w.id)===activityExerciseWorkoutFilter||w.name===activityExerciseWorkoutFilter).flatMap(w=>w.exercises.filter(e=>e.kind==='exercise'&&normalizeExerciseName(e.name)===normalizeExerciseName(activityExerciseSelected)).map(e=>e.type==='sets'?Math.min(999,e.setsCount||3):1)));
+        for(let i=1;i<=count;i++)metricOpts.push({v:'set-'+i,t:'Подход '+i});
+        metricOpts.push({v:'rest',t:'Средний отдых'});
+    }
+    if(!metricOpts.some(o=>o.v===activityExerciseMetric))activityExerciseMetric='max';
     const sortOpts = [
         { v: 'date-desc', t: 'Новые' }, { v: 'date-asc', t: 'Старые' },
         { v: 'val-desc', t: 'Больше' }, { v: 'val-asc', t: 'Меньше' }
@@ -281,7 +288,7 @@ function renderActivityExerciseChart() {
         ${sortOpts.map(o => `<option value="${o.v}" ${o.v === activityTableSort ? 'selected' : ''}>${o.t}</option>`).join('')}
     </select>`;
 
-    const chartHtml = renderExerciseChart(recordsProbe);
+    const chartHtml = activityTab==='analysis'&&activityExerciseMetric==='sets'?renderSmartSetsChart(recordsProbe):renderExerciseChart(recordsProbe);
     const tableHtml = renderExerciseTable(recordsProbe, activityTableSort);
     let compareHtml = '';
     try {
@@ -300,6 +307,7 @@ function renderActivityExerciseChart() {
         }
     } catch(e) {}
 
+    const analysisGraph=`<details class="ft-smart-details" open><summary>График прогресса</summary>${chartHtml}${compareHtml}<details class="activity-detail"><summary>История результатов</summary>${tableHtml}</details></details>`;
     return `
         <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
             <div style="flex:1 1 100%;">${workoutSelectHtml}</div>
@@ -310,7 +318,7 @@ function renderActivityExerciseChart() {
             <div style="flex:1 1 120px;">${metricSelectHtml}</div>
         </div>
         ${metricDisabled ? `<div style="color:var(--muted); font-size:0.75rem; margin-bottom:8px;">Упражнение на время — метрика не применима</div>` : ''}
-        ${activityTab==='analysis' ? (renderSmartActivity() || '<p class="activity-empty">Пока недостаточно сопоставимых результатов для анализа.</p>') : `${activitySection('exercise-summary','Результаты и подходы',renderActivityExerciseSummary(recordsProbe),recordsProbe.length+' зап.')}${activitySection('exercise-chart','График прогресса',chartHtml+compareHtml)}`}
+        ${activityTab==='analysis' ? (renderSmartActivity(analysisGraph) || '<p class="activity-empty">Пока недостаточно сопоставимых результатов для анализа.</p>'+analysisGraph) : `${activitySection('exercise-summary','Результаты и подходы',renderActivityExerciseSummary(recordsProbe),recordsProbe.length+' зап.')}${activitySection('exercise-chart','График прогресса',chartHtml+compareHtml)}`}
         ${activityTab==='analysis' ? '' : `<details class="activity-detail"><summary>История результатов</summary>
         <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 0 6px; gap:8px;">
             <div style="font-weight:600; font-size:0.85rem; color:var(--muted);">Таблица</div>
@@ -820,9 +828,9 @@ function renderActivity() {
                         dateLabel = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
                     }
                 } catch (err) {}
-                tip.textContent = unit
+                tip.textContent = (dot.dataset.exSet?'Подход '+dot.dataset.exSet+' · ':'')+(unit
                     ? `${mainVal} ${unit} · ${dateLabel}`
-                    : `${mainVal} · ${dateLabel}`;
+                    : `${mainVal} · ${dateLabel}`);
             };
             dot.addEventListener('click', showPoint);
             dot.addEventListener('keydown', e => {
@@ -894,13 +902,49 @@ function refreshActivity() {
 /* @ft-end b045 */
 
 /* @ft-start b089 */
-function renderSmartActivity() {
+function renderSmartSetsChart(records){
+    const rows=records.filter(r=>r.type==='reps'&&Array.isArray(r.sets)&&r.sets.length);
+    if(!rows.length)return '<p class="activity-empty">Нет данных для графика подходов.</p>';
+    const count=Math.max(...rows.map(r=>r.sets.length)),shown=Math.min(count,6),w=340,h=156,pad=25,maximum=Math.max(1,...rows.flatMap(r=>r.sets.slice(0,shown)));
+    const colors=['var(--accent)','var(--blue)','var(--warn)','var(--purple,#b89aff)','var(--green,#68c7a8)','var(--red)'];
+    const x=i=>rows.length===1?w/2:pad+i*(w-2*pad)/(rows.length-1),y=v=>h-pad-v/maximum*(h-2*pad);
+    let html=[0,.5,1].map(f=>`<line class="grid-line" x1="${pad}" y1="${y(maximum*f)}" x2="${w-pad}" y2="${y(maximum*f)}"/><text class="label" x="18" y="${y(maximum*f)+3}" text-anchor="end">${Math.round(maximum*f)}</text>`).join('');
+    for(let j=0;j<shown;j++){
+        let path='',started=false;
+        rows.forEach((r,i)=>{const v=r.sets[j];if(!Number.isFinite(v)){started=false;return;}path+=(started?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)+' ';started=true;});
+        html+=`<path d="${path}" fill="none" stroke="${colors[j]}" stroke-width="2.4" stroke-linejoin="round"/>`;
+        rows.forEach((r,i)=>{const v=r.sets[j];if(!Number.isFinite(v))return;const date=r.date instanceof Date?r.date.toISOString():String(r.date);html+=`<circle class="dot ft-smart-series-dot" style="fill:${colors[j]};stroke:${colors[j]}" role="button" tabindex="0" aria-label="Подход ${j+1}: ${v}" data-ex-value="${v}" data-ex-date="${date}" data-ex-type="reps" data-ex-set="${j+1}" cx="${x(i)}" cy="${y(v)}" r="4"><title>Подход ${j+1}: ${v} · ${formatShortDate(r.date)}</title></circle>`;});
+    }
+    rows.forEach((r,i)=>{if(i===0||i===rows.length-1||i===Math.floor(rows.length/2))html+=`<text class="label" x="${x(i)}" y="${h-4}" text-anchor="middle">${formatShortDate(r.date)}</text>`;});
+    const legend=Array.from({length:shown},(_,j)=>`<span><i style="background:${colors[j]}"></i>Подход ${j+1}</span>`).join('');
+    return `<div class="exercise-chart-wrap"><svg class="weight-chart-svg" viewBox="0 0 ${w} ${h}">${html}</svg></div><div class="ft-smart-legend">${legend}</div>${count>shown?'<small>Показаны первые 6 подходов. Остальные доступны в списке метрик.</small>':''}`;
+}
+function renderSmartActivity(graph='') {
     const candidates=(DB.workouts||[]).filter(w=>activityExerciseWorkoutFilter==='all'||w.name===activityExerciseWorkoutFilter||String(w.id)===activityExerciseWorkoutFilter).flatMap(w=>w.exercises.filter(e=>e.kind==='exercise'&&normalizeExerciseName(e.name)===normalizeExerciseName(activityExerciseSelected)).map(e=>({w,e,rows:smartAnalysisRows(e,w.id)}))).filter(x=>x.rows.length).sort((a,b)=>Date.parse(b.rows[0].date)-Date.parse(a.rows[0].date));
     const item=candidates[0]; if(!item) return '';
-    const {w,rows}=item, last=rows[0], prev=rows[1], trend=smartTrend(rows);
-    const delta=prev?last.total-prev.total:null;
-    const rest=rows.flatMap(r=>r.rest);
-    const status=trend?.kind==='decline'?'Снижение результата':trend?.kind==='plateau'?'Стабильный результат — 5 тренировок без роста':delta>0?'Положительная динамика':'Недостаточно оснований для рекомендации';
-    return `<div class="smart-analysis"><strong>Умный анализ</strong><small>${escapeHtml(w.name)} · последние ${rows.length} сопоставимых тренировок, независимо от периода графика</small><div class="smart-analysis-grid"><span>Прошлый раз<br><b>${prev?prev.total:'—'}</b></span><span>Последний результат<br><b>${last.total}</b>${delta===null?'':` <small>(${delta>0?'+':''}${delta})</small>`}</span></div><div>Лучший подход: <b>${Math.max(...rows.flatMap(r=>r.reps))}</b></div><div>Средний отдых между подходами: <b>${rest.length?formatTime(Math.round(rest.reduce((a,b)=>a+b,0)/rest.length)):'—'}</b></div><div>${status}</div></div>`;
+    const {w,e,rows}=item,last=rows[0],prev=rows[1],metric=activityExerciseMetric==='sets'?'sum':activityExerciseMetric,set=/^set-\d+$/.test(metric)?Number(metric.slice(4)):0;
+    const repMetric=['max','sum','first'].includes(metric)||set>0;
+    const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+    const metricName=({max:'Макс. повторы',sum:'Сумма повторов',first:'Первый подход','weight-max':'Максимальный вес','weight-sum':'Сумма весов','weight-first':'Вес первого подхода',volume:'Объём нагрузки',pace:'Повторы / мин',duration:'Время работы',rest:'Средний отдых'})[metric]||(set?'Подход '+set:'Сумма повторов');
+    const value=r=>!r?null:set?r.reps[set-1]??null:metric==='max'?Math.max(...r.reps):metric==='first'?r.reps[0]:metric==='weight-max'?Math.max(...r.weights):metric==='weight-sum'?r.weights.reduce((a,b)=>a+b,0):metric==='weight-first'?r.weights[0]:metric==='volume'?r.reps.reduce((a,v,i)=>a+v*r.weights[i],0):metric==='pace'?r.duration>0?r.total*60/r.duration:null:metric==='duration'?r.duration:metric==='rest'?mean(r.rest):r.total;
+    const format=n=>n==null?'—':metric==='rest'||metric==='duration'?formatTime(Math.round(n)):String(Math.round(n*10)/10);
+    const unit=repMetric?'повт.':metric.startsWith('weight')||metric==='volume'?'кг':metric==='pace'?'повт./мин':'';
+    const current=value(last),previous=value(prev),delta=current!=null&&previous!=null?current-previous:null,percent=previous>0&&delta!==null?Math.round(delta/previous*1000)/10:null;
+    const color=delta===null||delta===0||!repMetric?'':delta>0?'ft-smart-up':'ft-smart-down';
+    const deltaText=delta===null?'Нет предыдущего результата':`${delta>0?'+':''}${Math.round(delta*10)/10} ${metric==='duration'||metric==='rest'?'сек':unit}${percent!==null?' · '+(percent>0?'+':'')+percent+'%':''}`;
+    const rest=rows.flatMap(r=>r.rest),trend=repMetric?smartTrend(rows,metric,set):null,allTrend=smartTrend(rows);
+    const cfg=k=>FTCore.elementSetting(e,k,FTCore.effective(w,DB.settings,k));
+    const advice=hint=>hint?.kind==='decline'&&cfg('smartDecline')!==false?'Снижение на '+hint.percent+'% в двух тренировках подряд.' : hint?.kind==='plateau'&&cfg('smartPlateau')!==false?'Пять тренировок без роста.':null;
+    const status=advice(trend)||(delta>0&&repMetric?'Положительная динамика':delta===0&&repMetric?'Результат сохранён':delta<0&&repMetric?(percent!==null&&percent>-15?'Небольшое снижение — устойчивой тенденции пока нет.':'Снижение результата — устойчивой тенденции пока нет.'):'Недостаточно оснований для рекомендации.');
+    const remaining=Math.max(0,5-rows.length);
+    const best=Math.max(...rows.flatMap(r=>r.reps));
+    const tiles=`<div class="ft-smart-tiles"><div class="ft-smart-tile"><small>${metricName} · последний</small><b class="ft-smart-big">${format(current)}</b><small>${unit}</small><span class="${color}">${deltaText}</span></div><div class="ft-smart-tile"><small>Прошлый результат</small><b class="ft-smart-big">${format(previous)}</b><small>${unit}</small></div><div class="ft-smart-tile"><small>Лучший подход</small><b class="ft-smart-big">${best}</b><small>повт. · сопоставимые записи</small></div><div class="ft-smart-tile"><small>Средний отдых</small><b class="ft-smart-big ft-smart-blue">${rest.length?formatTime(Math.round(mean(rest))):'—'}</b><small>между подходами</small></div></div>`;
+    const sets=last.reps.map((n,i)=>{
+        const target=last.targets?.[i]??null,currentGoal=FTCore.repGoal(e,i+1),before=prev?.reps[i],d=before==null?null:n-before,cls=d>0?'ft-smart-up':d<0?'ft-smart-down':'';
+        const setTrend=smartTrend(rows,'sum',i+1),hint=advice(setTrend);
+        const load=last.weights[i];
+        return `<div class="ft-smart-set"><div class="ft-smart-set-head"><strong>Подход ${i+1}</strong>${target!=null?`<span class="${n>=target?'ft-smart-up':'ft-smart-muted'}">${n>=target?'✓ Цель выполнена':'Цель не достигнута'}</span>`:''}</div><div class="ft-smart-set-values"><div><small>Цель тогда</small><b>${target??'—'}</b></div><div><small>Прошлый</small><b>${before??'—'}</b></div><div><small>Текущий</small><b class="ft-smart-up">${n}</b></div></div>${target!=null?`<div class="ft-smart-progress"><i style="width:${Math.min(100,n/target*100)}%"></i></div>`:''}<div class="${cls}">${d!==null?(d>0?'+':'')+d+' повт. к прошлому':'Первая запись'}${load>0?' · '+load+' кг':''}</div>${target!==currentGoal?`<small>Текущая цель в плане: ${currentGoal}</small>`:''}${hint?`<small>${hint}</small>`:''}</div>`;
+    }).join('');
+    return `<div class="smart-analysis ft-smart-dashboard"><small>${escapeHtml(w.name)} · ${rows.length} сопоставимых тренировок (последние, независимо от периода графика)</small>${tiles}${graph}<details class="ft-smart-details" open><summary>Анализ по подходам</summary>${sets}</details><details class="ft-smart-details" open><summary>Рекомендации</summary><div class="ft-smart-advice"><strong class="${trend?.kind==='decline'?'ft-smart-down':delta>0&&repMetric?'ft-smart-up':'ft-smart-warn'}">${status}</strong><small>${!repMetric?'Рекомендации по повторам смотрите в соответствующих метриках.':remaining?'Для анализа застоя нужно ещё '+remaining+' сопоставимых трен.':'Данных достаточно для проверки застоя.'}</small><small>${rows.length<3?'Для устойчивого снижения нужно минимум 3 сопоставимые тренировки.':'Снижение фиксируется при двух результатах на 15% ниже исходного.'}</small>${advice(allTrend)&&metric!=='sum'?'<small>По сумме повторений: '+advice(allTrend)+'</small>':''}${cfg('smartRest')!==false&&allTrend?.kind==='decline'&&cfg('smartDecline')!==false?'<small>Можно рассмотреть увеличение отдыха между подходами. Изменения только по подтверждению.</small>':''}</div></details></div>`;
 }
 /* @ft-end b089 */

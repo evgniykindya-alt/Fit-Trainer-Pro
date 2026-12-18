@@ -134,6 +134,124 @@ function showScreen(id) {
     try { if (id === 'screen-measurements') renderMeasurements(); } catch(e) { console.error('[showScreen measurements]', e); const c = document.getElementById('measurements-content'); if (c) c.innerHTML = '<div class="empty-state"><span class="icon">⚠️</span><div class="title">Ошибка загрузки</div>Обновите страницу.</div>'; }
     updateNotifGrabber();
 }
+// Navigation only: a notification never starts or resumes a timer.
+function ftPushDestination(tag) {
+    const m=/^ft-(over-end|timer|periodic|over|work|rest|warmup|water|warning|next|pause|start|resume|finish|summary|pr|plan|digest|measure|streak|backup)-(.+)$/.exec(tag);
+    if(!m)return null;
+    const type=m[1],id=m[2];
+    return {type,id,tag,run:['timer','periodic','over','over-end','work','rest','warmup','water','warning','next','pause','start','resume'].includes(type)};
+}
+function ftPushSessionMatches(route,session) {
+    const start=+new Date(session?.startTime);
+    if(!Number.isFinite(start)||start<=0)return false;
+    const tag=route.tag;
+    try{
+        const map=JSON.parse(localStorage.getItem('ft_push_route_index_v1')||'{}');
+        const key=['periodic','over'].includes(route.type)?tag.replace(/\d+$/,''):tag;
+        if(Object.prototype.hasOwnProperty.call(map,key))return map[key]===String(start);
+    }catch(e){}
+    // Existing notifications from before this release still carry full IDs
+    // for pause/start/resume. Some timer tags have only the issued revision.
+    if(route.type==='timer'){
+        const revision=Number(route.id);
+        const issued=Math.floor(revision/1000);
+        return /^\d{16}$/.test(route.id)&&issued>=start&&issued<=Date.now()+1000;
+    }
+    const id=route.type==='resume'?route.id.replace(/^resume-/,''):route.id;
+    if(route.type==='resume')return id.split(':')[0]===String(start);
+    return id.split(':')[0]===String(start)||(['warning','next','periodic','over','over-end'].includes(route.type)&&id.split(':').includes(String(start)));
+}
+function ftPushDate(id) {
+    const m=/(?:^|-)(\d{4}-\d{2}-\d{2})(?:-|$)/.exec(id);
+    if(!m)return null;
+    const [y,mo,d]=m[1].split('-').map(Number),date=new Date(y,mo-1,d);
+    return date.getFullYear()===y&&date.getMonth()===mo-1&&date.getDate()===d?date:null;
+}
+function ftOpenPushDestination(route) {
+    if(route.run){
+        if(isWorkoutActive()){
+            if(!ftPushSessionMatches(route,runState)){showToast('Это уведомление относится к другой тренировке');return;}
+            // Settings has its own pause/return contract; do not bypass it.
+            if(runState._settingsPaused||runState._menuOpen||runState._queueEditing){showToast('Вернитесь к тренировке через закрытие текущего меню');return;}
+            showScreen('screen-run');renderRun();return;
+        }
+        const saved=loadSavedRunState();
+        if(!saved||!ftPushSessionMatches(route,saved)||!['ready','work','rest','warmup','countdown'].includes(saved.phase)||
+            DB.history.some(r=>+new Date(r.startTime)===+new Date(saved.startTime))){
+            showToast('Тренировка из уведомления уже завершена или недоступна');return;
+        }
+        restoreRunState(saved);return;
+    }
+    // A finish notification for the already visible result needs no reload.
+    if(runState?.phase==='finish'&&(['finish','summary','pr'].includes(route.type))&&
+        (route.type==='finish'?String(+new Date(runState.startTime))===route.id:String(runState.finishRecordId)===route.id)){
+        showScreen('screen-run');return;
+    }
+    // Never hide an in-progress workout or an unsaved finish screen.
+    if(isWorkoutActive()||runState?.phase==='finish'){
+        showToast('Сначала завершите или сверните текущую тренировку');return;
+    }
+    if(['finish','summary','pr'].includes(route.type)){
+        const record=DB.history.find(r=>route.type==='finish'?String(+new Date(r.startTime))===route.id:String(r.id)===route.id);
+        showScreen('screen-history');
+        if(record)openHistoryItemDetail(record.id);
+        return;
+    }
+    if(route.type==='plan'){
+        const date=ftPushDate(route.id);
+        if(date)programsCalendarMonth=new Date(date.getFullYear(),date.getMonth(),1);
+        showScreen('screen-programs');
+        if(date)showCalendarDay(date.getFullYear(),date.getMonth(),date.getDate());
+        return;
+    }
+    if(route.type==='digest'){
+        showScreen('screen-activity');setActivityTab('overview');
+        const date=ftPushDate(route.id);
+        if(date)showWeekActivityDetail(formatDateKey(date));
+        return;
+    }
+    if(route.type==='measure'){showScreen('screen-measurements');return;}
+    if(route.type==='streak'){showScreen('screen-activity');setActivityTab('overview');return;}
+    if(route.type==='backup'){
+        settingsReturnScreen='screen-home';
+        showScreen('screen-settings');
+        const group=document.querySelector('#screen-settings [data-group="data"]');
+        if(group){group.open=true;group.scrollIntoView?.({block:'start'});}
+    }
+}
+let ftPushReady=false,ftPushPending=null,ftPushRetry=null,ftPushLastClick='';
+function ftDrainPushOpen() {
+    clearTimeout(ftPushRetry);ftPushRetry=null;
+    if(!ftPushReady||!ftPushPending)return;
+    const pending=ftPushPending;
+    if(Date.now()>pending.expires){ftPushPending=null;return;}
+    if(!isPrimaryTab||hasOpenOverlay()||pendingRunDiscard||startWorkoutInProgress||importInProgress||runState?._finishSaving){
+        if(!pending.notified&&hasOpenOverlay()&&isPrimaryTab){pending.notified=true;showToast('Закройте текущее окно для перехода по уведомлению');}
+        ftPushRetry=setTimeout(ftDrainPushOpen,500);return;
+    }
+    ftPushPending=null;
+    if(['screen-editor','screen-program-editor'].includes(document.querySelector('.screen.active')?.id)){
+        showToast('Сначала сохраните или закройте редактор');return;
+    }
+    try{ftOpenPushDestination(pending.route);}catch(e){console.warn('[Push navigation]',e);showToast('Не удалось открыть уведомление');}
+}
+function ftQueuePushOpen(message) {
+    if(!message||message.type!=='FT_PUSH_OPEN'||typeof message.tag!=='string'||message.tag.length>200)return;
+    const route=ftPushDestination(message.tag);
+    if(!route||typeof message.clickId!=='string'||!message.clickId||message.clickId.length>100||message.clickId===ftPushLastClick)return;
+    ftPushLastClick=message.clickId;
+    ftPushPending={route,expires:Date.now()+30000,notified:false};
+    ftDrainPushOpen();
+}
+function ftReadPushLaunch() {
+    try{
+        const url=new URL(window.location.href);
+        if(!url.searchParams.has('ftpush'))return;
+        ftQueuePushOpen({type:'FT_PUSH_OPEN',tag:url.searchParams.get('ftpush'),clickId:url.searchParams.get('ftclick')||String(Date.now())});
+        url.searchParams.delete('ftpush');url.searchParams.delete('ftclick');
+        window.history.replaceState(window.history.state,'',url.href);
+    }catch(e){}
+}
 /* @ft-end b039 */
 
 /* @ft-start b040 */

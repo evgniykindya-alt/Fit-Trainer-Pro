@@ -73,7 +73,7 @@ const FTRunJournal = (() => {
             (saved.removedExercises == null || Array.isArray(saved.removedExercises) && saved.removedExercises.every(v => v && typeof v === 'object' && !Array.isArray(v))) &&
             (saved.workoutNoteDraft == null || typeof saved.workoutNoteDraft === 'string') && numeric.every(k => saved[k] == null || Number.isFinite(saved[k]) && saved[k] >= 0) &&
             ['exerciseTimes','progressionSeen','removedExercises'].every(k => saved[k] == null || Array.isArray(saved[k])) &&
-            map(saved.setResults, v => v === 'skipped' || numbers(v)) && map(saved.setWeights, numbers) && map(saved.exerciseNotes, v => typeof v === 'string') &&
+            map(saved.setResults, v => v === 'skipped' || numbers(v)) && map(saved.setGoalResults,v=>Array.isArray(v)&&v.every(n=>Number.isInteger(n)&&n>=1&&n<=999)) && map(saved.setWeights, numbers) && map(saved.exerciseNotes, v => typeof v === 'string') &&
             (saved.exerciseTimes == null || saved.exerciseTimes.every(v => v === -1 || nonnegative(v))) &&
             (saved.startTime == null || Number.isFinite(new Date(saved.startTime).getTime())) && ['ready','work','rest','countdown','warmup'].includes(saved.phase) &&
             Array.isArray(workout?.exercises) && workout.exercises.length > 0 &&

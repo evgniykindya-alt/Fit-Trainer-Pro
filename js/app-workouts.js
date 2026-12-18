@@ -304,7 +304,7 @@ function renderPreviewElements(exercises) {
         if (e.kind === 'rest') { const isWater = e.restType === 'water'; const num = isWater ? '💧' : '🌊'; const dur = e.duration === null ? 'без таймера' : formatTime(e.duration || 0); const name = isWater ? 'Необходимо попить воды' : 'Отдых'; return `<div class="preview-exercise ${isWater ? 'water' : 'rest'}"><div class="num">${num}</div><div class="info"><div class="name">${escapeHtml(name)}</div><div class="rest-info">${dur}</div></div></div>`; }
         const exNum = getExerciseNumber(exercises, i);
         let info = '';
-        if (e.type === 'sets') { const sets = e.setsCount || 3; const perSet = e.setMode === 'reps' ? (e.targetReps || 10) + ' повторений' : formatTime(e.setDuration || 45); info = `${sets}×${perSet}`; if (e.restBetweenSets) info += ` · отдых ${formatTime(e.restBetweenSets)}`; }
+        if (e.type === 'sets') { const sets = e.setsCount || 3; const perSet = e.setMode === 'reps' ? (FTCore.hasSetGoals(e)?FTCore.setGoals(e).join(' / '):(e.targetReps || 10)) + ' повторений' : formatTime(e.setDuration || 45); info = FTCore.hasSetGoals(e)?perSet:`${sets}×${perSet}`; if (e.restBetweenSets) info += ` · отдых ${formatTime(e.restBetweenSets)}`; }
         else if (e.type === 'reps') info = `${e.targetReps || 10} ${pluralReps(e.targetReps || 10)}`;
         else if (e.type === 'timer') info = `⏳ ${formatTime(e.timerDuration || 60)}`;
         else info = 'по времени';
@@ -874,13 +874,21 @@ function renderEditorExercises() {
             const num = getExerciseNumber(editorExercises, i);
             const exType = el.type || 'time';
             header = `<div class="exercise-header"><div class="exercise-number">${num}</div><input type="text" class="exercise-name-input" value="${escapeHtml(el.name)}" onchange="updateElement(${i}, 'name', this.value)" placeholder="Название"><div class="exercise-controls"><button class="icon-btn" onclick="moveElement(${i},-1)" ${i===0?'disabled':''} aria-label="Вверх"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg></button><button class="icon-btn" onclick="moveElement(${i},1)" ${i===editorExercises.length-1?'disabled':''} aria-label="Вниз"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>${dupBtn}<button class="icon-btn delete-btn" onclick="removeElement(${i})" aria-label="Удалить"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div></div>`;
-            body = `<div class="type-row"><label>Тип:</label><select class="select" onchange="updateElement(${i}, 'type', this.value); renderEditorExercises();"><option value="time" ${exType === 'time' ? 'selected' : ''}>⏱ Секундомер</option><option value="timer" ${exType === 'timer' ? 'selected' : ''}>⏳ Таймер</option><option value="reps" ${exType === 'reps' ? 'selected' : ''}>🔢 Повторы</option><option value="sets" ${exType === 'sets' ? 'selected' : ''}>🔁 Подходы</option></select>${exType === 'reps' ? `<input type="number" value="${el.targetReps || 10}" min="1" step="1" onchange="updateElement(${i}, 'targetReps', parseInt(this.value)||10);"><span style="color:var(--muted); font-size:0.85rem;">повт.</span>` : ''}${exType === 'sets' ? `<label style="margin-left:6px;">Подходов:</label><input type="number" value="${el.setsCount || 3}" min="1" step="1" onchange="updateElement(${i}, 'setsCount', Math.max(1, parseInt(this.value)||3)); renderEditorExercises();">` : ''}</div>`;
+            body = `<div class="type-row"><label>Тип:</label><select class="select" onchange="updateElement(${i}, 'type', this.value); renderEditorExercises();"><option value="time" ${exType === 'time' ? 'selected' : ''}>⏱ Секундомер</option><option value="timer" ${exType === 'timer' ? 'selected' : ''}>⏳ Таймер</option><option value="reps" ${exType === 'reps' ? 'selected' : ''}>🔢 Повторы</option><option value="sets" ${exType === 'sets' ? 'selected' : ''}>🔁 Подходы</option></select>${exType === 'reps' ? `<input type="number" value="${el.targetReps || 10}" min="1" step="1" onchange="updateElement(${i}, 'targetReps', parseInt(this.value)||10);"><span style="color:var(--muted); font-size:0.85rem;">повт.</span>` : ''}${exType === 'sets' ? `<label style="margin-left:6px;">Подходов:</label><input type="number" value="${el.setsCount || 3}" min="1" step="1" onchange="updateElement(${i}, 'setsCount', Math.max(1,Math.min(999,parseInt(this.value)||3))); renderEditorExercises();">` : ''}</div>`;
             if (exType === 'timer') { body += renderTimerDurationRow(i, el); }
             if (['time','timer'].includes(exType)) body += `<div class="checkbox-row timed-reps-row"><input type="checkbox" id="timed-reps-${i}" ${el.trackReps ? 'checked' : ''} onchange="updateElement(${i}, 'trackReps', this.checked); renderEditorExercises();"><label for="timed-reps-${i}">🔢 Повторы</label></div>${el.trackReps ? `<div class="type-row"><label>Цель:</label><input class="input" type="number" min="1" max="999" step="1" value="${el.targetReps || 10}" onchange="updateElement(${i}, 'targetReps', Math.max(1, Math.min(999, parseInt(this.value)||10))); this.value=editorExercises[${i}].targetReps;"><span>повт.</span></div>` : ''}`;
             if (exType === 'sets') {
-                body += `<div class="type-row"><label>В подходе:</label><select class="select" onchange="updateElement(${i}, 'setMode', this.value); renderEditorExercises();" style="flex:1;"><option value="reps" ${(el.setMode||'reps') === 'reps' ? 'selected' : ''}>🔢 Повторы</option><option value="time" ${el.setMode === 'time' ? 'selected' : ''}>⏱ Время</option></select>${(el.setMode||'reps') === 'reps' ? `<input type="number" value="${el.targetReps || 10}" min="1" step="1" onchange="updateElement(${i}, 'targetReps', parseInt(this.value)||10);"><span style="color:var(--muted); font-size:0.85rem;">повт.</span>` : `<input type="number" value="${el.setDuration || 45}" min="5" step="5" onchange="updateElement(${i}, 'setDuration', Math.max(5, parseInt(this.value)||45));"><span style="color:var(--muted); font-size:0.85rem;">сек</span>`}</div><div class="rest-row"><label>Отдых между:</label><input type="number" value="${el.restBetweenSets ?? 60}" min="0" step="5" onchange="updateElement(${i}, 'restBetweenSets', parseInt(this.value)||0);" style="width:70px; margin:0; padding:8px;"><span style="color:var(--muted); font-size:0.85rem;">сек</span></div>`;
+                body += `<div class="type-row"><label>В подходе:</label><select class="select" onchange="updateElement(${i}, 'setMode', this.value); renderEditorExercises();" style="flex:1;"><option value="reps" ${(el.setMode||'reps') === 'reps' ? 'selected' : ''}>🔢 Повторы</option><option value="time" ${el.setMode === 'time' ? 'selected' : ''}>⏱ Время</option></select>${(el.setMode||'reps') === 'reps' ? (FTCore.hasSetGoals(el)?'':`<input type="number" value="${el.targetReps || 10}" min="1" step="1" onchange="updateElement(${i}, 'targetReps', parseInt(this.value)||10);"><span style="color:var(--muted); font-size:0.85rem;">повт.</span>`) : `<input type="number" value="${el.setDuration || 45}" min="5" step="5" onchange="updateElement(${i}, 'setDuration', Math.max(5, parseInt(this.value)||45));"><span style="color:var(--muted); font-size:0.85rem;">сек</span>`}</div><div class="rest-row"><label>Отдых между:</label><input type="number" value="${el.restBetweenSets ?? 60}" min="0" step="5" onchange="updateElement(${i}, 'restBetweenSets', parseInt(this.value)||0);" style="width:70px; margin:0; padding:8px;"><span style="color:var(--muted); font-size:0.85rem;">сек</span></div>`;
             }
-            if (ftScopeValue('element','smartProgression',i) && (exType==='reps'||timedReps(el)||(exType==='sets'&&el.setMode!=='time'))) { const n=suggestExerciseReps(el); if(n!=null) body+=`<button type="button" class="btn ghost" onclick="event.stopPropagation();applySuggestedReps(${i})">📈 Предложение: ${n} повт.</button>`; }
+            if(exType==='reps') body+=`<div class="checkbox-row"><input id="multi-reps-${i}" type="checkbox" onchange="if(this.checked){updateElement(${i},'type','sets');updateElement(${i},'setMode','reps');updateElement(${i},'setsCount',2);renderEditorExercises()}"><label for="multi-reps-${i}">Несколько подходов</label></div>`;
+            if(exType==='sets'&&el.setMode!=='time'){
+                body+=`<div class="checkbox-row"><input id="set-goals-${i}" type="checkbox" ${FTCore.hasSetGoals(el)?'checked':''} onchange="toggleSetGoals(${i},this.checked)"><label for="set-goals-${i}">Отдельная цель для каждого подхода</label></div>`;
+                if(FTCore.hasSetGoals(el))body+=`<div class="ft-set-goal-list">${FTCore.setGoals(el).map((n,j)=>`<label class="type-row"><span>Подход ${j+1}</span><input type="number" min="1" max="999" step="1" value="${n}" onchange="setIndividualGoal(${i},${j},this)"><span>повт.</span></label>`).join('')}</div>`;
+            }
+            if (ftScopeValue('element','smartProgression',i) && (exType==='reps'||timedReps(el)||(exType==='sets'&&el.setMode!=='time'))) {
+                if(FTCore.hasSetGoals(el)){FTCore.setGoals(el).forEach((_,j)=>{const h=progressionHint(el,editingId,false,j+1);if(h)body+=`<button type="button" class="btn ghost" onclick="event.stopPropagation();applySuggestedReps(${i},${j+1})">📈 Подход ${j+1}: ${h.next} повт.</button>`;});}
+                else {const n=suggestExerciseReps(el); if(n!=null) body+=`<button type="button" class="btn ghost" onclick="event.stopPropagation();applySuggestedReps(${i})">📈 Предложение: ${n} повт.</button>`;}
+            }
             body += `<div class="notes-row"><label>📝</label><textarea class="input" placeholder="Постоянная заметка" onchange="updateElement(${i}, 'notes', this.value)" style="margin:0;">${escapeHtml(el.notes || '')}</textarea></div>`;
         }
         return `<div class="exercise-block ${extraClass} ${isCollapsed ? 'collapsed' : ''}" onclick="onExerciseBlockClick(event, ${i})" data-editor-index="${i}">${header}<div class="exercise-body">${body}${ftIndividualSettingsShell(i)}</div></div>`;
@@ -912,6 +920,7 @@ function updateElement(i, f, v) {
         if (e.name && normalizeExerciseName(e.name) !== normalizeExerciseName(v)) e.previousNames = [...new Set([...(e.previousNames || []), e.name])];
     }
     editorExercises[i][f] = v;
+    const goalEx=editorExercises[i];if(f==='setsCount'&&Array.isArray(goalEx.setTargets)){goalEx.setTargets=FTCore.setGoals(goalEx);if(Array.isArray(goalEx.deloadSetTargets))goalEx.deloadSetTargets=goalEx.setTargets.map((n,j)=>goalEx.deloadSetTargets[j]??Math.max(1,Math.round(n*.65)));}if((f==='type'&&v!=='sets')||(f==='setMode'&&v==='time')){delete goalEx.setTargets;delete goalEx.deloadSetTargets;}
     if (f === 'type') {
         const ex = editorExercises[i];
         if (v === 'sets') {
@@ -960,6 +969,7 @@ async function saveWorkout() {
                 if (ex.setsCount === undefined || ex.setsCount === null) ex.setsCount = 3;
                 if (ex.setMode === undefined) ex.setMode = 'reps';
                 if (ex.setMode === 'reps' && (ex.targetReps === undefined || ex.targetReps === null)) ex.targetReps = 10;
+                if(FTCore.hasSetGoals(ex))ex.setTargets=FTCore.setGoals(ex);
                 if (ex.setMode === 'time' && (ex.setDuration === undefined || ex.setDuration === null)) ex.setDuration = 45;
                 if (ex.restBetweenSets === undefined || ex.restBetweenSets === null) ex.restBetweenSets = 60;
             }
@@ -1075,32 +1085,48 @@ function saveCurrentRunAsTemplate() {
 /* @ft-end b057 */
 
 /* @ft-start b087 */
-function applySuggestedReps(i){const e=editorExercises[i];if(!e)return;const n=suggestExerciseReps(e);if(n!=null){e.targetReps=n;renderEditorExercises();}}
-
-function progressionHint(e, workoutId, isDeload = false) {
+function toggleSetGoals(i,enabled){const e=editorExercises[i];if(!e||e.type!=='sets'||e.setMode==='time')return;if(enabled)e.setTargets=FTCore.setGoals(e);else{delete e.setTargets;delete e.deloadSetTargets;}renderEditorExercises();}
+function setIndividualGoal(i,j,input){const e=editorExercises[i];if(!FTCore.hasSetGoals(e))return;const a=FTCore.setGoals(e);if(j<0||j>=a.length)return;a[j]=Math.max(1,Math.min(999,parseInt(input.value)||10));e.setTargets=a;input.value=a[j];}
+function applySuggestedReps(i,set=0){const e=editorExercises[i];if(!e)return;const n=set?progressionHint(e,editingId,false,set)?.next:suggestExerciseReps(e);if(n!=null){if(set&&FTCore.hasSetGoals(e)){e.setTargets=FTCore.setGoals(e);e.setTargets[set-1]=n;}else e.targetReps=n;renderEditorExercises();}}
+function progressionHint(e, workoutId, isDeload = false, set = 0) {
     if (!e || !(e.type==='reps'||timedReps(e)||(e.type==='sets'&&e.setMode!=='time'))) return null;
-    const target=e.targetReps||10, count=e.type==='sets'?(e.setsCount||3):1;
+    const target=set?FTCore.repGoal(e,set):e.targetReps||10, count=e.type==='sets'?(e.setsCount||3):1;
     const records=DB.history.filter(r=>String(r.workoutId)===String(workoutId) && !!r.isDeload === !!isDeload).sort((a,b)=>new Date(b.startTime)-new Date(a.startTime)).slice(0,2);
     const results=[];
+    if(records.length===2&&records[0].startTime===records[1].startTime)return null;
     let previousWeights = null;
     for(const r of records){
         const names=r.exerciseNames||[], matches=names.map((n,i)=>({n,i})).filter(({n,i})=>e.exerciseId&&r.exerciseIds?.[i]?e.exerciseId===r.exerciseIds[i]:[e.name,...(e.previousNames||[])].some(x=>normalizeExerciseName(x)===normalizeExerciseName(n)));
         if(matches.length!==1) return null;
         const i=matches[0].i, orig=getExerciseOriginalIndices(r)[i]??i;
-        if(ensureExerciseTypesForRecord(r)?.[i]!=='reps'||(r.exerciseTargets?.[i]!=null&&r.exerciseTargets[i]!==target)) return null;
+        if(ensureExerciseTypesForRecord(r)?.[i]!=='reps'||r.exerciseMeasured?.[i]===false) return null;
+        const recordedGoal=set?(r.exerciseSetTargets?.[i]?.[set-1]??r.exerciseTargets?.[i]):r.exerciseTargets?.[i];
+        if(recordedGoal!=null&&recordedGoal!==target)return null;
+        if(r.exerciseModes?.[i]&&typeof smartExerciseMode==='function'&&r.exerciseModes[i]!==smartExerciseMode(e))return null;
         const raw=pickKeyedArray(r.setResults,orig), reps=Array.isArray(raw)?raw:[raw], weights=pickKeyedArray(r.setWeights,orig)||[];
-        if(reps.length!==count||reps.some(n=>!Number.isFinite(n)||n<=target) ) return null;
+        if(reps.length!==count||reps.some(n=>!Number.isFinite(n)) || (set ? !(reps[set-1]>target) : reps.some(n=>n<=target)) ) return null;
         const load = Array.from({length:count}, (_,i)=>Number(weights[i] || 0));
-        if (previousWeights && load.some((w,i)=>w!==previousWeights[i])) return null;
+        if (previousWeights && (set?load[set-1]!==previousWeights[set-1]:load.some((w,i)=>w!==previousWeights[i]))) return null;
         previousWeights = load;
-        results.push(Math.min(...reps));
+        results.push(set?reps[set-1]:Math.min(...reps));
     }
     return results.length===2&&target<999?{target,results:results.reverse(),next:Math.min(999,...results)}:null;
 }
 function suggestExerciseReps(e){return progressionHint(e,editingId)?.next??null;}
-function persistExerciseGoal(session,el,value,updateActive=false){
+function persistExerciseGoal(session,el,value,updateActive=false,set=0){
     const w = !session.isTemp && el.exerciseId ? DB.workouts.find(w=>String(w.id)===String(session.workout.id)) : null;
     const saved = w?.exercises.find(e=>e.exerciseId===el.exerciseId);
+    if(set&&FTCore.hasSetGoals(el)){
+        if(!FTCore.validRepGoal(value)||set<1||set>FTCore.setGoals(el).length||(!saved&&!updateActive))return;
+        const field=session.isDeload?'deloadSetTargets':'setTargets',before=saved?.[field]?.slice(),activeBefore=el.setTargets.slice(),old=FTCore.repGoal(el,set);
+        if(updateActive){el.setTargets=FTCore.setGoals(el);el.setTargets[set-1]=value;}
+        if(saved&&FTCore.hasSetGoals(saved)){const list=session.isDeload?(saved.deloadSetTargets?.slice()||FTCore.setGoals(saved).map(n=>Math.max(1,Math.round(n*.65)))):FTCore.setGoals(saved);list[set-1]=value;saved[field]=list;saveDB('workouts');}
+        showUndoToast(`Подход ${set}: цель ${old} → ${value}`,()=>{
+            if(saved?.[field]?.[set-1]===value){const restored=before?.[set-1]??(session.isDeload?Math.max(1,Math.round(FTCore.repGoal(saved,set)*.65)):old);saved[field]=saved[field].slice();saved[field][set-1]=restored;saveDB('workouts');}
+            if(updateActive&&el.setTargets[set-1]===value){el.setTargets=el.setTargets.slice();el.setTargets[set-1]=activeBefore[set-1]??old;if(runState===session){saveRunState();renderRun();}}
+            showToast('Прежняя цель восстановлена');
+        },3000);return;
+    }
     const field = session.isDeload ? 'deloadTargetReps' : 'targetReps';
     const old = saved?.[field], oldActive = el.targetReps;
     if (!saved && !updateActive) return;

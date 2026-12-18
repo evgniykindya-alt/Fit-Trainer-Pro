@@ -43,7 +43,11 @@ function getExerciseProgressData(exName, periodDays, metric, workoutFilter) {
         let weightsArr = null;
         if (Array.isArray(weights)) weightsArr = weights.map(x => parseFloat(x) || 0);
         const isWeightMetric = metric && String(metric).startsWith('weight');
-        if (["pace", "volume", "duration"].includes(metric)) {
+        if(metric==='rest'){
+            const rest=(Array.isArray(r.restLog)?r.restLog:[]).filter(x=>x&&x.index===origIdx&&x.set>1&&x.kind==='rest'&&Number.isFinite(x.seconds)).map(x=>x.seconds);
+            if(!rest.length)return;
+            type='time';value=Math.round(rest.reduce((a,b)=>a+b,0)/rest.length);
+        } else if (["pace", "volume", "duration"].includes(metric)) {
             const calculated = FTCore.exerciseMetric(metric, knownType, sets, weightsArr, timeVal);
             if (calculated === null) return;
             type = metric === "duration" ? "time" : metric; value = calculated;
@@ -54,20 +58,23 @@ function getExerciseProgressData(exName, periodDays, metric, workoutFilter) {
             else if (metric === 'weight-first') value = weightsArr[0] || 0;
             else value = Math.max(...weightsArr);
         } else if (knownType === 'time') {
+            if(/^set-\d+$/.test(metric))return;
             type = 'time';
             const t = (typeof timeVal === 'number' && timeVal > 0) ? timeVal : 0;
             value = t;
         } else if (Array.isArray(sets)) {
             type = 'reps';
             setsArr = sets.map(x => parseInt(x, 10) || 0);
-            if (metric === 'sum') value = setsArr.reduce((a, b) => a + b, 0);
+            if (metric === 'sum'||metric==='sets') value = setsArr.reduce((a, b) => a + b, 0);
             else if (metric === 'first') value = setsArr[0] || 0;
+            else if(/^set-\d+$/.test(metric)){const i=Number(metric.slice(4))-1;if(i<0||i>=setsArr.length)return;value=setsArr[i];}
             else value = setsArr.length ? Math.max(...setsArr) : 0;
         } else if (sets === 'skipped' || sets === undefined || sets === null) {
             type = 'time';
             const t = (typeof timeVal === 'number' && timeVal > 0) ? timeVal : 0;
             value = t;
         } else {
+            if(/^set-\d+$/.test(metric)&&metric!=='set-1')return;
             type = 'reps';
             const n = parseInt(sets, 10) || 0;
             setsArr = [n];
@@ -240,11 +247,11 @@ function getExerciseTimeTotals(records) {
     return [...totals.values()].sort((a,b)=>b.seconds-a.seconds).map(x=>[x.name || 'Упражнение',x.seconds]);
 }
 
-// Conservative analysis: one workout/exercise identity, identical goal and set count.
+// Compare identical exercise mode, set count and load; a goal change does not change measured performance.
 function smartAnalysisRows(el, workoutId) {
     if (!el || !(el.type === 'reps' || timedReps(el) || (el.type === 'sets' && el.setMode !== 'time'))) return [];
     const count = el.type === 'sets' ? (el.setsCount || 3) : 1;
-    const rows = [], seen = new Set();
+    const rows = [], seen = new Set(); let baselineWeights=null;
     const records = (DB.history || []).filter(r => String(r.workoutId) === String(workoutId) && !r.isDeload).sort((a,b)=>new Date(b.startTime)-new Date(a.startTime));
     for (const r of records) {
         if (!r.startTime || !r.endTime || !Number.isFinite(Date.parse(r.startTime)) || seen.has(r.startTime)) continue;
@@ -253,18 +260,21 @@ function smartAnalysisRows(el, workoutId) {
         const matches = names.map((n,i)=>i).filter(i=>el.exerciseId && r.exerciseIds?.[i] ? el.exerciseId===r.exerciseIds[i] : normalizeExerciseName(names[i])===normalizeExerciseName(el.name));
         if (matches.length !== 1) break;
         const i=matches[0], idx=indices[i]??i, reps=r.setResults?.[idx], weights=r.setWeights?.[idx] || [];
-        if (!Array.isArray(r.exerciseTimes) || r.exerciseTimes.length !== names.length || r.exerciseTimes.some(t=>!Number.isFinite(t)||t<0) || Object.values(r.setResults||{}).includes('skipped') || ensureExerciseTypesForRecord(r)?.[i]!=='reps' || r.exerciseTargets?.[i] !== (el.targetReps||10) || !Array.isArray(weights) || !Array.isArray(reps) || reps.length!==count || reps.some(n=>!Number.isFinite(n)||n<0) || weights.some(w=>Number(w)!==0)) break;
+        if (!Array.isArray(r.exerciseTimes) || r.exerciseTimes.length !== names.length || r.exerciseTimes.some(t=>!Number.isFinite(t)||t<0) || Object.values(r.setResults||{}).includes('skipped') || ensureExerciseTypesForRecord(r)?.[i]!=='reps' || !Array.isArray(weights) || !Array.isArray(reps) || reps.length!==count || reps.some(n=>!Number.isFinite(n)||n<0) || weights.some(w=>!Number.isFinite(w)||w<0)) break;
         if (r.exerciseModes?.[i] ? r.exerciseModes[i] !== smartExerciseMode(el) : timedReps(el)) break;
         if (r.exerciseMeasured?.[i] === false) break;
+        const load=Array.from({length:count},(_,j)=>weights[j]||0);
+        if(baselineWeights&&load.some((w,j)=>w!==baselineWeights[j]))break;
+        baselineWeights=load;
         const rests=(Array.isArray(r.restLog)?r.restLog:[]).filter(x=>x&&x.index===idx && x.set>1 && x.kind==='rest' && Number.isFinite(x.seconds));
-        rows.push({reps, total:reps.reduce((a,b)=>a+b,0), rest:rests.map(x=>x.seconds), date:r.startTime});
+        rows.push({reps, weights:load, total:reps.reduce((a,b)=>a+b,0), rest:rests.map(x=>x.seconds), duration:r.exerciseTimes[i], targets:r.exerciseSetTargets?.[i]||Array.from({length:count},()=>r.exerciseTargets?.[i]??null), date:r.startTime});
         if(rows.length>=10) break;
     }
     return rows;
 }
 function smartExerciseMode(el) { return [el.type,el.type==='sets'?el.setMode:'',el.type==='timer'?el.timerDuration:el.type==='sets'&&el.setMode==='time'?el.setDuration:''].join(':'); }
-function smartTrend(rows) {
-    const values=rows.map(r=>r.total);
+function smartTrend(rows,metric='sum',set=0) {
+    const values=rows.map(r=>set?r.reps[set-1]:metric==='max'?Math.max(...r.reps):metric==='first'?r.reps[0]:r.total);
     if(values.length>=3 && values[2]>0 && values[1]<=values[2]*.85 && values[0]<=values[2]*.85) return {kind:'decline',values:values.slice(0,3).reverse(),percent:Math.round((1-values[0]/values[2])*100)};
     if(values.length>=5 && values[4]>0 && values.slice(0,4).every(v=>v<=values[4] && v>=values[4]*.85)) return {kind:'plateau',values:values.slice(0,5).reverse()};
     return null;

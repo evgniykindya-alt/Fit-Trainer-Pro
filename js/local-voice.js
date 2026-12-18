@@ -429,9 +429,11 @@ const FTLocalVoice = (() => {
             let goal='';
             if(doGoal){
                 if(el.type==='reps'||timedReps(el)){const r=el.targetReps||10;goal='Цель: '+r+' '+pluralReps(r);}
+                else if(el.type==='sets'&&Array.isArray(el.setTargets)&&el.setMode!=='time'){goal=(doNum?'Подход 1. ':'')+'Цель: '+FTCore.repGoal(el,1)+' '+pluralReps(FTCore.repGoal(el,1));}
                 else if(el.type==='sets'){const count=el.setsCount||3,r=el.targetReps||10;goal=count+' '+pluralApproaches(count)+' по '+(el.setMode==='time'?(el.setDuration||45)+' секунд':r+' '+pluralReps(r));}
             }
             phrases.push([name,goal].filter(Boolean).join(', '));
+            if(doGoal&&el.type==='sets'&&Array.isArray(el.setTargets)&&el.setMode!=='time')for(let j=2;j<=Math.min(4,el.setsCount||3);j++){const r=FTCore.repGoal(el,j);phrases.push((doNum?'Подход '+j+'. ':'')+'Цель: '+r+' '+pluralReps(r));}
         }
         prepare(uri,phrases.slice(0,16));
     }

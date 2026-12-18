@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.191';
+const APP_VERSION = '1.2.193';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -908,6 +908,9 @@ try { applyFontSize(); applyCompactWorkouts(); } catch(e) {}
 
 /* @ft-block b084 */
 
+try { navigator.serviceWorker?.addEventListener('message', event => ftQueuePushOpen(event.data)); } catch(e) {}
+ftReadPushLaunch();
+
 window.addEventListener('load', async () => {
     const blocker = document.createElement('div'); blocker.style.cssText='position:fixed;inset:0;z-index:99999;background:var(--bg);display:grid;place-items:center'; blocker.textContent='Загрузка данных…'; document.body.appendChild(blocker);
     try { await initHistoryStorage(); if(typeof FTLocalVoice!=='undefined'){await FTLocalVoice.migrate();await FTLocalVoice.load();FTLocalVoice.prepare(DB.settings.voiceURI);} initFitHomeOrder(); } finally { blocker.remove(); }
@@ -924,8 +927,10 @@ window.addEventListener('load', async () => {
         } catch(e) {}
         try { updateFooter(); } catch(e) {}
         try { initNotifGrabber(); updateNotifGrabber(); } catch(e) {}
+        const pushLaunchPending=!!ftPushPending;
+        ftPushReady=true;ftDrainPushOpen();
         try { await initServiceWorker(); } catch(e) { console.error('[SW]', e); }
-        try { await offerResumeSavedSession(); } catch(e) { console.error(e); }
+        if(!pushLaunchPending&&!ftPushPending)try { await offerResumeSavedSession(); } catch(e) { console.error(e); }
         setTimeout(() => {
             try { checkScheduledNotifications(); } catch(e) { console.error('[notif]', e); }
             setTimeout(() => { try { checkAutoBackupReminder(); } catch(e) { console.error('[backup]', e); } }, 1500);

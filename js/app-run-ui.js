@@ -112,7 +112,7 @@ function restNextDetails(el, setNo = 1) {
     if (el?.kind !== 'exercise') return [];
     const details = [];
     if (el.type === 'sets') details.push(`Подход ${setNo} из ${el.setsCount || 3}`);
-    if (el.type === 'reps' || (el.type === 'sets' && el.setMode === 'reps') || timedReps(el)) details.push(`Цель: ${el.targetReps || 10}`);
+    if (el.type === 'reps' || (el.type === 'sets' && el.setMode === 'reps') || timedReps(el)) details.push(`Цель: ${Array.isArray(el.setTargets)?FTCore.repGoal(el,1):el.targetReps||10}`);
     return details;
 }
 /* @ft-end b065 */
@@ -406,7 +406,7 @@ function renderRun() {
             let info = '';
             if (el.type === 'reps') info = `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">🔢 ${el.targetReps || 10} ${pluralReps(el.targetReps || 10)}</p>`;
             else if (el.type === 'timer') info = `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">⏳ ${formatTime(el.timerDuration || 60)}</p>`;
-            else if (el.type === 'sets') info = `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">🔁 ${el.setsCount || 3}× ${el.setMode === 'reps' ? (el.targetReps || 10) + ' повт.' : (el.setDuration || 45) + ' сек'}</p>`;
+            else if (el.type === 'sets') info = `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">🔁  ${FTCore.hasSetGoals(el)?'Цели:':(el.setsCount||3)+'×'} ${el.setMode === 'reps' ? (FTCore.hasSetGoals(el)?FTCore.setGoals(el).join(' / '):el.targetReps||10) + ' повт.' : (el.setDuration || 45) + ' сек'}</p>`;
             if (timedReps(el)) info += `<p style="text-align:center;color:var(--blue)">Цель: ${el.targetReps || 10} повт.</p>`;
             const canUndo = runNavigationUndo?.session === runState || (elements[index-1]?.kind !== 'rest' && runState.exerciseTimes.length > 0);
             const undoBtn = canUndo ? `<button class="btn blue" data-restore-navigation onclick="restoreReadyNavigation()" style="margin-top:8px;">↩ Восстановить</button>` : '';
@@ -470,7 +470,7 @@ function renderRun() {
         let showReps = false, targetText = '', finishText = '✓ Завершить упражнение';
         if (el.type === 'reps') { showReps = true; targetText = el.targetReps || 10; }
         else if (el.type === 'sets') {
-            if (el.setMode === 'reps') { showReps = true; targetText = el.targetReps || 10; }
+            if (el.setMode === 'reps') { showReps = true; targetText = Array.isArray(el.setTargets)?FTCore.repGoal(el,runState.currentSet):el.targetReps||10; }
             if (el.setMode === 'time') finishText = '✓ Завершить подход';
             else finishText = `✓ Подход ${runState.currentSet} сделан`;
             if (runState.currentSet === (el.setsCount || 3) && el.setMode === 'reps') finishText = '✓ Последний подход';

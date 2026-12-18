@@ -37,7 +37,8 @@
       if(next&&types.next!==false){
         let body=String(next.name||'Упражнение');
         if(between||next.type==='sets')body+=' · подход '+(between?s.currentSet:1);
-        if(next.targetReps>0&&next.setMode!=='time')body+=' · цель '+next.targetReps+' повт.';
+        const goal=next.type==='sets'&&Array.isArray(next.setTargets)?(next.setTargets[(between?s.currentSet:1)-1]||next.targetReps):next.targetReps;
+        if(goal>0&&next.setMode!=='time')body+=' · цель '+goal+' повт.';
         const lead=bound(seconds.next,0,60,0);
         add('next',id,Math.max(wall,t.due-lead*1000),body);
       }
@@ -128,7 +129,7 @@
   }
   function capabilityHint(){
     const e=$('ft-watch-extra-status'), client=$('ft-watch-client-status');
-    if(client)client.textContent='Модуль push: 1.2.191';
+    if(client)client.textContent='Модуль push: 1.2.193';
     if(!e)return;
     const sv=cfg.serverVersion;
     if(!cfg.enabled){e.textContent='Для push сверх таймера нужен сервер 1.5.';return;}
@@ -200,13 +201,29 @@
   }
   async function testPush(){const btn=$('ft-watch-test');btn.disabled=true;try{await api('test',{});status('Тест запланирован через 8 секунд. Заблокируйте iPhone сейчас.');}catch(e){status(e.message);}finally{btn.disabled=!cfg.enabled;}}
   function changeType(k){cfg.types={...cfg.types,[k]:$('ft-watch-'+k).checked};try{write();}catch{}if(cfg.types[k]===false){outbox=outbox.filter(x=>x.scoped||x.type!==k);saveOutbox();}lastKey='';render();root.ftWatchSyncCurrent?.();root.ftSyncPushReminders?.();}
+  // Server 1.5 truncates some keys in notification tags. Keep a bounded
+  // local index of the exact emitted tag/prefix to its original session.
+  function rememberPushRoutes(item){
+    const session=String(item.key||'').match(/^(\d{13}):/)?.[1];
+    if(!session)return;
+    try{
+      const k='ft_push_route_index_v1', old=JSON.parse(localStorage.getItem(k)||'{}');
+      const map=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
+      const put=tag=>{const previous=map[tag];delete map[tag];map[tag]=previous!==undefined&&previous!==session?'':session;};
+      if(item.due!=null)put('ft-timer-'+item.revision);
+      for(const j of item.extras||[])put('ft-'+j.type+'-'+String(j.id).slice(-70));
+      if(item.periodic)put('ft-periodic-'+item.periodic.key.slice(-55)+'-');
+      if(item.overtime){put('ft-over-end-'+item.overtime.key.slice(-65));put('ft-over-'+item.overtime.key.slice(-60)+'-');}
+      localStorage.setItem(k,JSON.stringify(Object.fromEntries(Object.entries(map).slice(-250))));
+    }catch(e){}
+  }
   async function flush(){
     if(busy||!cfg.enabled||!pending)return;
     if(pending.due!==null&&pending.due<Date.now()-12000)pending={...pending,due:null,revision:nextRevision()};
     if(pending.extras?.some(j=>j.due<Date.now()-12000))pending={...pending,extras:pending.extras.filter(j=>j.due>=Date.now()-12000),revision:nextRevision()};
     if(pending.periodic?.expiry<=Date.now())pending={...pending,periodic:null,revision:nextRevision()};
     if(pending.overtime?.expiry<=Date.now())pending={...pending,overtime:null,revision:nextRevision()};
-    const item=pending,e=epoch;busy=true;
+    const item=pending,e=epoch;busy=true;rememberPushRoutes(item);
     try{const r=await api('state',item);if(e===epoch&&pending===item){if(r.revision>item.revision){revision=Math.max(revision,r.revision);pending={...item,revision:nextRevision()};}else{pending=null;status('Сервер подключён · состояние синхронизировано');}}}
     catch{if(e===epoch){status('Сервер недоступен · локальный таймер продолжает работу');clearTimeout(retry);retry=setTimeout(flush,4000);}}
     finally{busy=false;if(pending&&pending!==item)flush();}

@@ -85,7 +85,12 @@ const FTCore = (() => {
     }
     if (s.quickStartPrefs != null && (!object(s.quickStartPrefs) || Object.entries(s.quickStartPrefs).some(([k,v])=>(Object.hasOwn(scopeDefaults,k)||phaseKey(k)||k==='profile')&&!quickValueValid(k,v)))) throw Error('Некорректные настройки быстрого старта');
   }
-  const workoutValid = w => object(w) && typeof w.name === 'string' && Array.isArray(w.exercises) && w.exercises.every(e => object(e) && (!e.kind || ['exercise','rest','warmup'].includes(e.kind)) && (!e.type || ['time','timer','reps','sets'].includes(e.type)) && (e.name == null || typeof e.name === 'string') && ['targetReps','setsCount','timerDuration','setDuration','restBetweenSets','duration'].every(k => e[k] == null || (typeof e[k] === 'number' && Number.isFinite(e[k]) && e[k]>=0))) && (w.settings == null || object(w.settings));
+  const validRepGoal = n => Number.isInteger(n) && n>=1 && n<=999;
+  const hasSetGoals = e => e?.type==='sets' && e.setMode!=='time' && Array.isArray(e.setTargets);
+  const repGoal = (e,set=1) => hasSetGoals(e)&&validRepGoal(e.setTargets[Math.max(0,set-1)])?e.setTargets[Math.max(0,set-1)]:(e?.targetReps||10);
+  const setGoals = e => Array.from({length:Math.max(1,Math.min(999,Number(e?.setsCount)||3))},(_,i)=>Math.max(1,Math.min(999,Math.round(Number(repGoal(e,i+1))||10))));
+  const validGoalArray = x => Array.isArray(x)&&x.length<=999&&x.every(validRepGoal);
+  const workoutValid = w => object(w) && typeof w.name === 'string' && Array.isArray(w.exercises) && w.exercises.every(e => object(e) && (!e.kind || ['exercise','rest','warmup'].includes(e.kind)) && (!e.type || ['time','timer','reps','sets'].includes(e.type)) && (e.name == null || typeof e.name === 'string') && ['setTargets','deloadSetTargets'].every(k=>e[k]==null||validGoalArray(e[k])) && ['targetReps','setsCount','timerDuration','setDuration','restBetweenSets','duration'].every(k => e[k] == null || (typeof e[k] === 'number' && Number.isFinite(e[k]) && e[k]>=0))) && (w.settings == null || object(w.settings));
   function validateBackup(d) {
     const safe = (root) => { const stack = [root], seen = new WeakSet(); while (stack.length) { const x = stack.pop(); if (!x || typeof x !== 'object') continue; if (seen.has(x)) continue; seen.add(x); for (const k of Object.keys(x)) { if (['__proto__','constructor','prototype'].includes(k)) throw Error('Недопустимый ключ резервной копии'); if (x[k] && typeof x[k] === 'object') stack.push(x[k]); } } };
     safe(d);
@@ -95,6 +100,7 @@ const FTCore = (() => {
     if (d.history && !d.history.every(r=>Number.isFinite(new Date(r.startTime).getTime()) && r.startTime && ['exerciseNames','exerciseTimes','exerciseTypes','exerciseOriginalIndices'].every(k=>r[k]==null || Array.isArray(r[k])) && ['setResults','setWeights'].every(k=>r[k]==null || object(r[k]) || Array.isArray(r[k])) && Object.values(r.setResults||{}).every(v=>v==='skipped'||(typeof v==='number'&&Number.isFinite(v)&&v>=0)||Array.isArray(v)&&v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0)) && Object.values(r.setWeights||{}).every(v=>Array.isArray(v)&&v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0)))) throw Error('Некорректная история');
     if (d.history && !d.history.every(r => (r.exerciseNames || []).every(n => typeof n === 'string') && (r.exerciseTimes || []).every(n => n === null || typeof n === 'number' && Number.isFinite(n)) && (r.exerciseOriginalIndices || []).every(n => Number.isInteger(n) && n >= 0))) throw Error('Некорректные данные упражнений в истории');
     if (d.history && !d.history.every(r => ['exerciseIds','exerciseTargets'].every(k => r[k] == null || Array.isArray(r[k]) && (!r.exerciseNames || r[k].length === r.exerciseNames.length) && r[k].every(v => v === null || (k === 'exerciseIds' ? typeof v === 'string' && !!v : Number.isInteger(v) && v > 0))))) throw Error('Некорректные цели или идентификаторы истории');
+    if (d.history && !d.history.every(r=>r.exerciseSetTargets==null||(Array.isArray(r.exerciseSetTargets)&&(!r.exerciseNames||r.exerciseSetTargets.length===r.exerciseNames.length)&&r.exerciseSetTargets.every(a=>a===null||validGoalArray(a))))) throw Error('Некорректные цели подходов');
     if (d.history && !d.history.every(r=>r.restLog == null || ((v)=>Array.isArray(v) && v.every(e=>e && Number.isSafeInteger(e.index) && e.index>=0 && Number.isSafeInteger(e.set) && e.set>=1 && ['rest','water'].includes(e.kind) && typeof e.name==='string' && Number.isFinite(e.seconds) && e.seconds>=0))(r.restLog))) throw Error('Некорректная история отдыха');
     if (d.type != null && d.type !== 'fit-trainer-backup') throw Error('Неверный тип резервной копии');
     if (d.history && !d.history.every(r => ['totalDuration','workTime','warmupSeconds','totalVolume'].every(k => r[k] == null || typeof r[k] === 'number' && Number.isFinite(r[k]) && r[k] >= 0))) throw Error('Некорректные итоги тренировки');
@@ -127,6 +133,6 @@ const FTCore = (() => {
     }
     return list;
   }
-  return {scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
+  return {validRepGoal,hasSetGoals,repGoal,setGoals,scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
 })();
 if(typeof module !== 'undefined') module.exports=FTCore;

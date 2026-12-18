@@ -75,7 +75,7 @@ function estimateWorkoutDuration(w) {
             else if (el.type === 'sets') {
                 const sets = el.setsCount || 3;
                 const perSet = el.setMode === 'time' ? (el.setDuration || 45) : (el.targetReps || 10) * 3;
-                total += sets * perSet + (sets - 1) * (el.restBetweenSets || 60);
+                total += (Array.isArray(el.setTargets)&&el.setMode!=='time'?FTCore.setGoals(el).reduce((a,b)=>a+b,0)*3:sets * perSet) + (sets - 1) * (el.restBetweenSets || 60);
             }
         }
     });

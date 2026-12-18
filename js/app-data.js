@@ -338,6 +338,7 @@ function saveRunState() {
         currentSet: runState.currentSet || 1,
         restPhase: runState.restPhase || null,
         setResults: JSON.parse(JSON.stringify(runState.setResults || {})),
+        setGoalResults: JSON.parse(JSON.stringify(runState.setGoalResults || {})),
         setWeights: JSON.parse(JSON.stringify(runState.setWeights || {})),
         exerciseNotes: JSON.parse(JSON.stringify(runState.exerciseNotes || {})),
         workoutNoteDraft: runState.workoutNoteDraft || '',

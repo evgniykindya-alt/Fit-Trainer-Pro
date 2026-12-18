@@ -116,6 +116,7 @@ async function showFinishScreen() {
         exerciseTypes,
         exerciseModes: runState.workout.exercises.filter(e=>e.kind==='exercise').map(smartExerciseMode),
         exerciseMeasured: exerciseOriginalIndices.map(i=>runState.smartMeasured?.[i]===true),
+        exerciseSetTargets: exerciseOriginalIndices.map(i=>{const e=runState.workout.exercises[i],recorded=runState.setGoalResults?.[i];return recorded?.length?recorded.slice():Array.isArray(e.setTargets)&&e.type==='sets'&&e.setMode!=='time'?FTCore.setGoals(e):null;}),
         exerciseTargets: runState.workout.exercises.filter(e => e.kind === 'exercise').map(e => e.targetReps || null),
         exerciseNotes: JSON.parse(JSON.stringify(runState.exerciseNotes || {})),
         workoutNote: runState.workoutNoteDraft || '',
@@ -563,6 +564,7 @@ function openHistoryItemDetail(id) {
         const timeStr = isSkipped ? '⏭' : formatTime(t || 0);
         const timeColor = isSkipped ? 'var(--muted)' : 'var(--accent)';
         exListHtml += resultExerciseRows(takeRest,origIdx,i+1,name,timeStr,timeColor,sets,weights);
+        if(Array.isArray(r.exerciseSetTargets?.[i])&&new Set(r.exerciseSetTargets[i]).size>1)exListHtml+=`<div class="setting-note">Цели по подходам: ${r.exerciseSetTargets[i].map(n=>Number(n)||0).join(' / ')} повт.</div>`;
     });
     exListHtml += takeRest.before(Infinity);
     let notesHtml = '';
@@ -1150,7 +1152,7 @@ async function editHistorySets(id) {
 function ftComparisonRunRef(s){
     const w=s.workout;
     return {workoutId:w.id,startTime:new Date(s.startTime).toISOString(),isDeload:!!s.isDeload,
-        comparisonKey:s.isTemp?'quick:'+JSON.stringify([w.name,w.exercises.map(e=>[e.kind,e.name,e.type,e.timerDuration,e.duration,e.setsCount,e.setMode,e.setDuration,e.targetReps,e.restBetweenSets])]):null};
+        comparisonKey:s.isTemp?'quick:'+JSON.stringify([w.name,w.exercises.map(e=>[e.kind,e.name,e.type,e.timerDuration,e.duration,e.setsCount,e.setMode,e.setDuration,e.targetReps,e.restBetweenSets,...(Array.isArray(e.setTargets)?[e.setTargets]:[])])]):null};
 }
 /* @ft-end b094 */
 

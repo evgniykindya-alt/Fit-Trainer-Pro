@@ -495,9 +495,9 @@ function processNextConfirm() {
 function askRepsCount(defaultValue) {
     return askSetResult({ askReps: true, askWeight: false, defaultReps: defaultValue, defaultWeight: 0 }).then(r => r === null ? null : (r.reps ?? 0));
 }
-function askSetResult({ askReps = true, askWeight = false, defaultReps = 0, defaultWeight = 0, goalPrompt = null, allowGoal = false, targetReps = null, previousReps = null, compareReps = null } = {}) {
+function askSetResult({ askReps = true, askWeight = false, defaultReps = 0, defaultWeight = 0, goalPrompt = null, allowGoal = false, goalLabel = null, targetReps = null, previousReps = null, compareReps = null } = {}) {
     return new Promise((resolve) => {
-        askRepsQueue.push({ askReps: !!askReps, askWeight: !!askWeight, defaultReps, defaultWeight, goalPrompt, allowGoal, targetReps, previousReps, compareReps, resolve });
+        askRepsQueue.push({ askReps: !!askReps, askWeight: !!askWeight, defaultReps, defaultWeight, goalPrompt, allowGoal, goalLabel, targetReps, previousReps, compareReps, resolve });
         if (!askRepsBusy) processNextAskReps();
     });
 }
@@ -564,7 +564,7 @@ function processNextAskReps() {
         ${needReps && !item.goalPrompt && (item.targetReps != null || item.previousReps != null) ? `<div class="ask-reps-context"><span>Цель: <strong>${item.targetReps ?? '—'}</strong></span><span>Прошлый раз: <strong>${item.previousReps ?? '—'}</strong></span></div>` : ''}
         ${bodyHtml}
         ${needReps&&!item.goalPrompt&&Number.isFinite(item.compareReps)?'<div class="ft-compare-live" data-compare-live aria-live="polite"></div>':''}
-        ${item.allowGoal ? `<label class="checkbox-row"><input type="checkbox" id="ask-as-goal">Установить результат как цель со следующей тренировки</label>` : ''}
+        ${item.allowGoal ? `<label class="checkbox-row"><input type="checkbox" id="ask-as-goal">${escapeHtml(item.goalLabel||'Установить результат как цель')} со следующей тренировки</label>` : ''}
         <button class="btn accent ask-save-btn" id="ask-reps-save" style="width: 100%;">${item.goalPrompt ? 'Изменить цель' : '✅ Сохранить'}</button>
         <button class="btn ghost ask-cancel-btn" id="ask-reps-cancel" style="width: 100%; margin: 0;">${item.goalPrompt ? 'Оставить прежнюю' : 'Отмена'}</button>
     </div>`;
