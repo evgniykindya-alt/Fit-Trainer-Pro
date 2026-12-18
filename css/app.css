@@ -3509,3 +3509,23 @@ body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.
 .ft-smart-progress{height:7px;background:var(--border-soft);border-radius:8px;overflow:hidden}.ft-smart-progress i{display:block;height:100%;background:var(--accent);border-radius:8px}
 .ft-smart-advice{display:grid;gap:8px;margin-top:10px}.ft-chart-number{fill:var(--accent);font-weight:750;font-size:10px}.ft-smart-chart-history{max-height:240px;overflow:auto}
 .ft-smart-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:7px 12px;font-size:.73rem;color:var(--muted);margin:8px 0}.ft-smart-legend span{display:flex;align-items:center;gap:5px}.ft-smart-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+
+/* Optional bottom-navigation transparency, separate from the theme and content. */
+.ft-nav-transparency{padding:12px;background:var(--card-2);border:1px solid var(--border-soft);border-radius:var(--r-md,16px);margin:8px 0 14px}
+.ft-nav-transparency-label{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;color:var(--text);font-weight:600}
+.ft-nav-transparency-label output{color:var(--accent);font-weight:750;font-variant-numeric:tabular-nums}
+#set-nav-transparency{width:100%;accent-color:var(--accent);min-height:40px;margin:4px 0 0;box-sizing:border-box}
+.ft-nav-transparency-scale{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:.76rem;margin-bottom:9px}
+.ft-nav-transparency .btn{margin:0}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  body[data-appearance][data-nav-transparency] .bottom-nav {
+    background:var(--card);
+    background:color-mix(in srgb,var(--card) var(--ft-nav-fill,100%),transparent);
+    -webkit-backdrop-filter:blur(24px) saturate(145%);
+    backdrop-filter:blur(24px) saturate(145%);
+  }
+}
+@media(prefers-reduced-transparency:reduce){
+  body[data-appearance][data-nav-transparency] .bottom-nav{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
