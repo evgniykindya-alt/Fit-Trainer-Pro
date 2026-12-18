@@ -15,7 +15,7 @@ async function resetAllSettings() {
         notifyScheduledWorkouts: true, planReminderGroup: true, notifyShowCompleted: true, showActivityCalendar: true,
         autoBackupReminder: true, lastBackupAt: 0, lastBackupRecordCount: 0, askReps: true, askWeight: false,
         showLastExercise: true, autoFillWeight: true, autoFillReps: true, trackPRs: true, shareImageCard: true,
-        hiddenMenuItems: [], hiddenBottomNavItems: [], showBottomNav: true, accordions: {}, dismissedUntil: {},
+        hiddenMenuItems: [], hiddenBottomNavItems: [], showBottomNav: true, bottomNavTransparency: null, accordions: {}, dismissedUntil: {},
         lastNotifAutoShow: '', snoozeDuration: 2, fontSizeMode: 'normal',
         highContrast: false, compactWorkouts: false, streakGuard: true, streakGuardHour: 18,
         weeklyDigest: true, quietHours: false, quietHoursStart: 22, quietHoursEnd: 8,
@@ -292,7 +292,7 @@ function renderSettings() {
             applyHomeMenuVisibility();
         };
     });
-    renderThemeModeOptions(); renderAppearanceStyleOptions(); renderFontSizeOptions(); renderSoundModeOptions(); renderSoundOptions(); renderVoiceOptions(); renderVoiceRateOptions(); renderMinuteBeepOptions(); renderCountdownIntervals(); renderFinalWarnOptions(); renderSnoozeDurationOptions();
+    renderThemeModeOptions(); renderAppearanceStyleOptions(); if(typeof renderBottomNavTransparency==='function')renderBottomNavTransparency(); renderFontSizeOptions(); renderSoundModeOptions(); renderSoundOptions(); renderVoiceOptions(); renderVoiceRateOptions(); renderMinuteBeepOptions(); renderCountdownIntervals(); renderFinalWarnOptions(); renderSnoozeDurationOptions();
     updateAnnounceVisibility(); updateBackupInfo(); updateErrorLogInfo();
     document.querySelectorAll('#screen-settings .settings-group').forEach(group => {
         const key = group.dataset.group;

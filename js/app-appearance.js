@@ -53,6 +53,8 @@ function applyTheme() {
         document.body.classList.toggle('light', effective === 'light');
         const style = normalizeAppearanceStyle(DB.settings.appearanceStyle);
         document.body.dataset.appearance = style;
+        applyBottomNavTransparency(DB.settings.bottomNavTransparency);
+        renderBottomNavTransparency();
         document.body.classList.toggle('stage-motion-off', DB.settings.stageMotion === false);
         document.documentElement.dataset.appearance = style;
         document.documentElement.classList.toggle('appearance-light', effective === 'light');
@@ -62,6 +64,50 @@ function applyTheme() {
 }
 function normalizeAppearanceStyle(style) {
     return ['original','glass','native','fitness'].includes(style) ? style : 'glass';
+}
+// null retains the theme's original background, gradient and blur.
+function normalizeBottomNavTransparency(value) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+    return Math.max(0, Math.min(70, Math.round(value)));
+}
+function applyBottomNavTransparency(value) {
+    const custom = normalizeBottomNavTransparency(value);
+    const body = document.body;
+    if (!body) return;
+    if (custom === null) {
+        delete body.dataset.navTransparency;
+        body.style?.removeProperty('--ft-nav-fill');
+    } else {
+        body.dataset.navTransparency = String(custom);
+        body.style?.setProperty('--ft-nav-fill', (100-custom)+'%');
+    }
+}
+function renderBottomNavTransparency() {
+    const range = document.getElementById('set-nav-transparency');
+    if (!range || range.type !== 'range') return;
+    const label = document.getElementById('set-nav-transparency-value');
+    const reset = document.getElementById('set-nav-transparency-reset');
+    const current = normalizeBottomNavTransparency(DB.settings.bottomNavTransparency);
+    const style = normalizeAppearanceStyle(DB.settings.appearanceStyle);
+    const light = document.body.classList.contains('light');
+    const themeValue = style === 'glass' ? (light ? 28 : 42) : style === 'original' ? (light ? 35 : 38) : 0;
+    range.value = String(current ?? themeValue);
+    const show = value => {
+        if (label) label.textContent = value === null ? 'По стилю' : value+'%';
+        range.setAttribute('aria-valuetext', value === null ? 'По стилю оформления' : value+' процентов');
+        if (reset) reset.disabled = value === null;
+    };
+    show(current);
+    // Preview during the drag; save only once when the value is committed.
+    range.oninput = () => { const v = normalizeBottomNavTransparency(Number(range.value)); applyBottomNavTransparency(v); show(v); };
+    range.onchange = () => {
+        DB.settings.bottomNavTransparency = normalizeBottomNavTransparency(Number(range.value));
+        applyBottomNavTransparency(DB.settings.bottomNavTransparency); show(DB.settings.bottomNavTransparency); saveDB('settings');
+    };
+    if (reset) reset.onclick = () => {
+        DB.settings.bottomNavTransparency = null;
+        applyBottomNavTransparency(null); renderBottomNavTransparency(); saveDB('settings');
+    };
 }
 function selectStageMotion(enabled) {
     DB.settings.stageMotion = !!enabled; saveDB('settings'); applyTheme();

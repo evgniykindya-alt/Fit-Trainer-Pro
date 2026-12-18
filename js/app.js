@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.193';
+const APP_VERSION = '1.2.194';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -109,7 +109,7 @@ DB.settings = Object.assign({
     roundWeight: false, largeRunControls: false, showVolumeStats: true, confirmSkipExercise: false,
     hiddenMenuItems: [],
     hiddenBottomNavItems: [],
-    showBottomNav: true,
+    showBottomNav: true, bottomNavTransparency: null,
     accordions: {},
     dismissedUntil: {},
     lastNotifAutoShow: '',
@@ -137,6 +137,7 @@ if ('announceConfirm' in DB.settings) delete DB.settings.announceConfirm;
 if (!Array.isArray(DB.settings.hiddenBuiltins)) DB.settings.hiddenBuiltins = [];
 if (!['auto','light','dark'].includes(DB.settings.themeMode)) DB.settings.themeMode = 'auto';
 DB.settings.appearanceStyle = normalizeAppearanceStyle(DB.settings.appearanceStyle);
+DB.settings.bottomNavTransparency = normalizeBottomNavTransparency(DB.settings.bottomNavTransparency);
 if (![0.8, 1, 1.3].includes(DB.settings.voiceRate)) DB.settings.voiceRate = 1;
 if (!['voice','beep','off'].includes(DB.settings.soundMode)) DB.settings.soundMode = 'beep';
 if ('voice' in DB.settings) delete DB.settings.voice;
