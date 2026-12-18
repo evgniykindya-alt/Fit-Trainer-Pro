@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.194">
+<meta name="apple-mobile-web-app-title" content="Fit Trainer Pro v1.2.195">
 <meta name="theme-color" content="#0a0a10">
-<title>Fit Trainer Pro v1.2.194</title>
+<title>Fit Trainer Pro v1.2.195</title>
 <link rel="icon" href="icons/fit-icon-192-v120.png" type="image/png">
 
 <link rel="manifest" href="manifest.json?v=120">
 
 <link rel="apple-touch-icon" sizes="180x180" href="icons/fit-icon-180-v120.png">
-  <link rel="stylesheet" href="css/app.css?v=1.2.194">
+  <link rel="stylesheet" href="css/app.css?v=1.2.195">
 </head>
 <body>
 <div class="app-container">
 
 <div id="screen-home" class="screen active">
-    <h1>💪 Fit Trainer Pro v1.2.194</h1>
+    <h1>💪 Fit Trainer Pro v1.2.195</h1>
     <div id="streak-banner-home"></div>
     <div id="home-today-banner" style="display:none;"></div>
     <div id="quick-start-section" class="card" style="margin-bottom:16px; padding:14px;  box-shadow:var(--shadow-sm);">
@@ -51,6 +51,7 @@
                 <span class="icon" style="font-size:1.3rem;">🎯</span>
                 <div><div style="font-size:0.9rem;">Свой таймер</div><div class="sub">Быстрый интервал</div></div>
             </button>
+            <button class="menu-btn" style="min-height:72px; padding:12px; grid-column:1/-1;" onclick="ftOpenQuickCircuit()" data-color="accent"><span class="icon">↻</span><div><div style="font-size:0.9rem;">Круговая тренировка</div><div class="sub">Свой набор упражнений</div></div></button>
         </div>
     </div>
     <div class="menu-grid">
@@ -288,10 +289,11 @@
     <div id="live-editor-note" class="card" style="display:none;color:var(--muted);font-size:.85rem;"></div>
     <div id="exercises-list"></div>
     <button class="btn ghost" onclick="addExercise()">+ Добавить упражнение</button>
+    <button class="btn ghost" onclick="ftAddCircuit()" style="margin-top:6px;color:var(--primary);">↻ Добавить круговой блок</button>
     <button class="btn ghost" onclick="addWarmup()" style="margin-top:6px; border:1px solid var(--warn); color:var(--warn);">🔥 Добавить разминку</button>
     <button class="btn ghost" onclick="addRest()" style="margin-top:6px; border:1px solid var(--rest); color:var(--muted);">🌊 Добавить отдых / 💧 Воду</button>
     <div style="margin-top: 16px;">
-        <button class="btn accent" onclick="saveWorkout()">💾 Сохранить</button>
+        <button class="btn accent" id="editor-save-btn" onclick="saveWorkout()">💾 Сохранить</button>
         <button class="btn ghost" id="export-btn" style="display:none;" onclick="exportCurrentWorkout()">📤 Экспорт</button>
         <button class="btn danger" id="delete-btn" style="display:none;" onclick="deleteWorkout()">🗑 Удалить</button>
     </div>
@@ -326,6 +328,7 @@
     </div>
     <div class="phase-header" id="phase-header-el"><div class="phase-label" id="phase-label">УПРАЖНЕНИЕ</div></div>
     <div class="current-exercise" id="current-exercise">—</div>
+    <div id="ft-run-circuit" class="ft-run-circuit" hidden></div>
     <div id="set-badge" class="set-badge" style="display:none;"></div>
     <div id="phase-ready" style="display:none;"></div>
     <div id="phase-countdown" style="display:none;">
@@ -736,7 +739,7 @@
 <summary>ℹ️ О приложении</summary>
 <div class="group-body">
 <div class="card" style="color:var(--muted); font-size:0.85rem; line-height:1.6;">
-<strong style="color:var(--text);">Fit Trainer Pro v1.2.194</strong><br>
+<strong style="color:var(--text);">Fit Trainer Pro v1.2.195</strong><br>
                 Данные хранятся локально.<br>
 <span id="error-log-info" style="display:block; margin-top:8px;"></span>
 </div>
@@ -778,33 +781,33 @@
 <div id="ft-energy-shade" aria-hidden="true" hidden></div>
 <button type="button" class="ft-energy-wake" id="ft-energy-wake" hidden onclick="ftEnergyWake()" aria-label="Восстановить яркость">☀ Яркость</button>
 
-  <script src="js/core.js?v=1.2.194" defer></script>
-  <script src="js/analytics.js?v=1.2.194" defer></script>
-  <script src="js/run-journal.js?v=1.2.194" defer></script>
-  <script src="js/history-store.js?v=1.2.194" defer></script>
-  <script src="js/formatters.js?v=1.2.194" defer></script>
-  <script src="js/migration.js?v=1.2.194" defer></script>
-  <script src="js/import.js?v=1.2.194" defer></script>
-  <script src="js/watch-push.js?v=1.2.194" defer></script>
-  <script src="js/energy-display.js?v=1.2.194" defer></script>
-  <script src="js/local-voice.js?v=1.2.194" defer></script>
-  <script src="js/comparison.js?v=1.2.194" defer></script>
-  <script src="js/app-platform.js?v=1.2.194" defer></script>
-  <script src="js/app-data.js?v=1.2.194" defer></script>
-  <script src="js/app-activity.js?v=1.2.194" defer></script>
-  <script src="js/app-session.js?v=1.2.194" defer></script>
-  <script src="js/app-reminders.js?v=1.2.194" defer></script>
-  <script src="js/app-appearance.js?v=1.2.194" defer></script>
-  <script src="js/app-timers.js?v=1.2.194" defer></script>
-  <script src="js/app-navigation.js?v=1.2.194" defer></script>
-  <script src="js/app-programs.js?v=1.2.194" defer></script>
-  <script src="js/app-measurements.js?v=1.2.194" defer></script>
-  <script src="js/app-workouts.js?v=1.2.194" defer></script>
-  <script src="js/app-run-ui.js?v=1.2.194" defer></script>
-  <script src="js/app-quick-start.js?v=1.2.194" defer></script>
-  <script src="js/app-history.js?v=1.2.194" defer></script>
-  <script src="js/app-settings.js?v=1.2.194" defer></script>
-  <script src="js/app.js?v=1.2.194" defer></script>
-  <script src="js/ui-icons.js?v=1.2.194" defer></script>
+  <script src="js/core.js?v=1.2.195" defer></script>
+  <script src="js/analytics.js?v=1.2.195" defer></script>
+  <script src="js/run-journal.js?v=1.2.195" defer></script>
+  <script src="js/history-store.js?v=1.2.195" defer></script>
+  <script src="js/formatters.js?v=1.2.195" defer></script>
+  <script src="js/migration.js?v=1.2.195" defer></script>
+  <script src="js/import.js?v=1.2.195" defer></script>
+  <script src="js/watch-push.js?v=1.2.195" defer></script>
+  <script src="js/energy-display.js?v=1.2.195" defer></script>
+  <script src="js/local-voice.js?v=1.2.195" defer></script>
+  <script src="js/comparison.js?v=1.2.195" defer></script>
+  <script src="js/app-platform.js?v=1.2.195" defer></script>
+  <script src="js/app-data.js?v=1.2.195" defer></script>
+  <script src="js/app-activity.js?v=1.2.195" defer></script>
+  <script src="js/app-session.js?v=1.2.195" defer></script>
+  <script src="js/app-reminders.js?v=1.2.195" defer></script>
+  <script src="js/app-appearance.js?v=1.2.195" defer></script>
+  <script src="js/app-timers.js?v=1.2.195" defer></script>
+  <script src="js/app-navigation.js?v=1.2.195" defer></script>
+  <script src="js/app-programs.js?v=1.2.195" defer></script>
+  <script src="js/app-measurements.js?v=1.2.195" defer></script>
+  <script src="js/app-workouts.js?v=1.2.195" defer></script>
+  <script src="js/app-run-ui.js?v=1.2.195" defer></script>
+  <script src="js/app-quick-start.js?v=1.2.195" defer></script>
+  <script src="js/app-history.js?v=1.2.195" defer></script>
+  <script src="js/app-settings.js?v=1.2.195" defer></script>
+  <script src="js/app.js?v=1.2.195" defer></script>
+  <script src="js/ui-icons.js?v=1.2.195" defer></script>
 </body>
 </html>
