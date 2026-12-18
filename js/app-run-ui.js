@@ -142,7 +142,7 @@ function _updateWorkTimerRing(el, t) {
         setRingProgress('ring-work', pct, isDanger ? 'danger' : 'work');
     }
     const warnAtWork = getFinalWarnSeconds();
-    if (warnAtWork > 0 && remaining > 0 && remaining <= warnAtWork && !runState.timerBeepPlayed && !runState.workPaused && !runState._menuOpen) {
+    if (warnAtWork > 0 && remaining > 0 && remaining <= warnAtWork && !runState.timerBeepPlayed && !runState.workPaused && !runState._menuOpen && !(document.hidden&&typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active()&&isVoiceMode())) {
         runState.timerBeepPlayed = true;
         announceFinalCount(Math.ceil(remaining));
     }
@@ -165,8 +165,13 @@ function _updateSetTimeRing(el, t) {
         if (t) t.style.color = isDanger ? 'var(--danger)' : '';
         setRingProgress('ring-work', pct, isDanger ? 'danger' : 'work');
     }
+    const warnAtSet=getFinalWarnSeconds();
+    if(warnAtSet>0&&remaining>0&&remaining<=warnAtSet&&!runState.workBeepPlayed&&!runState.workPaused&&!runState._menuOpen&&!(document.hidden&&typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active()&&isVoiceMode())){
+        runState.workBeepPlayed=true;announceFinalCount(Math.ceil(remaining));
+    }
     if (remaining <= 0 && !runState.setFinishing && !runState.workPaused && !runState._menuOpen && !finishExerciseInProgress) {
         runState.setFinishing = true;
+        if (isVoiceMode()&&!runState._workEndSpoken){runState._workEndSpoken=true;speakCritical('время вышло',true,null,{terminal:true});}
         if (typeof ftEnergySync === "function") ftEnergySync();
         const session = runState;
         Promise.resolve(finishExercise()).finally(() => { if (runState === session) session.setFinishing = false; });
@@ -191,7 +196,7 @@ function _updateRestRing() {
         setRingProgress('ring-rest', rem / dur, isDanger ? 'danger' : 'rest');
     }
     const warnAtRest = getFinalWarnSeconds();
-    if (warnAtRest > 0 && rem > 0 && rem <= warnAtRest && !runState.restBeepPlayed && !runState.restPaused && !runState.restFinished && !runState._menuOpen) {
+    if (warnAtRest > 0 && rem > 0 && rem <= warnAtRest && !runState.restBeepPlayed && !runState.restPaused && !runState.restFinished && !runState._menuOpen && !(document.hidden&&typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active()&&isVoiceMode())) {
         runState.restBeepPlayed = true;
         announceFinalCount(Math.ceil(rem));
     }
@@ -275,7 +280,7 @@ function updateTimersUI() {
             if (runState._menuOpen) { if (el) el.style.color = 'var(--warn)'; setRingProgress('ring-warmup', rem/dur, 'paused'); }
             else { if (el) el.style.color = ''; const modernWarning = ['glass','native','fitness'].includes(DB.settings.appearanceStyle) && getFinalWarnSeconds() > 0 && rem > 0 && rem <= getFinalWarnSeconds(); setRingProgress('ring-warmup', rem / dur, runState.warmupPaused ? 'paused' : modernWarning ? 'danger' : 'warmup'); }
             const warnAtWarm = getFinalWarnSeconds();
-            if (warnAtWarm > 0 && rem > 0 && rem <= warnAtWarm && !runState.warmupBeepPlayed && !runState.warmupPaused && !runState._menuOpen) { runState.warmupBeepPlayed = true; announceFinalCount(Math.ceil(rem)); }
+            if (warnAtWarm > 0 && rem > 0 && rem <= warnAtWarm && !runState.warmupBeepPlayed && !runState.warmupPaused && !runState._menuOpen && !(document.hidden&&typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active()&&isVoiceMode())) { runState.warmupBeepPlayed = true; announceFinalCount(Math.ceil(rem)); }
             if (rem === 0 && !runState.warmupFinished && !runState.warmupPaused && !runState._menuOpen) onWarmupFinished();
             hideRingDot('dot-warmup', 'ring-warmup');
         }
@@ -313,7 +318,7 @@ function onExerciseTimerFinished() {
         runState.timerFinished = true;
         if (typeof ftEnergySync === "function") ftEnergySync();
         playEndBeep();
-        if (isVoiceMode()) { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {} speakCritical('упражнение сделано',true); }
+        if (isVoiceMode()) { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {} speakCritical('упражнение сделано',true,null,{terminal:true}); }
         if (navigator.vibrate && !runState.isMuted) navigator.vibrate([200, 100, 200]);
         saveRunState();
         scheduleFinishedExercise();

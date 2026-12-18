@@ -541,14 +541,12 @@ function beginCurrentElementFlow(fromAuto = false) {
         runState.workoutNameAnnounced = true;
         const announceName = getEffectiveSetting('announceWorkoutName');
         const wName = FTCore.spokenName(runState.workout.name);
-        if (announceName && wName && isVoiceMode() && ('speechSynthesis' in window) && !runState.isMuted) {
+        if (announceName && wName && isVoiceMode() && (('speechSynthesis' in window)||typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active()) && !runState.isMuted) {
             runState._flowStarting = true;
             const readyEl = document.getElementById('phase-ready');
             if (readyEl) { const btn = readyEl.querySelector('button.btn.accent'); if (btn) { btn.disabled = true; btn.innerText = '🔊 ...'; } }
             try {
-                speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
-                const u = new SpeechSynthesisUtterance(wName);
-                applyVoiceToUtterance(u);
+                try{speechSynthesis.cancel();}catch(e){} if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
                 let proceeded = false, watchdog;
                 const session = runState, index = session.index, element = session.workout.exercises[index];
                 const proceed = () => {
@@ -561,11 +559,13 @@ function beginCurrentElementFlow(fromAuto = false) {
                         proceedWithElement(fromAuto);
                     }, 350);
                 };
-                u.onend = proceed; u.onerror = proceed;
+                const fallback=(done=proceed)=>{
+                    try{const u=new SpeechSynthesisUtterance(wName);applyVoiceToUtterance(u);u.onend=u.onerror=done;speechSynthesis.speak(u);}catch(e){done();}
+                };
                 const local = typeof FTLocalVoice!=='undefined' && FTLocalVoice.active();
                 watchdog = setTimeout(proceed, local ? 16000 : 8000);
-                if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(wName,()=>speechSynthesis.speak(u),1,true,proceed))return;
-                speechSynthesis.speak(u);
+                if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(wName,fallback,1,true,proceed))return;
+                fallback();
                 return;
             } catch(e) { runState._flowStarting = false; }
         }
@@ -1151,7 +1151,7 @@ function beginBetweenSets() {
     if(el?.type==='sets'&&el.setMode!=='time'){
         const speech=FTCore.setGoalSpeech(el,runState.currentSet,doNum,getEffectiveSetting('announceExerciseGoal')!==false,pluralReps);
         if(speech)speakAtElementStart(speech);
-    }else if(doNum)speak(`Подход ${runState.currentSet}`);
+    }else if(doNum)speakAtElementStart(`Подход ${runState.currentSet}`);
     startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
     if(typeof FTLocalVoice!=='undefined') FTLocalVoice.prepareBetweenSetRest?.();
     if (runNavigationUndo?.session === runState) { runNavigationUndo.holdWork = true; runState.workStartTime = null; document.getElementById('work-timer').innerText = formatTime(runState.workDuration || 0); }
@@ -1183,7 +1183,7 @@ function onRestFinished() {
         saveRunState();
     } else {
         playEndBeep();
-        if (isVoiceMode()) { try { speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {} speakCritical('отдых закончен',true); }
+        if (isVoiceMode()) { try { speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {} speakCritical('отдых закончен',true,null,{terminal:true}); }
         if (navigator.vibrate && !(runState && runState.isMuted)) navigator.vibrate([200, 100, 200]);
         confirmRestFinished();
     }
@@ -1236,7 +1236,7 @@ function undoLastElement() {
         runState.restPhase = null; runState.restFinished = false; runState.restOvertime = 0;
         startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
         if (runNavigationUndo?.session === runState) { runNavigationUndo.holdWork = true; runState.workStartTime = null; document.getElementById('work-timer').innerText = formatTime(runState.workDuration || 0); }
-        if(isVoiceMode()&&el.type==='sets'&&el.setMode!=='time'){const speech=FTCore.setGoalSpeech(el,runState.currentSet,getEffectiveSetting('announceNumbers'),getEffectiveSetting('announceExerciseGoal')!==false,pluralReps);if(speech)speakAtElementStart(speech);}else if (isVoiceMode() && getEffectiveSetting('announceNumbers')) speak(`Подход ${runState.currentSet}`);
+        if(isVoiceMode()&&el.type==='sets'&&el.setMode!=='time'){const speech=FTCore.setGoalSpeech(el,runState.currentSet,getEffectiveSetting('announceNumbers'),getEffectiveSetting('announceExerciseGoal')!==false,pluralReps);if(speech)speakAtElementStart(speech);}else if (isVoiceMode() && getEffectiveSetting('announceNumbers')) speakAtElementStart(`Подход ${runState.currentSet}`);
         saveRunState(); renderRun();
         return;
     }

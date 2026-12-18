@@ -53,6 +53,7 @@ function applyTheme() {
         document.body.classList.toggle('light', effective === 'light');
         const style = normalizeAppearanceStyle(DB.settings.appearanceStyle);
         document.body.dataset.appearance = style;
+        syncClassicClockTypography(style);
         applyBottomNavTransparency(DB.settings.bottomNavTransparency);
         renderBottomNavTransparency();
         document.body.classList.toggle('stage-motion-off', DB.settings.stageMotion === false);
@@ -61,6 +62,28 @@ function applyTheme() {
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', style === 'original' ? (effective === 'light' ? '#f5f5f8' : '#0a0a10') : getComputedStyle(document.body).getPropertyValue('--bg').trim());
     } catch(e) {}
+}
+// Only visual sizing: long time strings (hours) must also fit inside the Classic ring.
+let classicClockObserver = null;
+function syncClassicClockTypography(style) {
+    if(style !== 'original'){
+        if(classicClockObserver){classicClockObserver.disconnect();classicClockObserver=null;}
+        return;
+    }
+    if(classicClockObserver || typeof MutationObserver === 'undefined')return;
+    const clocks=['work-timer','warmup-timer','rest-timer'].map(id=>document.getElementById(id)).filter(Boolean);
+    const fit=el=>{
+        const text=(el.textContent||'').trim();
+        const digits=text.replace(/:/g,'').length, separators=text.length-digits;
+        const max=text.length<=5?68:Math.min(68,Math.floor(296/Math.max(1,digits+separators*.45)));
+        el.style.setProperty('--classic-clock-fit',max+'px');
+    };
+    classicClockObserver=new MutationObserver(records=>{
+        const changed=new Set();
+        for(const record of records){const el=record.target.nodeType===3?record.target.parentElement:record.target;if(clocks.includes(el))changed.add(el);}
+        for(const el of changed)fit(el);
+    });
+    for(const el of clocks){fit(el);classicClockObserver.observe(el,{childList:true,characterData:true,subtree:true});}
 }
 function normalizeAppearanceStyle(style) {
     return ['original','glass','native','fitness'].includes(style) ? style : 'glass';

@@ -36,6 +36,11 @@ async function unlockAudio(event) {
     await job;
     if(typeof FTLocalVoice!=='undefined' && event?.isTrusted===true)FTLocalVoice.retryAudio();
 }
+function wakeRunAudio(hiddenMs=0){
+    audioResumeJob=null;
+    const ctx=audioCtx;
+    return unlockAudio().then(()=>{if(hiddenMs>=60000&&ctx&&audioCtx===ctx&&ctx.state!=='running')audioFreshGesture=true;});
+}
 function applyVoiceToUtterance(u) {
     try {
         u.lang = 'ru-RU'; u.rate = getEffectiveSetting('voiceRate') || 1; u.volume = 1;
@@ -123,28 +128,36 @@ function toggleTimerMute() {
     }
     saveRunState();
 }
-function speak(text) {
+let ftEndingUtterance=null;
+function speak(text,stage=false) {
     if (!isVoiceMode() || (runState && runState.isMuted)) return;
-    const fallback=()=>{if(!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}};
-    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(text,fallback,1,true))return;
+    const fallback=(done)=>{if(!('speechSynthesis' in window)){done?.();return;}try{const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);u.onend=u.onerror=()=>done?.();if(!(stage&&ftEndingUtterance?.session===runState))speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){done?.();}};
+    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(text,fallback,1,true,null,false,null,{rescue:stage}))return;
     fallback();
 }
-function speakCritical(text, immediate = false, duration = null) {
+function speakCritical(text, immediate = false, duration = null, options={}) {
     if (!isVoiceMode() || (runState && runState.isMuted)) return;
-    const fallback=()=>{if(!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);if(runState?.phase==='countdown' && /^\d+$/.test(String(text).trim()))u.rate=Math.min(u.rate,1);if(immediate)speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}};
-    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(text,fallback,1,false,null,immediate,duration))return;
+    const fallback=(done)=>{if(!('speechSynthesis' in window)){done?.();return;}try{
+        const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);if(runState?.phase==='countdown' && /^\d+$/.test(String(text).trim()))u.rate=Math.min(u.rate,1);
+        const marker={session:runState,u};
+        if(immediate)speechSynthesis.cancel();
+        if(options.terminal)ftEndingUtterance=marker;
+        u.onend=u.onerror=()=>{if(ftEndingUtterance===marker)ftEndingUtterance=null;done?.();};
+        speechSynthesis.speak(u);
+    }catch(e){done?.();}};
+    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(text,fallback,1,false,null,immediate,duration,options))return;
     fallback();
 }
-function speakAtElementStart(text) { speak(text); }
+function speakAtElementStart(text) { speak(text,true); }
 function cleanButtonText(text) {
     if (!text) return '';
     return String(text).replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2190}-\u{21FF}\u{2900}-\u{297F}]/gu, '').replace(/[^\p{L}\p{N}\s.,!?+\-]/gu, '').replace(/\s+/g, ' ').trim();
 }
 function speakButton(text) {
-    if (!getEffectiveSetting('announceButtons') || !isVoiceMode() || (runState && runState.isMuted)) return;
+    if (runState?._flowStarting || (ftEndingUtterance&&ftEndingUtterance.session===runState) || !getEffectiveSetting('announceButtons') || !isVoiceMode() || (runState && runState.isMuted)) return;
     const clean = cleanButtonText(text).substring(0,50); if (!clean) return;
     const fallback=()=>{if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(clean);applyVoiceToUtterance(u);speechSynthesis.speak(u);}catch(e){}};
-    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(clean,fallback,1,true))return;
+    if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(clean,fallback,1,true,null,false,null,{button:true}))return;
     fallback();
 }
 /* @ft-end b027 */
@@ -172,7 +185,7 @@ async function playEndBeep() {
 }
 function announcePause() { if (isBeepMode()) playBeep(400, 0.15); }
 function announceResume() { if (isBeepMode()) playBeep(620, 0.15); }
-function announceFinalCount(n) { if (runState && runState.isMuted || getEffectiveSetting('soundMode')==='off') return; if (isVoiceMode()) { if(n===10)speakCritical('Осталось 10 секунд',true,{seconds:10,countdown:true});else speakCritical(String(n),true); } else playBeep(600, 0.1); }
+function announceFinalCount(n) { if (runState && runState.isMuted || getEffectiveSetting('soundMode')==='off') return; if (isVoiceMode()) { speakCritical(formatSpokenElapsed(n,true),true,{seconds:n,countdown:true}); } else playBeep(600, 0.1); }
 /* @ft-end b028 */
 
 /* @ft-start b029 */
@@ -250,10 +263,9 @@ async function startRestAlarm() {
             }
         } catch(e) {}
     } else {
-        try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {}
-        if (!session._restEndSpoken) { session._restEndSpoken = true; speakCritical('отдых закончен',true); }
+        if (!session._restEndSpoken && !(typeof document!=='undefined'&&document.hidden&&typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active())) { session._restEndSpoken = true; speakCritical('отдых закончен',true); }
         let cnt = 0;
-        const vn = () => { if (cnt >= 20) return; if (!active()) return; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {} speakCritical('время вышло',true); cnt++; restVoiceTimeout = setTimeout(vn, 5000); };
+        const vn = () => { if (cnt >= 20) return; if (!active()) return; if(typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active()&&((typeof document!=='undefined'&&document.hidden)||FTLocalVoice.hasPending?.())){restVoiceTimeout=setTimeout(vn,750);return;} speakCritical('время вышло',true); cnt++; restVoiceTimeout = setTimeout(vn, 5000); };
         restVoiceTimeout = setTimeout(vn, 3500);
     }
     if (active() && navigator.vibrate) { const vp = []; for (let i = 0; i < 30; i++) vp.push(150,100,150,600); navigator.vibrate(vp); }
@@ -281,13 +293,12 @@ async function startExerciseAlarm() {
             }
         } catch(e) {}
     } else {
-        try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {}
-        if (!session._workEndSpoken) { session._workEndSpoken = true; speakCritical('упражнение сделано',true); }
+        if (!session._workEndSpoken && !(typeof document!=='undefined'&&document.hidden&&typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active())) { session._workEndSpoken = true; speakCritical('упражнение сделано',true); }
         let cnt = 0;
         const vn = () => {
             if (cnt >= 20) return;
             if (!active()) return;
-            try { if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(); } catch(e) {}
+            if(typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active()&&((typeof document!=='undefined'&&document.hidden)||FTLocalVoice.hasPending?.())){exerciseVoiceTimeout=setTimeout(vn,750);return;}
             speakCritical('время вышло',true);
             cnt++;
             exerciseVoiceTimeout = setTimeout(vn, 5000);
@@ -404,7 +415,7 @@ function startTimer(type, duration) {
     ensureTicker(); updateTimersUI();
 }
 function pauseTimer(type) {
-    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop(type==='work'&&!!(runState?.timerFinished||runState?.setFinishing));
     if (!runState || runState[`${type}Paused`]) return;
     const e = FTRunJournal.elapsed(runState, type, nowMs());
     runState[`${type}ElapsedBeforePause`] = e;

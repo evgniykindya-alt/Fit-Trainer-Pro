@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.202';
+const APP_VERSION = '1.2.206';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -859,13 +859,14 @@ function ftResumeRunVoice() {
     if(document.hidden || !hiddenAt) return;
     nowMs();
     const previousVoiceStage=ftVoiceHiddenStage;ftVoiceHiddenStage=null;
+    const hiddenMs=Math.max(0,Date.now()-hiddenAt);
     hiddenAt=0; // Consume once: focus, pageshow and visibilitychange may all fire.
     const sameStage=previousVoiceStage && runState===previousVoiceStage.session && runState.index===previousVoiceStage.index && runState.currentSet===previousVoiceStage.set && runState.phase===previousVoiceStage.phase;
     const finishedVoiceStage=sameStage && !previousVoiceStage.finished && !!runState[previousVoiceStage.flag];
     // Reconnect audio only; the periodic timer decides whether an interval was missed.
     if(runState && isVoiceMode() && !runState.isMuted){
-        unlockAudio();
-        try{if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.active()) FTLocalVoice.foreground();}catch(e){}
+        if(typeof wakeRunAudio==='function')wakeRunAudio(hiddenMs);else unlockAudio();
+        try{if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.active()) FTLocalVoice.foreground(hiddenMs);}catch(e){}
     }
     if (runState?.phase === 'countdown') {
         FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), !!runState.countdownWasHidden);
@@ -875,8 +876,13 @@ function ftResumeRunVoice() {
     if (runState && runState.phase !== 'finish') {
         acquireWakeLock();
         try { restartTicker(); renderRun(); } catch (e) { try { ensureTicker(); updateTimersUI(); } catch (e2) {} }
-        if(finishedVoiceStage && typeof FTLocalVoice!=='undefined' && FTLocalVoice.active() && runState===previousVoiceStage.session && runState.phase===previousVoiceStage.phase && runState.index===previousVoiceStage.index && runState.currentSet===previousVoiceStage.set && !runState.isMuted && !runState._menuOpen && !runState[runState.phase+'Paused']){
-            speakCritical(previousVoiceStage.phase==='rest'?'отдых закончен':previousVoiceStage.phase==='warmup'?'разминка завершена':'упражнение сделано',true);
+        if(sameStage && typeof FTLocalVoice!=='undefined' && FTLocalVoice.active() && runState===previousVoiceStage.session && runState.phase===previousVoiceStage.phase && runState.index===previousVoiceStage.index && runState.currentSet===previousVoiceStage.set && !runState.isMuted && !runState._menuOpen && !runState[runState.phase+'Paused']){
+            // If the alarm was started in the background, no unheard repetitions count.
+            // Reconnect only a genuinely expired alarm; ordinary short restores stay silent.
+            const continuous=typeof getEffectiveSetting==='function'&&getEffectiveSetting('continuousBeep');
+            if(continuous&&runState.phase==='rest'&&runState.restFinished&&!runState.restBannerMode&&(finishedVoiceStage||previousVoiceStage.finished&&hiddenMs>=60000))startRestAlarm();
+            else if(continuous&&runState.phase==='work'&&runState.timerFinished&&(finishedVoiceStage||previousVoiceStage.finished&&hiddenMs>=60000))startExerciseAlarm();
+            else if(finishedVoiceStage)speakCritical(previousVoiceStage.phase==='rest'?'отдых закончен':previousVoiceStage.phase==='warmup'?'разминка завершена':'упражнение сделано',true);
         }
         saveRunState();
     }
