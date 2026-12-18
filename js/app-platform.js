@@ -20,6 +20,7 @@ function isSafeToApplyAppUpdate() {
     if (!active) return false;
     if (active.id === 'screen-run' || active.id === 'screen-editor' || active.id === 'screen-program-editor') return false;
     if (runState && runState.phase !== 'finish') return false;
+    if (runState?._finishSaving || startWorkoutInProgress || pendingRunDiscard || saveWorkoutInProgress || saveProgramInProgress || importInProgress || importStaging) return false;
     if (document.querySelector('.notif-side-overlay, .bottom-sheet-overlay, .multi-tab-warning')) return false;
     return true;
 }
@@ -39,9 +40,10 @@ async function activateWaitingAppUpdate() {
     }
 }
 
-async function checkForAppUpdate() {
+async function checkForAppUpdate(waitMs=12000) {
     if (!('serviceWorker' in navigator) || !swRegistrationGlobal) return 'unavailable';
     try {
+        if(swRegistrationGlobal.waiting)return isSafeToApplyAppUpdate()?'waiting':'deferred';
         await swRegistrationGlobal.update();
         // Большая сборка может загружаться дольше на мобильной сети.
         const installing = swRegistrationGlobal.installing;
@@ -56,12 +58,12 @@ async function checkForAppUpdate() {
                 const onState = () => {
                     if (['installed','activated','redundant'].includes(installing.state)) done();
                 };
-                timeout = setTimeout(done, 12000);
+                timeout = setTimeout(done, waitMs);
                 installing.addEventListener('statechange', onState);
                 onState();
             });
             if (state === 'redundant') return 'failed';
-            if (state === 'installing') return 'downloading';
+            if (state === 'installing' || state === 'parsed') return 'downloading';
         }
         if (swRegistrationGlobal.waiting) {
             return isSafeToApplyAppUpdate() ? 'waiting' : 'deferred';
@@ -73,6 +75,77 @@ async function checkForAppUpdate() {
     }
 }
 
+// Manual updates use the verified release cache, not a destructive cache reset.
+async function installedAppVersion() {
+    const controller=navigator.serviceWorker?.controller;
+    if(!controller||typeof MessageChannel==='undefined')return null;
+    return new Promise(resolve=>{
+        const channel=new MessageChannel();
+        const finish=value=>{clearTimeout(timer);channel.port1.close();resolve(value);};
+        const timer=setTimeout(()=>finish(null),900);
+        channel.port1.onmessage=e=>finish(/^\d+\.\d+\.\d+$/.test(e.data?.version)?e.data.version:null);
+        try{controller.postMessage({type:'FT_APP_VERSION'},[channel.port2]);}catch(e){finish(null);}
+    });
+}
+async function manualAppUpdate() {
+    const button=document.getElementById('check-app-update'), status=document.getElementById('app-update-status');
+    if(!button||!status||button.disabled)return;
+    const say=message=>{status.textContent=message;};
+    const safe=()=>isSafeToApplyAppUpdate()&&historyStoreReady&&!historyStoreFailed&&isPrimaryTab;
+    const reload=async()=>{
+        if(!safe())return false;
+        // Flush pending settings/history writes and recheck after the asynchronous transaction.
+        await FTHistoryStore.flush();
+        if(!safe())return false;
+        say('Обновление установлено. Открываем новую версию…');
+        try{sessionStorage.setItem('ft_manual_update_from',APP_VERSION);}catch(e){}
+        location.reload();
+        return true;
+    };
+    button.disabled=true;
+    try{
+        say('Проверяем и загружаем обновления…');
+        if(!('serviceWorker' in navigator)){say('Этот браузер не поддерживает обновление приложения.');return;}
+        if(!swRegistrationGlobal)swRegistrationGlobal=await navigator.serviceWorker.getRegistration();
+        const result=await checkForAppUpdate(60000);
+        if(result==='waiting'){
+            if(!safe()){say('Обновление скачано. Завершите текущую работу и повторите проверку.');return;}
+            say('Устанавливаем обновление…');
+            const service=navigator.serviceWorker, previous=service.controller;
+            let onChange, timer;
+            const changed=new Promise(resolve=>{
+                onChange=()=>{if(service.controller&&service.controller!==previous)resolve(true);};
+                service.addEventListener('controllerchange',onChange);
+                timer=setTimeout(()=>resolve(false),30000);
+            });
+            try{
+                if(!await activateWaitingAppUpdate()){say('Не удалось безопасно установить обновление. Повторите позже.');return;}
+                onChange();
+                const ok=await changed;
+                if(!ok){say('Установка ещё не завершена. Повторите проверку позже.');return;}
+                if(!await reload())say('Новая версия готова. Завершите текущую работу и повторите проверку.');
+            }finally{clearTimeout(timer);service.removeEventListener('controllerchange',onChange);}
+            return;
+        }
+        // An update may have activated in another tab, or while the user was editing.
+        const version=await installedAppVersion();
+        const newer=version&&version.split('.').map(Number).some((n,i,a)=>n>Number(APP_VERSION.split('.')[i])&&a.slice(0,i).every((v,j)=>v===Number(APP_VERSION.split('.')[j])));
+        if(newer){if(!await reload())say('Новая версия готова. Завершите текущую работу и повторите проверку.');return;}
+        const messages={deferred:'Обновление скачано. Установите после завершения текущей работы.',downloading:'Обновление ещё загружается. Повторите проверку немного позже.',failed:'Сборка ещё не готова. Текущая версия сохранена.',offline:'Не удалось связаться с сервером. Текущая версия сохранена.',unavailable:'Обновление пока недоступно.',checked:'Новых обновлений нет. Установлена v'+APP_VERSION+'.'};
+        say(messages[result]||'Проверка завершена.');
+    }catch(e){say('Не удалось безопасно обновить приложение. Данные не очищены.');}
+    finally{button.disabled=false;}
+}
+function showManualUpdateResult() {
+    let from=null;
+    try{from=sessionStorage.getItem('ft_manual_update_from');sessionStorage.removeItem('ft_manual_update_from');}catch(e){}
+    if(!from||runState&&runState.phase!=='finish')return;
+    showScreen('screen-settings');
+    const group=document.querySelector('#screen-settings [data-group="about"]');
+    if(group){group.open=true;group.scrollIntoView?.({block:'end'});}
+    const status=document.getElementById('app-update-status');
+    if(status)status.textContent=from!==APP_VERSION?'Обновлено: v'+APP_VERSION:'Версия пока не изменилась. Повторите проверку.';
+}
 async function initServiceWorker() {
     if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
     try {
@@ -94,16 +167,16 @@ async function initServiceWorker() {
         }
         swRegistrationGlobal = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
         // Проверяем обновления, но не активируем их автоматически: это может прервать работу.
-        try { await swRegistrationGlobal.update(); } catch (e) {}
         swRegistrationGlobal.addEventListener('updatefound', () => {
             const worker = swRegistrationGlobal.installing;
             if (!worker) return;
             worker.addEventListener('statechange', () => {
                 if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-                    showToast('Доступно обновление. Потяните экран вниз, чтобы установить его.', 4500);
+                    showToast('Доступно обновление. Откройте настройки → О приложении.', 4500);
                 }
             });
         });
+        try { await swRegistrationGlobal.update(); } catch (e) {}
         updateFooter();
     } catch (e) {
         console.warn('[SW] registration failed', e);
@@ -454,7 +527,7 @@ function processNextConfirm() {
         <div class="ft-smart-notice-name">${escapeHtml(notice.name)}</div>
         <div class="ft-smart-notice-key"><strong>${notice.kind==='decline'?'−'+escapeHtml(String(notice.percent))+'%':values.length}</strong><span>${notice.kind==='decline'?'снижение результата':'тренировок без роста'}</span></div>
         <div class="ft-smart-notice-metric">${escapeHtml(notice.metric)}</div>
-        <div class="ft-smart-notice-values">${values.map((n,i)=>`<div class="ft-smart-notice-value ${i===values.length-1?'latest':''}"><small>${i===values.length-1?'Последняя':i+1}</small><strong>${n}</strong></div>`).join('')}</div>
+        <div class="ft-smart-notice-values">${values.map((n,i)=>`<div class="ft-smart-notice-value ${i===values.length-1?'latest':''}"><small>${i===values.length-1?'Посл.':i+1}</small><strong>${n}</strong></div>`).join('')}</div>
         <div class="ft-smart-notice-description">${escapeHtml(notice.description)}</div>
     </div>` : `<div style="text-align:center; white-space:pre-line; padding: 4px 8px; line-height: 1.5; color: var(--text); flex: 1; overflow-y: auto;">${escapeHtml(item.message)}</div>`;
     const overlay = document.createElement('div');
@@ -464,8 +537,10 @@ function processNextConfirm() {
         <div class="notif-side-grabber" id="confirm-grabber"><div class="notif-side-grabber-bar"></div></div>
         <h2 class="sheet-title">${escapeHtml(title)}</h2>
         ${bodyHtml}
+        ${item.options.warningText?'<div class="ft-backup-warning" role="note">'+escapeHtml(item.options.warningText)+'</div>':''}
         <button type="button" class="btn ${isDanger ? 'danger' : 'accent'}" id="cc-ok">${escapeHtml(okText)}</button>
         <button type="button" class="btn ghost" id="cc-cancel">${escapeHtml(cancelText)}</button>
+        ${item.options.snoozeText?'<button type="button" class="btn ghost" id="cc-snooze">'+escapeHtml(item.options.snoozeText)+'</button>':''}
     </div>`;
     document.body.appendChild(overlay);
     let resolved = false;
@@ -479,15 +554,17 @@ function processNextConfirm() {
         setTimeout(() => {
             try { overlay.remove(); } catch(e) {}
             customConfirmBusy = false;
-            try { item.resolve(!!r); } catch(e) {}
+            try { item.resolve(r==='snooze'?'snooze':!!r); } catch(e) {}
             try { updateNotifGrabber(); } catch(e) {}
             setTimeout(() => processNextConfirm(), 50);
         }, 200);
     };
     const okBtn = overlay.querySelector('#cc-ok');
     const cancelBtn = overlay.querySelector('#cc-cancel');
+    const snoozeBtn = overlay.querySelector('#cc-snooze');
+    if(snoozeBtn)snoozeBtn.onclick=e=>{e.preventDefault();e.stopPropagation();finish('snooze');};
     if (okBtn) okBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); finish(true); };
-    if (cancelBtn) cancelBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); finish(false); };
+    if (cancelBtn) cancelBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); finish(item.options.cancelValue==='snooze'&&e.isTrusted!==false?'snooze':false); };
     overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(false); });
     setupSideSwipe(overlay.querySelector('.notif-side-sheet'), overlay, () => finish(false));
     // Если оверлей сняли извне (глобальный свайп / closeTopSheet) — не оставляем очередь в тупике

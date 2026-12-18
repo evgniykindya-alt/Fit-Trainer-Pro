@@ -96,6 +96,9 @@ const FTCore = (() => {
     if(announceGoal){const n=repGoal(e,set);parts.push('Цель: '+n+' '+pluralReps(n));}
     return parts.join(', ');
   }
+  function betweenSetRestSpeech(set,announceRestName,announceNumbers){
+    return [announceRestName!==false?'Отдых':'',announceNumbers?'Следующий подход '+set:''].filter(Boolean).join('. ');
+  }
   const setGoals = e => Array.from({length:Math.max(1,Math.min(999,Number(e?.setsCount)||3))},(_,i)=>Math.max(1,Math.min(999,Math.round(Number(repGoal(e,i+1))||10))));
   const validGoalArray = x => Array.isArray(x)&&x.length<=999&&x.every(validRepGoal);
   // Circuits are saved as ordinary exercise/rest stages. The flat queue is the
@@ -220,6 +223,6 @@ const FTCore = (() => {
     }
     return list;
   }
-  return {circuitConfig,circuitMeta,circuitGroupAt,circuitGroupsValid,buildCircuit,circuitLabel,circuitExerciseName,circuitWorkoutName,validRepGoal,hasSetGoals,repGoal,setGoalSpeech,setGoals,scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
+  return {circuitConfig,circuitMeta,circuitGroupAt,circuitGroupsValid,buildCircuit,circuitLabel,circuitExerciseName,circuitWorkoutName,validRepGoal,hasSetGoals,repGoal,setGoalSpeech,betweenSetRestSpeech,setGoals,scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
 })();
 if(typeof module !== 'undefined') module.exports=FTCore;

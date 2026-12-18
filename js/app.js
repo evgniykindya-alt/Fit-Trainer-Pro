@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.200';
+const APP_VERSION = '1.2.201';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -934,7 +934,7 @@ window.addEventListener('load', async () => {
         const pushLaunchPending=!!ftPushPending;
         ftPushReady=true;ftDrainPushOpen();
         try { await initServiceWorker(); } catch(e) { console.error('[SW]', e); }
-        if(!pushLaunchPending&&!ftPushPending)try { await offerResumeSavedSession(); } catch(e) { console.error(e); }
+        if(!pushLaunchPending&&!ftPushPending)try { showManualUpdateResult(); await offerResumeSavedSession(); } catch(e) { console.error(e); }
         setTimeout(() => {
             try { checkScheduledNotifications(); } catch(e) { console.error('[notif]', e); }
             setTimeout(() => { try { checkAutoBackupReminder(); } catch(e) { console.error('[backup]', e); } }, 1500);

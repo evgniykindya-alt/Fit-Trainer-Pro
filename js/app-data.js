@@ -454,8 +454,8 @@ async function exportData() {
 /** Полный бэкап без пароля — удобно для личного архива. */
 async function exportDataPlain() {
     try {
-        const ok = await customConfirm('Сохранить бэкап БЕЗ пароля?\n\nФайл можно открыть любым редактором. Не отправляйте его посторонним.', {
-            title: 'Бэкап без пароля', okText: '📄 Скачать JSON', cancelText: 'Отмена', danger: false
+        const ok = await customConfirm('Сохранить бэкап БЕЗ пароля?\n\nФайл можно открыть любым редактором.', {
+            title: 'Бэкап без пароля', warningText: 'Это небезопасно: данные не зашифрованы. Любой, кто получит файл, сможет их прочитать.', okText: '📄 Скачать JSON', cancelText: 'Отмена', danger: false
         });
         if (!ok) return;
         const payload = {

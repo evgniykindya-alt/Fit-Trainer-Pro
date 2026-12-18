@@ -811,6 +811,7 @@ function startExerciseNow() {
         const speech = [namePart, goalPart].filter(Boolean).join(', ');
         if (speech) speakAtElementStart(speech);
         startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
+        if(typeof FTLocalVoice!=='undefined') FTLocalVoice.prepareBetweenSetRest?.();
     }
     saveRunState(); renderRun();
 }
@@ -953,7 +954,8 @@ async function finishExercise() {
                     }
                 }
                 saveRunState(); renderRun();
-                if (getEffectiveSetting('announceRestName')) speak('Отдых');
+                const restSpeech=FTCore.betweenSetRestSpeech(runState.currentSet,getEffectiveSetting('announceRestName'),getEffectiveSetting('announceNumbers'));
+                if(restSpeech)speakAtElementStart(restSpeech);
                 return;
             }
             runState.exerciseTimes.push(runState.currentExerciseWorkTime);
@@ -1151,6 +1153,7 @@ function beginBetweenSets() {
         if(speech)speakAtElementStart(speech);
     }else if(doNum)speak(`Подход ${runState.currentSet}`);
     startTimer('work', FTCore.workDuration(runState.workout.exercises[runState.index]));
+    if(typeof FTLocalVoice!=='undefined') FTLocalVoice.prepareBetweenSetRest?.();
     if (runNavigationUndo?.session === runState) { runNavigationUndo.holdWork = true; runState.workStartTime = null; document.getElementById('work-timer').innerText = formatTime(runState.workDuration || 0); }
     saveRunState(); renderRun();
 }
@@ -1758,15 +1761,29 @@ async function smartBeforeExercise(session,el,index) {
     const key=String(el.exerciseId||index)+':'+hint.kind+(set?':set'+set:'');
     session.smartSeen ||= [];
     if(session.smartSeen.includes(key)) return;
-    // A relevant trend remains visible on each new session, but never twice in one session.
+    const snoozeKey=JSON.stringify([String(session.workout.id),key]);
+    const snoozes=DB.settings.smartNoticeSnooze;
+    const since=snoozes && typeof snoozes==='object' && Number(snoozes[snoozeKey]);
+    if(Number.isFinite(since)&&since>0){
+        const completed=new Set((DB.history||[]).filter(r=>String(r.workoutId)===String(session.workout.id)&&!r.isDeload&&r.endTime&&Date.parse(r.startTime)>since&&Number.isFinite(Date.parse(r.endTime))).map(r=>Date.parse(r.startTime)));
+        if(completed.size<3)return;
+    }
     session.smartSeen.push(key); session._flowStarting=true; saveRunState();
     try {
         const canExtend=hint.kind==='decline' && el.type==='sets' && getEffectiveSetting('smartRest')!==false;
         const description=hint.kind==='decline'?(canExtend?'Увеличить отдых между подходами на 30 секунд только сегодня?':'Сравните условия последних тренировок.'):'При необходимости измените нагрузку или отдых.';
         const name=(el.name||'Упражнение')+(set?' · Подход '+set:'');
-        const answer=await customConfirm(`${name}\nПоследние результаты: ${hint.values.join(' / ')} повт.\n${description}`,{title:hint.kind==='decline'?'Снижение результата':'Застой прогресса',danger:false,okText:canExtend?'Увеличить на 30 сек':'Продолжить',cancelText:canExtend?'Оставить как есть':'Закрыть',smartNotice:{name,values:hint.values,kind:hint.kind,percent:hint.percent,description,metric:el.type==='sets'&&!set?'Сумма повторений за тренировку':'Повторения'}});
+        const answer=await customConfirm(`${name}\nПоследние результаты: ${hint.values.join(' / ')} повт.\n${description}`,{title:hint.kind==='decline'?'Снижение результата':'Застой прогресса',danger:false,okText:canExtend?'Увеличить на 30 сек':'Продолжить',cancelText:canExtend?'Оставить как есть':'Скрыть на 3 тренировки',cancelValue:canExtend?false:'snooze',snoozeText:canExtend?'Скрыть на 3 тренировки':null,smartNotice:{name,values:hint.values,kind:hint.kind,percent:hint.percent,description,metric:el.type==='sets'&&!set?'Сумма повторений за тренировку':'Повторения'}});
         if(!FTRunJournal.readyTargetMatches(runState,session,index,el)) return;
-        if(answer&&canExtend) el.restBetweenSets=(el.restBetweenSets??60)+30;
+        if(answer===true&&canExtend) el.restBetweenSets=(el.restBetweenSets??60)+30;
+        if(answer==='snooze'){
+            const previous=DB.settings.smartNoticeSnooze;
+            const stamp=Number(new Date(session.startTime||Date.now()));
+            const next=Object.fromEntries(Object.entries(previous&&typeof previous==='object'&&!Array.isArray(previous)?previous:{}).filter(([k,v])=>k!==snoozeKey&&Number.isFinite(v)&&v>0).sort((a,b)=>a[1]-b[1]).slice(-199));
+            next[snoozeKey]=Number.isFinite(stamp)?stamp:Date.now();
+            DB.settings.smartNoticeSnooze=next;
+            if(await saveDB('settings')===false)DB.settings.smartNoticeSnooze=previous;
+        }
         saveRunState();
     } finally { session._flowStarting=false; }
 }

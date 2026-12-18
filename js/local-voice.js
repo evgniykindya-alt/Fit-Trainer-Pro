@@ -52,6 +52,11 @@ const FTLocalVoice = (() => {
         if(/^\d{1,3}$/.test(t))return numberParts(+t);
         let match=t.match(/^подход (\d{1,3})$/);
         if(match){const n=+match[1], ord=['','первый подход','второй подход','третий подход','четвёртый подход','пятый подход'][n];return ord&&has(pack,ord)?[ord]:has(pack,t)?[t]:['подход',...numberParts(n)];}
+        match=t.match(/^(отдых\.\s*)?следующий подход (\d{1,3})$/);
+        if(match){
+            const next=has(pack,'следующий подход')?['следующий подход']:has(pack,'следующий')&&has(pack,'подход')?['следующий','подход']:[];
+            return next.length?[...(match[1]?['отдых']:[]),...next,...numberParts(+match[2])]:[];
+        }
         match=t.match(/^цель[: —-]* (\d{1,3}) повторени[еяй]$/);
         if(match)return ['цель',...unitParts(+match[1],'rep',pack)];
         match=t.match(/^(\d{1,3}) подход(?:а|ов)? по (\d{1,3}) (повторени[еяй]|секунд[аы]?)$/);
@@ -277,6 +282,7 @@ const FTLocalVoice = (() => {
         if(task.data)return task.data;
         if(!pack||!installed.has(task.id))return null;
         if(task.duration){const k=task.duration.countdown&&!task.duration.plain&&task.duration.seconds===10?'осталось 10 секунд':null;return combine(pack,k&&has(pack,k)?[k]:durationParts(task.duration.seconds,task.duration.countdown,pack).slice(task.duration.plain?1:0));}
+        if(/^(отдых\.\s*)?следующий подход \d{1,3}$/i.test(clean(task.text)))return phraseMemory.get(phraseKey(task.id,task.text))||combine(pack,phraseParts(task.text,pack));
         if(!goalSpeechParts(task.text)&&(/^\d{1,3}$/.test(task.text)||/^подход \d{1,3}$/i.test(task.text)||has(pack,clean(task.text))))return combine(pack,phraseParts(task.text,pack));
         return phraseMemory.get(phraseKey(task.id,task.text))||null;
     }
@@ -441,6 +447,17 @@ const FTLocalVoice = (() => {
             guard:()=>runState===session&&session?.index===index&&session?.phase===phase&&session?.currentSet===set&&!session?.isMuted&&isVoiceMode()&&getEffectiveSetting('voiceURI')===uri&&(!tick||session?.countdownValue===tickValue)&&(!(duration||tick)||(!session?._menuOpen&&!session?.[phase+'Paused']))});
     }
     function unlock(){if(supported()&&(voice(DB.settings.voiceURI)||options().length)){unlockAudio();const uri=typeof getEffectiveSetting==='function'?getEffectiveSetting('voiceURI'):DB.settings.voiceURI;prepare(uri);load().then(()=>{const v=voice(uri);if(v&&installed.has(v.id)&&!engineReady&&!inflight.size)exclusive(ensureEngine).catch(()=>{});});}}
+    function prepareBetweenSetRest(){
+        if(typeof runState==='undefined'||!runState||runState.isMuted)return;
+        const el=runState.workout?.exercises?.[runState.index],set=runState.currentSet||1;
+        if(el?.type!=='sets'||set>=(el.setsCount||3)||el.circuit?.role==='work'&&el.restBetweenSets===0)return;
+        const setting=k=>FTCore.resolved({...runState,phase:'rest',restPhase:'between-sets'},DB.settings,k);
+        if(setting('soundMode')!=='voice')return;
+        const uri=setting('voiceURI');if(!voice(uri))return;
+        const phrases=[];
+        for(let j=set+1;j<=Math.min(set+2,el.setsCount||3);j++)phrases.push(FTCore.betweenSetRestSpeech(j,setting('announceRestName'),setting('announceNumbers')));
+        prepare(uri,phrases.filter(Boolean));
+    }
     function prepareRun(){
         if(typeof runState==='undefined'||!runState||!isVoiceMode()||runState.isMuted)return;
         const w=runState.workout,uri=getEffectiveSetting('voiceURI');if(!voice(uri)||!w?.exercises)return;
@@ -472,7 +489,8 @@ const FTLocalVoice = (() => {
             if((doNum||doGoal)&&el.type==='sets'&&el.setMode!=='time')for(let j=2;j<=Math.min(5,el.setsCount||3);j++)phrases.push(FTCore.setGoalSpeech(el,j,doNum,doGoal,pluralReps));
         }
         prepare(uri,phrases.slice(0,16));
+        prepareBetweenSetRest();
     }
     function active(){return typeof getEffectiveSetting==='function'&&!!voice(getEffectiveSetting('voiceURI'));}
-    return {route,announce,prepare,prepareRun,unlock,stop,render,download,remove,choose,preview,options,load,active,durationParts,phraseParts,parsePack,combine,retryAudio,resetOutput,foreground,normalize,migrate,goalSpeechParts,joinGoalAudio};
+    return {route,announce,prepare,prepareRun,prepareBetweenSetRest,unlock,stop,render,download,remove,choose,preview,options,load,active,durationParts,phraseParts,parsePack,combine,retryAudio,resetOutput,foreground,normalize,migrate,goalSpeechParts,joinGoalAudio};
 })();
