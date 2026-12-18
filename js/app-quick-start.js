@@ -71,14 +71,17 @@ function updateQuickStartSetting(key, value) {
     }
     q.profile = 'custom';
     saveQuickStartSettings();
-    const badge = document.getElementById('quick-start-profile-current');
-    if (badge) badge.textContent = 'Свой';
-    ['standard','automatic','custom'].forEach(id => { const b = document.getElementById('quick-start-profile-' + id); if (b) b.style.border = id === 'custom' ? '2px solid var(--primary)' : '1px solid var(--border)'; });
+    ftQuickProfileChanged();
     updateQuickStartDependentRows();
     // Перерисовать лист, чтобы чекбокс finalWarnEnabled и select синхронизировались
     if (key === 'finalWarnEnabled') try { renderQuickStartSettingsSheet(); } catch(e) {}
 }
 
+function ftQuickProfileChanged(){
+    const badge = document.getElementById('quick-start-profile-current');
+    if (badge) badge.textContent = 'Свой';
+    ['standard','automatic','custom'].forEach(id => { const b = document.getElementById('quick-start-profile-' + id); if (b) b.style.border = id === 'custom' ? '2px solid var(--primary)' : '1px solid var(--border)'; });
+}
 function updateQuickStartDependentRows() {
     const q = getQuickStartSettings();
     const countdownRow = document.getElementById('quick-start-countdown-duration');
@@ -97,7 +100,7 @@ function openQuickStartSettingsSheet() {
     if (hasOpenOverlay()) return;
     const ov = document.createElement('div'); ov.className = 'notif-side-overlay'; ov.id = 'quick-start-settings-overlay';
     ov.classList.add('quick-start-settings-overlay');
-    ov.innerHTML = '<div class="notif-side-sheet quick-start-settings-sheet" role="dialog" aria-modal="true" aria-label="Настройки быстрого старта"><div id="quick-start-settings-content"></div><button class="btn sheet-btn-cancel" onclick="closeTopSheet(); notifySaved(&quot;✅ Настройки быстрого старта&quot;);">Готово</button></div>';
+    ov.innerHTML = '<div class="notif-side-sheet quick-start-settings-sheet" role="dialog" aria-modal="true" aria-label="Настройки быстрого старта"><h2 class="sheet-title quick-start-settings-title">Настройки быстрого старта</h2><div id="quick-start-settings-content"></div><button class="btn sheet-btn-cancel" onclick="closeTopSheet(); notifySaved(&quot;✅ Настройки быстрого старта&quot;);">Готово</button></div>';
     document.body.appendChild(ov); setupSideSwipe(ov.querySelector('.notif-side-sheet'), ov);
     ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
     renderQuickStartSettingsSheet();
@@ -106,8 +109,7 @@ function renderQuickStartSettingsSheet() {
     const root = document.getElementById('quick-start-settings-content'); if (!root) return;
     const q = getQuickStartSettings();
     refreshVoices();
-    const check = (key, title, desc='') => `<label ${key.startsWith('announce')?'data-quick-mode="voice"':''} style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--border-soft);"><span style="min-width:0"><strong style="display:block;font-size:.92rem;font-weight:600">${title}</strong>${desc ? `<small style="color:var(--muted)">${desc}</small>` : ''}</span><input type="checkbox" ${q[key] ? 'checked' : ''} onchange="updateQuickStartSetting('${key}',this.checked)" style="width:22px;height:22px;accent-color:var(--primary);flex:0 0 auto"></label>`;
-    root.innerHTML = `<h2 class="sheet-title quick-start-settings-title"><span>Настройки быстрого старта</span></h2>
+    root.innerHTML = `
       <p style="color:var(--muted);font-size:.84rem;margin:-4px 0 14px">Эти параметры хранятся отдельно и не меняют настройки обычных тренировок.</p>
       <div style="font-weight:700;margin:8px 0">Профиль</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:16px">
@@ -115,56 +117,8 @@ function renderQuickStartSettingsSheet() {
         <button id="quick-start-profile-automatic" class="menu-btn" style="padding:10px 5px;min-height:62px;border:${q.profile==='automatic'?'2px solid var(--primary)':'1px solid var(--border)'}" onclick="setQuickStartProfile('automatic')"><span>🤖</span><small>Авто</small></button>
         <button id="quick-start-profile-custom" class="menu-btn" style="padding:10px 5px;min-height:62px;border:${q.profile==='custom'?'2px solid var(--primary)':'1px solid var(--border)'}" onclick="setQuickStartProfile('custom')"><span>🎛️</span><small>Свой</small></button>
       </div>
-      <div style="font-weight:700;margin:8px 0">Запуск и отсчёт</div>
-      ${check('autoStart','Автоматически запускать первый интервал','Не нужно нажимать «Старт» после открытия экрана')}
-      ${check('countdown','Обратный отсчёт перед упражнением')}
-      ${check('resetCountdown','Обратный отсчёт при сбросе')}
-      ${check('wakeLock','Не выключать экран')}
-      <label>Расчёт прогресса<select class="input" onchange="updateQuickStartSetting('progressMode',this.value)">${[['sets','По подходам'],['exercises','По упражнениям']].map(([v,t])=>`<option value="${v}" ${q.progressMode===v?'selected':''}>${t}</option>`).join('')}</select></label>
-      <div id="quick-start-countdown-duration" class="quick-start-dependent-setting" ${q.countdown || q.resetCountdown ? '' : 'hidden'}><div style="padding:10px 0 14px"><label style="font-size:.88rem;color:var(--muted)">Длительность отсчёта</label><select class="input" style="margin-top:6px" onchange="updateQuickStartSetting('countdownDuration',parseInt(this.value))"><option value="3" ${q.countdownDuration===3?'selected':''}>3 секунды</option><option value="5" ${q.countdownDuration===5?'selected':''}>5 секунд</option><option value="10" ${q.countdownDuration===10?'selected':''}>10 секунд</option><option value="15" ${q.countdownDuration===15?'selected':''}>15 секунд</option><option value="20" ${q.countdownDuration===20?'selected':''}>20 секунд</option></select></div></div>
-      <div style="font-weight:700;margin:8px 0">Звук и озвучивание</div>
-      <div style="padding:8px 0 12px"><label style="font-size:.88rem;color:var(--muted)">Режим оповещений</label><select class="input" style="margin-top:6px" onchange="updateQuickStartSetting('soundMode',this.value)"><option value="beep" ${q.soundMode==='beep'?'selected':''}>🔔 Звуковые сигналы</option><option value="voice" ${q.soundMode==='voice'?'selected':''}>🗣 Голосовое озвучивание</option><option value="off" ${q.soundMode==='off'?'selected':''}>Без звука</option></select></div>
-      <label data-quick-mode="voice">Скорость речи<select class="input" onchange="updateQuickStartSetting('voiceRate',Number(this.value))">${[0.8,1,1.3].map(v=>`<option value="${v}" ${q.voiceRate===v?'selected':''}>${v}×</option>`).join('')}</select></label>
-      <label data-quick-mode="voice">Голос<select class="input" id="quick-start-voice" onchange="updateQuickStartSetting('voiceURI',this.value||null)"></select></label>
-      <label data-quick-mode="beep">Звук сигнала<select class="input" onchange="updateQuickStartSetting('alarmSound',this.value)">${Object.entries(ALARM_SOUNDS).map(([k,v])=>`<option value="${k}" ${q.alarmSound===k?'selected':''}>${escapeHtml(v.name)}</option>`).join('')}</select></label>
-      ${check('announceButtons','Озвучивать кнопки')}
-      ${check('announceWorkoutName','Озвучивать название тренировки')}
-      ${check('announceNumbers','Озвучивать номера упражнений и подходов')}
-      ${check('announceExerciseName','Озвучивать название упражнения')}
-      ${check('announceExerciseGoal','Озвучивать цель и время упражнения')}
-      ${check('announceRestName','Озвучивать название отдыха')}
-      ${check('askReps','Спрашивать количество повторов')}
-      ${check('askWeight','Спрашивать вес')}
-      ${check('minuteBeep','Периодический сигнал во время упражнения')}
-      <div id="quick-start-minute-beep-interval" class="quick-start-dependent-setting" ${q.minuteBeep ? '' : 'hidden'}><div style="padding:10px 0 14px"><label style="font-size:.88rem;color:var(--muted)">Интервал сигнала</label><select class="input" style="margin-top:6px" onchange="updateQuickStartSetting('minuteBeepInterval',parseInt(this.value))"><option value="15" ${q.minuteBeepInterval===15?'selected':''}>Каждые 15 секунд</option><option value="30" ${q.minuteBeepInterval===30?'selected':''}>Каждые 30 секунд</option><option value="60" ${q.minuteBeepInterval===60?'selected':''}>Каждую минуту</option><option value="120" ${q.minuteBeepInterval===120?'selected':''}>Каждые 2 минуты</option><option value="300" ${q.minuteBeepInterval===300?'selected':''}>Каждые 5 минут</option><option value="600" ${q.minuteBeepInterval===600?'selected':''}>Каждые 10 минут</option></select></div></div>
-      ${check('continuousBeep','Повторять сигнал, когда время вышло','Сигнал продолжается до перехода дальше')}
-      <div style="font-weight:700;margin:8px 0">Таймеры</div>
-      ${check('overtimeStopwatch','Секундомер после «время вышло»','Если выкл — на экране 0:00; если вкл — счёт вверх')}
-      <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--border-soft);"><span style="min-width:0"><strong style="display:block;font-size:.92rem;font-weight:600">Предупреждение до конца</strong><small style="color:var(--muted)">Подсветка таймера и сигнал за несколько секунд до окончания</small></span><input type="checkbox" ${Number(q.finalWarnSeconds)>0 ? 'checked' : ''} onchange="updateQuickStartSetting('finalWarnEnabled',this.checked)" style="width:22px;height:22px;accent-color:var(--primary);flex:0 0 auto"></label>
-      <div id="quick-start-final-warn-seconds" class="quick-start-dependent-setting" ${Number(q.finalWarnSeconds)>0 ? '' : 'hidden'}><div style="padding:10px 0 14px"><label style="font-size:.88rem;color:var(--muted)">За сколько секунд</label><select class="input" style="margin-top:6px" onchange="updateQuickStartSetting('finalWarnSeconds',parseInt(this.value))"><option value="5" ${Number(q.finalWarnSeconds)===5||Number(q.finalWarnSeconds)===0?'selected':''}>5 сек</option><option value="10" ${Number(q.finalWarnSeconds)===10?'selected':''}>10 сек</option><option value="15" ${Number(q.finalWarnSeconds)===15?'selected':''}>15 сек</option><option value="20" ${Number(q.finalWarnSeconds)===20?'selected':''}>20 сек</option><option value="30" ${Number(q.finalWarnSeconds)===30?'selected':''}>30 сек</option></select></div></div>
-      <div style="font-weight:700;margin:8px 0">Отображение</div>
-      ${check('showStartTime','Показывать время начала тренировки')}
-      ${check('largeRunControls','Крупные кнопки управления')}
-      ${check('showVolumeStats','Показывать объём нагрузки')}
-      ${check('confirmSkipExercise','Подтверждать пропуск упражнения')}
-      ${check('showLastExercise','Показывать прошлый результат')}
-      ${check('autoFillReps','Подставлять прошлые повторы')}
-      ${check('autoFillWeight','Подставлять прошлый вес')}
-      ${check('trackPRs','Отслеживать личные рекорды')}
-      ${check('smartProgression','Умная прогрессия нагрузки','Для упражнений с заданной целью повторений')}
-      ${check('skipWarmup','Пропускать разминку при автозапуске')}
-      ${check('roundWeight','Округлять вес')}
-
       ${ftScopeExtraMarkup('quick',q)}
       <p style="font-size:.78rem;color:var(--muted);margin:12px 0 0">Активный профиль: <strong id="quick-start-profile-current">${q.profile==='custom'?'Свой':q.profile==='automatic'?'Автоматический':'Стандартный'}</strong>. Изменение любого параметра автоматически переключает профиль на «Свой».</p>`;
-    const voiceSelect = document.getElementById('quick-start-voice');
-    if (voiceSelect) {
-        voiceSelect.add(new Option('Системный голос',''));
-        for (const v of availableVoices) voiceSelect.add(new Option(v.name+' ('+v.lang+')',v.voiceURI));
-        if(typeof FTLocalVoice!=='undefined') for(const v of FTLocalVoice.options()) voiceSelect.add(new Option(v.name,v.voiceURI));
-        if (q.voiceURI && !Array.from(voiceSelect.options).some(o=>o.value===q.voiceURI)) voiceSelect.add(new Option('Сохранённый голос',q.voiceURI));
-        voiceSelect.value = q.voiceURI || '';
-    }
     updateQuickStartDependentRows();
 }
 function getQuickStartWorkoutSettings() {

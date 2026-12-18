@@ -120,6 +120,7 @@ function filterSettings(q) {
         group.classList.toggle('setting-search-hidden',!!q&&!any);
         if(q&&any)group.open=true;
     });
+    document.querySelectorAll("[data-ft-main-section]").forEach(section=>{let next=section.nextElementSibling,visible=false;while(next&&next.matches(".settings-group")){if(!next.classList.contains("setting-search-hidden"))visible=true;next=next.nextElementSibling;}section.hidden=!!q&&!visible;});
     ftRefreshSettingsVisibility();
 }
 function setWorkoutSettingsPriority(mode, opts) {
@@ -138,6 +139,7 @@ async function enablePersonalSettingsForThisWorkout() {
         }
     );
     if (choice === true) {
+        ftRenderEditorExtras(null);
         editorUsesPersonalSettings = true;
         document.getElementById("editor-settings-group").open = true;
         updateEditorWorkoutSettingsMode();

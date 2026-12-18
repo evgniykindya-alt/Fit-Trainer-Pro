@@ -128,7 +128,7 @@
   }
   function capabilityHint(){
     const e=$('ft-watch-extra-status'), client=$('ft-watch-client-status');
-    if(client)client.textContent='Модуль push: 1.2.190';
+    if(client)client.textContent='Модуль push: 1.2.191';
     if(!e)return;
     const sv=cfg.serverVersion;
     if(!cfg.enabled){e.textContent='Для push сверх таймера нужен сервер 1.5.';return;}

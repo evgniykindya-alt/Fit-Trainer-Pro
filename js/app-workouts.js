@@ -490,8 +490,8 @@ function openEditor(id, isTemplate, liveWorkout = null) {
         document.getElementById('delete-btn').style.display = 'block';
         document.getElementById('export-btn').style.display = 'block';
     }
-    renderEditorExercises();
     initWorkoutSettingsFields(liveWorkout || (id === null ? null : (editingIsTemplate ? DB.templates.find(x => x.id === id) : DB.workouts.find(x => x.id === id))));
+    renderEditorExercises();
     updateEditorWorkoutSettingsMode();
     ftRefreshScopeUI();
     showScreen('screen-editor');
@@ -645,6 +645,7 @@ function ftScopeOptions(key,value) {
         if(typeof value==='string'&&!vals.some(v=>v[0]===value))vals.push([value,'Сохранённый голос']);
         return vals;
     }
+    if(key==='progressMode')return [['sets','По подходам'],['exercises','По упражнениям']];
     if(key==='voiceRate')return nums([.8,1,1.3],'×');
     if(key==='alarmSound')return Object.entries(ALARM_SOUNDS).map(([v,o])=>[v,o.name]);
     if(key==='soundMode')return [['beep','Пикать'],['voice','Говорить'],['off','Без звука']];
@@ -661,56 +662,126 @@ function ftScopeOptions(key,value) {
     return [];
 }
 function ftScopeTitle(key) {
-    const names={voiceURI:'Голос',voiceRate:'Скорость речи',alarmSound:'Звук сигнала',soundMode:'Режим звука',announceButtons:'Озвучивать кнопки',confirmFinish:'Подтверждать завершение',wakeLock:'Не гасить экран',roundWeight:'Округлять вес',smartPlateau:'Анализ застоя',smartDecline:'Анализ снижения результата',smartRest:'Рекомендации по отдыху',countdown:'Обратный отсчёт',countdownDuration:'Длительность отсчёта',resetCountdown:'Отсчёт при сбросе',autoStart:'Автоматический запуск',minuteBeep:'Оповещать по интервалам',minuteBeepInterval:'Интервал звука',finalWarnSeconds:'Предупреждение до конца',continuousBeep:'Повторять сигнал окончания',overtimeStopwatch:'Секундомер после окончания',announceExerciseName:'Озвучивать название',announceExerciseGoal:'Озвучивать цель',announceRestName:'Озвучивать название отдыха',announceNumbers:'Озвучивать номера',confirmSkipExercise:'Подтверждать пропуск',smartProgression:'Умная прогрессия',askReps:'Спрашивать повторы',askWeight:'Спрашивать вес',showLastExercise:'Прошлый результат',autoFillReps:'Подставлять прошлые повторы',autoFillWeight:'Подставлять прошлый вес',showStartTime:'Время старта',largeRunControls:'Крупные кнопки',energy_enabled:'Энергосбережение',energy_brightness:'Яркость интерфейса',energy_delay:'Затемнять через',energy_black:'Чёрный фон',energy_motionOff:'Отключать анимацию',energy_wakeTouch:'Восстановление при касании',energy_wakeEnd:'Восстановление по окончании',energy_work:'Упражнение',energy_rest:'Отдых',energy_warmup:'Разминка',energy_water:'Вода',push_enabled:'Push для этого уровня',push_work:'Окончание упражнения',push_rest:'Окончание отдыха',push_warmup:'Окончание разминки',push_water:'Окончание воды',push_warning:'Предупреждение до конца отдыха',push_next:'Следующий подход',push_start:'Начало упражнения',push_pause:'Долгая пауза',push_finish:'Завершение тренировки',push_summary:'Итоги',push_pr:'Рекорд',push_periodic_enabled:'Периодические push',push_periodic_mode:'Режим интервала',push_periodic_interval:'Общий интервал',push_periodic_display:'Показывать',push_overtime_enabled:'Push сверх таймера',push_overtime_interval:'Интервал сверх времени'};
+    const names={progressMode:'Расчёт прогресса',announceWorkoutName:'Озвучивать название тренировки',skipWarmup:'Пропускать разминку при автозапуске',trackPRs:'Личные рекорды',showVolumeStats:'Объём нагрузки',voiceURI:'Голос',voiceRate:'Скорость речи',alarmSound:'Звук сигнала',soundMode:'Режим звука',announceButtons:'Озвучивать кнопки',confirmFinish:'Подтверждать завершение',wakeLock:'Не гасить экран',roundWeight:'Округлять вес',smartPlateau:'Анализ застоя',smartDecline:'Анализ снижения результата',smartRest:'Рекомендации по отдыху',countdown:'Обратный отсчёт',countdownDuration:'Длительность отсчёта',resetCountdown:'Отсчёт при сбросе',autoStart:'Автоматический запуск',minuteBeep:'Оповещать по интервалам',minuteBeepInterval:'Интервал звука',finalWarnSeconds:'Предупреждение до конца',continuousBeep:'Повторять сигнал окончания',overtimeStopwatch:'Секундомер после окончания',announceExerciseName:'Озвучивать название',announceExerciseGoal:'Озвучивать цель',announceRestName:'Озвучивать название отдыха',announceNumbers:'Озвучивать номера',confirmSkipExercise:'Подтверждать пропуск',smartProgression:'Умная прогрессия',askReps:'Спрашивать повторы',askWeight:'Спрашивать вес',showLastExercise:'Прошлый результат',autoFillReps:'Подставлять прошлые повторы',autoFillWeight:'Подставлять прошлый вес',showStartTime:'Время старта',largeRunControls:'Крупные кнопки',energy_enabled:'Энергосбережение',energy_brightness:'Яркость интерфейса',energy_delay:'Затемнять через',energy_black:'Чёрный фон',energy_motionOff:'Отключать анимацию',energy_wakeTouch:'Восстановление при касании',energy_wakeEnd:'Восстановление по окончании',energy_work:'Упражнение',energy_rest:'Отдых',energy_warmup:'Разминка',energy_water:'Вода',push_enabled:'Отправлять push-уведомления',push_work:'Окончание упражнения',push_rest:'Окончание отдыха',push_warmup:'Окончание разминки',push_water:'Окончание воды',push_warning:'Предупреждение до конца отдыха',push_next:'Следующий подход',push_start:'Начало упражнения',push_pause:'Долгая пауза',push_finish:'Завершение тренировки',push_summary:'Итоги',push_pr:'Рекорд',push_periodic_enabled:'Периодические push',push_periodic_mode:'Режим интервала',push_periodic_interval:'Общий интервал',push_periodic_display:'Показывать',push_overtime_enabled:'Push сверх таймера',push_overtime_interval:'Интервал сверх времени'};
     if(names[key])return names[key];
-    if(key.startsWith('push_seconds_'))return key==='push_seconds_pause'?'Через, мин':(['push_seconds_finish','push_seconds_summary','push_seconds_pr'].includes(key)?'Задержка':'За сколько до события');
+    if(key.startsWith('push_seconds_')){
+        const event=key.slice('push_seconds_'.length);
+        return ({work:'До окончания упражнения',rest:'До окончания отдыха',warmup:'До окончания разминки',water:'До окончания времени на воду',warning:'За сколько предупредить',next:'До следующего подхода',start:'До начала упражнения',pause:'После паузы, мин',finish:'Задержка после завершения',summary:'Задержка итогов',pr:'Задержка уведомления о рекорде'})[event]||'Время уведомления';
+    }
     const phase={work:'Упражнение',rest:'Отдых',warmup:'Разминка',water:'Вода'}[key.split('_').at(-1)];
     return key.startsWith('push_periodic_interval_')?'Интервал: '+phase:phase||key;
 }
-function ftScopeGroup(title,body){return '<details class="individual-group"><summary>'+title+'</summary>'+body+'</details>';}
+// One catalog renders all scopes; optional groups inherit until explicitly enabled.
+function ftScopeGroup(title,body,id=''){
+    const key=id||title;
+    let open=false;try{open=localStorage.getItem('ftScopeOpen:'+key)==='1';}catch(e){}
+    return '<details class="individual-group ft-scope-group" data-ft-accordion="'+escapeHtml(key)+'" '+(open?'open':'')+' ontoggle="ftRememberScopeGroup(this)"><summary><span class="ft-scope-heading">'+title+'</span></summary><div class="ft-scope-group-body">'+body+'</div></details>';
+}
+function ftRememberScopeGroup(el){try{localStorage.setItem('ftScopeOpen:'+el.dataset.ftAccordion,el.open?'1':'0');}catch(e){}}
+function ftScopeOwn(scope,index=-1){
+    if(scope==='element')return editorExercises[index]?.individualSettings||{};
+    if(scope==='between')return editorExercises[index]?.restIndividualSettings||{};
+    if(scope.startsWith('phase-')){
+        const [,parent,phase]=scope.split('-'),prefix='phase_'+phase+'_',obj=parent==='quick'?getQuickStartSettings():ftEditorExtra;
+        return Object.fromEntries(Object.entries(obj).filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k.slice(prefix.length),v]));
+    }
+    return scope==='quick'?getQuickStartSettings():ftEditorExtra;
+}
 function ftScopeSelect(scope,key,values,index=-1) {
-    const inherited=scope==='element'||scope==='between'||scope.startsWith('phase-'),value=values[key],opts=ftScopeOptions(key,value);
-    const inheritLabel=scope==='between'?'Как в упражнении':scope.startsWith('phase-quick-')?'Как в быстром старте':'Как в тренировке';
+    const value=Object.hasOwn(values,key)?values[key]:ftScopeValue(scope,key,index),opts=ftScopeOptions(key,value);
     if(!opts.length)return '';
-    const option=(v,t)=>'<option value="'+escapeHtml(JSON.stringify(v))+'" '+(Object.hasOwn(values,key)&&value===v?'selected':'')+'>'+escapeHtml(String(t))+'</option>';
-    return '<label class="individual-setting ft-scoped-row" data-ft-scope-key="'+key+'"><span>'+escapeHtml(ftScopeTitle(key))+'</span><select class="select" onchange="ftSetScopeValue(\''+scope+'\','+index+',\''+key+'\',this.value)">'+(inherited?'<option value="inherit" '+(!Object.hasOwn(values,key)?'selected':'')+'>'+inheritLabel+'</option>':'')+opts.map(([v,t])=>option(v,t)).join('')+'</select></label>';
+    const action="ftSetScopeValue('"+scope+"',"+index+",'"+key+"',";
+    const title=escapeHtml(ftScopeTitle(key)),attr=' data-ft-scope-key="'+key+'"';
+    if(key==='finalWarnSeconds'){
+        const id='ft-scope-'+scope+'-'+index+'-'+key;
+        return '<div class="ft-scoped-row"'+attr+'><div class="checkbox-row"><input type="checkbox" id="'+id+'" '+(value>0?'checked':'')+' onchange="'+action+'JSON.stringify(this.checked?5:0))"><label for="'+id+'">'+title+'</label></div><label class="individual-setting" '+(value>0?'':'hidden')+'><span>За сколько секунд</span><select class="select" onchange="'+action+'this.value)">'+opts.filter(([v])=>v>0).map(([v,t])=>'<option value="'+v+'" '+(v===(value||5)?'selected':'')+'>'+t+'</option>').join('')+'</select></label></div>';
+    }
+    if(typeof FTCore.scopeDefaults[key]==='boolean'){
+        const id='ft-scope-'+scope+'-'+index+'-'+key;
+        return '<div class="checkbox-row ft-scoped-row"'+attr+'><input type="checkbox" id="'+id+'" '+(value?'checked':'')+' onchange="'+action+'JSON.stringify(this.checked))"><label for="'+id+'">'+title+'</label></div>';
+    }
+    const option=(v,t)=>'<option value="'+escapeHtml(JSON.stringify(v))+'" '+(value===v?'selected':'')+'>'+escapeHtml(String(t))+'</option>';
+    return '<label class="individual-setting ft-scoped-row"'+attr+'><span>'+title+'</span><select class="select" onchange="'+action+'this.value)">'+opts.map(([v,t])=>option(v,t)).join('')+'</select></label>';
 }
 function ftScopeValue(scope,key,index=-1) {
-    const g=ftScopeGlobals();
+    const g=ftScopeGlobals(),fallback=key==='autoStart'?!!g.defaultAutoStart:(Object.hasOwn(g,key)&&FTCore.scopeValueValid(key,g[key])?g[key]:FTCore.scopeDefaults[key]);
     if(scope.startsWith('phase-')){
         const [,parent,phase]=scope.split('-'),prefs=parent==='quick'?getQuickStartSettings():(editorUsesPersonalSettings?ftEditorExtra:{}),pk='phase_'+phase+'_'+key;
         return Object.hasOwn(prefs,pk)?prefs[pk]:ftScopeValue(parent,key);
     }
     if(scope==='between'){const el=editorExercises[index],base=ftScopeValue('phase-workout-rest',key);return FTCore.elementSetting({individualSettings:el?.restIndividualSettings},key,FTCore.elementSetting(el,key,base));}
-    if(scope==='quick'){const q=getQuickStartSettings();return Object.hasOwn(q,key)?q[key]:g[key];}
-    const ids={countdown:'workout-countdown',resetCountdown:'workout-reset-countdown',minuteBeep:'workout-minute-beep',announceNumbers:'workout-announce-numbers',announceExerciseName:'workout-announce-exercise-name',announceExerciseGoal:'workout-announce-exercise-goal',announceRestName:'workout-announce-rest-name',continuousBeep:'workout-continuous-beep',overtimeStopwatch:'workout-overtime-stopwatch',autoStart:'auto-start',askReps:'workout-ask-reps',askWeight:'workout-ask-weight',showLastExercise:'workout-show-last-exercise',autoFillReps:'workout-auto-fill-reps',autoFillWeight:'workout-auto-fill-weight',largeRunControls:'workout-large-run-controls',confirmSkipExercise:'workout-confirm-skip',smartProgression:'workout-smart-progression',showStartTime:'workout-show-start-time'};
-    const ctrl=editorUsesPersonalSettings&&ids[key]?document.getElementById(ids[key]):null;
-    let base=ctrl?ctrl.checked:editorUsesPersonalSettings&&Object.hasOwn(ftEditorExtra,key)?ftEditorExtra[key]:g[key]??FTCore.scopeDefaults[key];
-    if(key==='soundMode'&&editorUsesPersonalSettings)base=document.getElementById('workout-sound-mode')?.value||g[key];
+    if(scope==='quick'){const q=getQuickStartSettings();return Object.hasOwn(q,key)?q[key]:fallback;}
     if(scope==='element'){
-        const el=editorExercises[index],phase=el?.kind==='warmup'?'warmup':el?.kind==='rest'?(el.restType==='water'?'water':'rest'):'work',pk='phase_'+phase+'_'+key;
-        if(editorUsesPersonalSettings&&Object.hasOwn(ftEditorExtra,pk))base=ftEditorExtra[pk];
-        return FTCore.elementSetting(el,key,base);
+        const el=editorExercises[index],phase=el?.kind==='warmup'?'warmup':el?.kind==='rest'?(el.restType==='water'?'water':'rest'):'work';
+        return FTCore.elementSetting(el,key,ftScopeValue('phase-workout-'+phase,key));
     }
-    return base;
+    return editorUsesPersonalSettings&&Object.hasOwn(ftEditorExtra,key)?ftEditorExtra[key]:fallback;
+}
+function ftScopeCategories(scope,stage){
+    const base=scope==='workout'||scope==='quick',phase=scope.startsWith('phase-')?scope.split('-')[2]:null,exercise=scope==='element'&&stage?.kind==='exercise';
+    const work=base||exercise||phase==='work',rest=base||exercise||scope==='between'||phase==='rest'||(stage?.kind==='rest'&&stage.restType!=='water');
+    const phases=base?['work','rest','warmup','water']:scope==='between'?['rest']:exercise?['work','rest']:[phase||(stage?.kind==='warmup'?'warmup':stage?.restType==='water'?'water':'rest')];
+    const types=[...phases,...(rest?['warning','next']:[]),...(work?['start']:[]),'pause',...(base?['finish','summary','pr']:[])];
+    const groups=[
+      ['management','🏋️ Управление тренировкой',['wakeLock','largeRunControls','showStartTime',...(base||exercise?['confirmSkipExercise','confirmFinish']:[]),...(base?['progressMode']:[])]],
+      ['timers','⏱ Таймеры и автозапуск',['autoStart',...(work?['countdown','countdownDuration','resetCountdown']:[]),...(base?['skipWarmup']:[]),'overtimeStopwatch','finalWarnSeconds']],
+      ['sound','🔊 Звук и голос',['soundMode','voiceURI','voiceRate','alarmSound','announceButtons',...(base?['announceWorkoutName']:[]),...(work?['announceExerciseName','announceExerciseGoal','announceNumbers']:[]),...(base||rest||!work?['announceRestName']:[]),'minuteBeep','minuteBeepInterval','continuousBeep']],
+      ['reps','⚖️ Повторы и вес',base||exercise?['askReps','askWeight','showLastExercise','autoFillReps','autoFillWeight','roundWeight']:[]],
+      ['progress','📈 Прогрессия и анализ',base||exercise?['smartProgression','smartPlateau','smartDecline','smartRest']:[]],
+      ['stats','📊 Статистика и результаты',base?['trackPRs','showVolumeStats']:[]],
+      ['energy','🌙 Энергосбережение',['energy_enabled','energy_brightness','energy_delay','energy_black','energy_motionOff','energy_wakeTouch','energy_wakeEnd',...(base?phases.map(k=>'energy_'+k):[])]],
+      ['push','🔔 Push-уведомления',['push_enabled',...types.flatMap(k=>['push_'+k,'push_seconds_'+k]),'push_periodic_enabled','push_periodic_mode','push_periodic_interval','push_periodic_display',...phases.flatMap(k=>['push_periodic_phase_'+k,'push_periodic_interval_'+k]),'push_overtime_enabled','push_overtime_interval',...phases.filter(k=>k!=='warmup').map(k=>'push_overtime_phase_'+k)]]
+    ];
+    // Phase settings use only the supported stage catalog. Preserve legacy exceptions in the relevant group.
+    return groups.map(([id,title,keys])=>[id,title,keys.filter(k=>!phase||FTCore.phaseKeys.includes(k))]).filter(g=>g[2].length);
+}
+function ftRenderScopeCategory(scope,values,index,id,title,keys){
+    const inherited=scope!=='quick'&&scope!=='workout',active=keys.some(k=>Object.hasOwn(values,k));
+    const keylist=keys.join(','),row=k=>ftScopeSelect(scope,k,values,index);
+    let controls=keys.map(row).join('');
+    if(id==='push'){
+        const events=keys.filter(k=>!k.startsWith('push_periodic_')&&!k.startsWith('push_overtime_')&&k!=='push_enabled');
+        controls=row('push_enabled')+'<div class="ft-push-events" data-ft-push-section>'+ftScopeGroup('События и предупреждения',events.map(row).join(''),scope+':push-events')+ftScopeGroup('Периодические уведомления',keys.filter(k=>k.startsWith('push_periodic_')).map(row).join(''),scope+':push-periodic')+ftScopeGroup('После окончания таймера',keys.filter(k=>k.startsWith('push_overtime_')).map(row).join(''),scope+':push-overtime')+'</div>';
+    }
+    const source=scope==='between'?'параметры упражнения и отдыха':scope.startsWith('phase-quick-')?'настройки быстрого старта':'настройки тренировки';
+    const toggle=inherited?`<label class="checkbox-row ft-override-toggle"><input type="checkbox" ${active?'checked':''} onchange="ftToggleScopeGroup(this,'${scope}',${index},'${keylist}')"><span>Индивидуальные настройки<span class="hint">Без галочки — ${source}</span></span></label>`:'';
+    const status=inherited?'<span class="ft-scope-status">'+(active?'Свои':'Общие')+'</span>':'';
+    return ftScopeGroup(title+status,'<div data-ft-scope-category="'+id+'" data-ft-keys="'+keylist+'">'+toggle+'<div class="ft-scope-controls" '+(inherited&&!active?'hidden':'')+'>'+controls+'</div></div>',scope+':'+id);
 }
 function ftScopeExtraMarkup(scope,values,index=-1,stage=null) {
-    const row=k=>ftScopeSelect(scope,k,values,index), rows=keys=>keys.map(row).join('');
-    const phases=scope==='between'?['rest']:scope!=='element'?['work','rest','warmup','water']:stage.kind==='exercise'?['work','rest']:stage.kind==='warmup'?['warmup']:[stage.restType==='water'?'water':'rest'];
-    const types=[...phases,...(phases.includes('rest')?['warning','next']:[]),...(phases.includes('work')?['start']:[]),'pause',...(['element','between'].includes(scope)?[]:['finish','summary','pr'])];
-    let html='';
-    if(scope==='workout')html+=ftScopeGroup('Дополнительные звуки и голос',rows(['voiceURI','voiceRate','alarmSound','announceButtons']))+ftScopeGroup('Дополнительное управление',rows(['wakeLock','roundWeight','confirmFinish','smartPlateau','smartDecline','smartRest']));
-    if(scope==='quick')html+=ftScopeGroup('Дополнительное управление',rows(['confirmFinish','smartPlateau','smartDecline','smartRest']));
-    html+=ftScopeGroup('Энергосбережение',rows(['energy_enabled','energy_brightness','energy_delay','energy_black','energy_motionOff','energy_wakeTouch','energy_wakeEnd',...(['element','between'].includes(scope)?[]:phases.map(k=>'energy_'+k))]));
-    html+=ftScopeGroup('Push-уведомления', '<p class="setting-note">Подключение сервера общее. Правила отправки для этого уровня отдельные.</p>'+row('push_enabled')+types.map(k=>row('push_'+k)+row('push_seconds_'+k)).join('')+
-        ftScopeGroup('Периодические push',rows(['push_periodic_enabled','push_periodic_mode','push_periodic_interval','push_periodic_display',...phases.flatMap(k=>['push_periodic_phase_'+k,'push_periodic_interval_'+k])]))+
-        ftScopeGroup('Push сверх таймера',rows(['push_overtime_enabled','push_overtime_interval',...phases.filter(k=>k!=='warmup').map(k=>'push_overtime_phase_'+k)])));
-    const stageProfiles=scope==='quick'||scope==='workout'?ftScopeGroup('Отдельные параметры этапов', ['work','rest','warmup','water'].map(phase=>{
+    const categories=ftScopeCategories(scope,stage);
+    // Keep previously saved stage overrides accessible even when normally not relevant.
+    if(scope.startsWith('phase-'))for(const k of Object.keys(values)){
+        if(!FTCore.phaseKeys.includes(k)||categories.some(g=>g[2].includes(k)))continue;
+        const id=k.startsWith('announce')?'sound':'timers',group=categories.find(g=>g[0]===id);if(group)group[2].push(k);
+    }
+    const html=categories.map(([id,title,keys])=>ftRenderScopeCategory(scope,values,index,id,title,keys)).join('');
+    const stageProfiles=scope==='quick'||scope==='workout'?ftScopeGroup('🎛️ Отдельные параметры этапов','<p class="setting-note">Настройте только нужный этап. Без индивидуальных параметров действует профиль выше.</p>'+['work','rest','warmup','water'].map(phase=>{
         const prefix='phase_'+phase+'_',phaseValues=Object.fromEntries(Object.entries(values).filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k.slice(prefix.length),v]));
-        const label={work:'Упражнение',rest:'Отдых',warmup:'Разминка',water:'Вода'}[phase];
-        return '<div class="ft-scope-fields" data-ft-scope="phase-'+scope+'-'+phase+'" data-ft-scope-index="-1">'+ftScopeGroup(label,FTCore.phaseKeys.filter(k=>phase==='work'||!['countdown','countdownDuration','resetCountdown','announceExerciseName','announceExerciseGoal','announceNumbers'].includes(k)).map(k=>ftScopeSelect('phase-'+scope+'-'+phase,k,phaseValues)).join(''))+'</div>';
-    }).join('')):'';
+        const label={work:'💪 Упражнение',rest:'🌊 Отдых',warmup:'🔥 Разминка',water:'💧 Вода'}[phase];
+        return ftScopeGroup(label,ftScopeExtraMarkup('phase-'+scope+'-'+phase,phaseValues),scope+':stage:'+phase);
+    }).join(''),scope+':stages'):'';
     return '<div class="ft-scope-fields" data-ft-scope="'+scope+'" data-ft-scope-index="'+index+'">'+html+'</div>'+stageProfiles;
+}
+function ftScopeGroupWrite(scope,index,keys,enabled){
+    if(['element','between'].includes(scope)&&typeof liveEditor!=='undefined'&&liveEditor&&index<liveEditor.session.index)return;
+    const values=enabled?Object.fromEntries(keys.map(k=>[k,ftScopeValue(scope,k,index)])):{};
+    let obj, prefix='',el,field;
+    if(scope==='element'||scope==='between'){
+        el=editorExercises[index];if(!el)return;field=scope==='element'?'individualSettings':'restIndividualSettings';obj=el[field]||{};
+    }else if(scope.startsWith('phase-')){
+        const [,parent,phase]=scope.split('-');prefix='phase_'+phase+'_';obj=parent==='quick'?getQuickStartSettings():ftEditorExtra;
+    }else return;
+    for(const k of keys){
+        if(!enabled)delete obj[prefix+k];
+        else if((el?FTCore.validElementSetting(k,values[k]):FTCore.scopeValueValid(prefix+k,values[k])))obj[prefix+k]=values[k];
+    }
+    if(el){if(Object.keys(obj).length)el[field]=obj;else delete el[field];}
+    if(scope.startsWith('phase-quick-')){obj.profile='custom';saveQuickStartSettings();ftQuickProfileChanged();}
+    ftRefreshScopeUI();
+}
+function ftToggleScopeGroup(input,scope,index,keylist){
+    ftScopeGroupWrite(scope,index,keylist.split(','),input.checked);
 }
 function ftSetScopeValue(scope,index,key,raw){
     if(['element','between'].includes(scope)&&typeof liveEditor!=='undefined'&&liveEditor&&index<liveEditor.session.index)return;
@@ -724,44 +795,54 @@ function ftSetScopeValue(scope,index,key,raw){
         if(raw==='inherit'){if(parent==='quick'){const q=getQuickStartSettings();delete q[pk];q.profile='custom';saveQuickStartSettings();}else delete ftEditorExtra[pk];}
         else {let v;try{v=JSON.parse(raw);}catch{return;}if(!FTCore.scopeValueValid(pk,v))return;if(parent==='quick')updateQuickStartSetting(pk,v);else ftEditorExtra[pk]=v;}
     }else {let v;try{v=JSON.parse(raw);}catch{return;}if(!FTCore.scopeValueValid(key,v))return;
-        if(scope==='quick')updateQuickStartSetting(key,v);else ftEditorExtra[key]=v;}
+        if(scope==='quick')updateQuickStartSetting(key,v);else {ftEditorExtra[key]=v;if(key==='smartProgression'){const ctrl=document.getElementById('workout-smart-progression');if(ctrl)ctrl.checked=v;}}}
     ftRefreshScopeUI();
 }
 function ftRefreshScopeUI(){
     document.querySelectorAll('.ft-scope-fields,.ft-element-scope').forEach(box=>{
         const scope=box.dataset.ftScope,idx=Number(box.dataset.ftScopeIndex),get=k=>ftScopeValue(scope,k,idx);
-        const mode=get('soundMode');
+        const mode=get('soundMode'),own=ftScopeOwn(scope,idx),locked=['element','between'].includes(scope)&&typeof liveEditor!=='undefined'&&liveEditor&&idx<liveEditor.session.index;
+        box.querySelectorAll('[data-ft-scope-category]').forEach(cat=>{
+            if(cat.closest('.ft-scope-fields')!==box)return;
+            const toggle=cat.querySelector('.ft-override-toggle input'),controls=cat.querySelector('.ft-scope-controls');
+            if(toggle){const active=cat.dataset.ftKeys.split(',').some(k=>Object.hasOwn(own,k));toggle.checked=active;toggle.disabled=locked;controls.hidden=!active;const status=cat.closest('details').querySelector('.ft-scope-status');if(status)status.textContent=active?'Свои':'Общие';}
+        });
+        box.querySelectorAll('[data-ft-push-section]').forEach(section=>{section.hidden=!get('push_enabled');});
         box.querySelectorAll(':scope > details .ft-scoped-row').forEach(row=>{
             if(row.closest('.ft-scope-fields,.ft-element-scope')!==box)return;
             const key=row.dataset.ftScopeKey;
             let visible=true;
-            if(['voiceURI','voiceRate','announceButtons','announceExerciseName','announceExerciseGoal','announceRestName','announceNumbers'].includes(key))visible=mode==='voice';
+            if(['voiceURI','voiceRate','announceButtons','announceWorkoutName','announceExerciseName','announceExerciseGoal','announceRestName','announceNumbers'].includes(key))visible=mode==='voice';
             if(key==='alarmSound')visible=mode==='beep';
             if(key==='countdownDuration')visible=!!(get('countdown')||get('resetCountdown'));
             if(key==='minuteBeepInterval')visible=!!get('minuteBeep');
+            if(['minuteBeep','minuteBeepInterval','continuousBeep'].includes(key)&&mode==='off')visible=false;
             if(key.startsWith('energy_')&&key!=='energy_enabled')visible=!!get('energy_enabled');
             if(key.startsWith('push_seconds_'))visible=!!get('push_'+key.slice('push_seconds_'.length));
             if(key.startsWith('push_periodic_')&&key!=='push_periodic_enabled')visible=!!get('push_periodic_enabled')&&(key!=='push_periodic_interval'||get('push_periodic_mode')!=='sound')&&(!key.startsWith('push_periodic_interval_')||!!get('push_periodic_phase_'+key.slice('push_periodic_interval_'.length)));
             if(key.startsWith('push_overtime_')&&key!=='push_overtime_enabled')visible=!!get('push_overtime_enabled');
             if(key.startsWith('push_')&&key!=='push_enabled'&&!get('push_enabled'))visible=false;
-            row.hidden=!visible;const select=row.querySelector('select');if(select)select.disabled=!visible||(['element','between'].includes(scope)&&typeof liveEditor!=='undefined'&&liveEditor&&idx<liveEditor.session.index);
+            row.hidden=!visible;
+            if(key==='finalWarnSeconds'){
+                const value=get(key),check=row.querySelector('input'),select=row.querySelector('select'),disabled=!visible||locked||!!row.closest('.ft-scope-controls[hidden]');
+                check.checked=value>0;check.disabled=disabled;select.value=String(value||5);select.disabled=disabled||!value;select.parentElement.hidden=!value;
+                return;
+            }
+            const ctrl=row.querySelector('select,input');if(ctrl){
+                const value=get(key);ctrl.disabled=!visible||locked||!!row.closest('.ft-scope-controls[hidden]');
+                if(ctrl.type==='checkbox')ctrl.checked=!!value;else {const val=JSON.stringify(value);if(!Array.from(ctrl.options).some(o=>o.value===val)){const opt=ftScopeOptions(key,value).find(([v])=>v===value);if(opt)ctrl.add(new Option(opt[1],val));}ctrl.value=val;}
+            }
         });
     });
 }
 function ftRenderEditorExtras(w){
     try{refreshVoices();}catch(e){}
-    ftEditorExtra=FTCore.scopeSnapshot(ftScopeGlobals(),w?.settings||{});
+    ftEditorExtra=FTCore.scopeSnapshot(ftScopeGlobals(),{...(w?.settings||{}),autoStart:w?.autoStart??!!DB.settings.defaultAutoStart});
     const root=document.getElementById('workout-scope-extra');if(root)root.innerHTML=ftScopeExtraMarkup('workout',ftEditorExtra);
     ftRefreshScopeUI();
 }
 function renderIndividualSettings(i,el) {
-    const values=el.individualSettings||{},row=k=>ftScopeSelect('element',k,values,i),rows=keys=>keys.map(row).join('');
-    const exercise=el.kind==='exercise',timed=el.type==='timer'||(el.type==='sets'&&el.setMode==='time')||(!exercise&&el.duration>0);
-    return '<details class="individual-settings"><summary>Дополнительные настройки</summary><div class="ft-element-scope" data-ft-scope="element" data-ft-scope-index="'+i+'">'+
-        ftScopeGroup('Подготовка',rows([...(exercise?['countdown','countdownDuration','resetCountdown']:[]),'autoStart']))+
-        ftScopeGroup('Звук и время',rows(['soundMode','voiceURI','voiceRate','alarmSound','announceButtons',...(exercise?['announceExerciseName','announceExerciseGoal','announceNumbers']:['announceRestName']),'minuteBeep','minuteBeepInterval',...(timed||exercise?['finalWarnSeconds','continuousBeep','overtimeStopwatch']:[])]))+
-        ftScopeGroup('Управление',rows(['wakeLock','largeRunControls','showStartTime',...(exercise?['confirmSkipExercise','confirmFinish','askReps','askWeight','showLastExercise','autoFillReps','autoFillWeight','roundWeight','smartProgression','smartPlateau','smartDecline','smartRest']:[])]))+
-        '</div>'+ftScopeExtraMarkup('element',values,i,el)+(exercise&&el.type==='sets'?ftScopeGroup('Отдых между подходами', '<div class="ft-scope-fields" data-ft-scope="between" data-ft-scope-index="'+i+'">'+ftScopeGroup('Звук и управление', ['soundMode','voiceURI','voiceRate','alarmSound','announceButtons','minuteBeep','minuteBeepInterval','finalWarnSeconds','continuousBeep','overtimeStopwatch','wakeLock','largeRunControls','showStartTime'].map(k=>ftScopeSelect('between',k,el.restIndividualSettings||{},i)).join(''))+'</div>'+ftScopeExtraMarkup('between',el.restIndividualSettings||{},i,el)):'')+'<button type="button" class="btn ghost" onclick="delete editorExercises['+i+'].individualSettings;delete editorExercises['+i+'].restIndividualSettings;this.closest(\'details\').querySelectorAll(\'select\').forEach(s=>s.value=\'inherit\');ftRefreshScopeUI()">Как в тренировке</button></details>';
+    return '<details class="individual-settings"><summary>Дополнительные настройки</summary><p class="setting-note">Включайте только нужные группы. Остальные наследуют параметры тренировки.</p>'+ftScopeExtraMarkup('element',el.individualSettings||{},i,el)+(el.kind==='exercise'&&el.type==='sets'?ftScopeGroup('🌊 Отдых между подходами','<p class="setting-note">Только отдых между подходами этого упражнения.</p>'+ftScopeExtraMarkup('between',el.restIndividualSettings||{},i,el),'element:between'):'')+'</details>';
 }
 function ftOpenIndividualSettings(panel,i) {
     if(!panel.open||panel.dataset.loaded==='1'||!editorExercises[i])return;
@@ -799,7 +880,7 @@ function renderEditorExercises() {
             if (exType === 'sets') {
                 body += `<div class="type-row"><label>В подходе:</label><select class="select" onchange="updateElement(${i}, 'setMode', this.value); renderEditorExercises();" style="flex:1;"><option value="reps" ${(el.setMode||'reps') === 'reps' ? 'selected' : ''}>🔢 Повторы</option><option value="time" ${el.setMode === 'time' ? 'selected' : ''}>⏱ Время</option></select>${(el.setMode||'reps') === 'reps' ? `<input type="number" value="${el.targetReps || 10}" min="1" step="1" onchange="updateElement(${i}, 'targetReps', parseInt(this.value)||10);"><span style="color:var(--muted); font-size:0.85rem;">повт.</span>` : `<input type="number" value="${el.setDuration || 45}" min="5" step="5" onchange="updateElement(${i}, 'setDuration', Math.max(5, parseInt(this.value)||45));"><span style="color:var(--muted); font-size:0.85rem;">сек</span>`}</div><div class="rest-row"><label>Отдых между:</label><input type="number" value="${el.restBetweenSets ?? 60}" min="0" step="5" onchange="updateElement(${i}, 'restBetweenSets', parseInt(this.value)||0);" style="width:70px; margin:0; padding:8px;"><span style="color:var(--muted); font-size:0.85rem;">сек</span></div>`;
             }
-            if (document.getElementById('workout-smart-progression')?.checked && (exType==='reps'||timedReps(el)||(exType==='sets'&&el.setMode!=='time'))) { const n=suggestExerciseReps(el); if(n!=null) body+=`<button type="button" class="btn ghost" onclick="event.stopPropagation();applySuggestedReps(${i})">📈 Предложение: ${n} повт.</button>`; }
+            if (ftScopeValue('element','smartProgression',i) && (exType==='reps'||timedReps(el)||(exType==='sets'&&el.setMode!=='time'))) { const n=suggestExerciseReps(el); if(n!=null) body+=`<button type="button" class="btn ghost" onclick="event.stopPropagation();applySuggestedReps(${i})">📈 Предложение: ${n} повт.</button>`; }
             body += `<div class="notes-row"><label>📝</label><textarea class="input" placeholder="Постоянная заметка" onchange="updateElement(${i}, 'notes', this.value)" style="margin:0;">${escapeHtml(el.notes || '')}</textarea></div>`;
         }
         return `<div class="exercise-block ${extraClass} ${isCollapsed ? 'collapsed' : ''}" onclick="onExerciseBlockClick(event, ${i})" data-editor-index="${i}">${header}<div class="exercise-body">${body}${ftIndividualSettingsShell(i)}</div></div>`;
@@ -898,43 +979,8 @@ async function saveWorkout() {
         let autoStart = !!DB.settings.defaultAutoStart;
         let settings = {};
         if (editorUsesPersonalSettings) {
-            autoStart = !!document.getElementById('auto-start').checked;
-            settings = {
-                ...ftEditorExtra,
-                autoStart,
-                progressMode: document.getElementById('workout-progress-mode').value==='inherit'?DB.settings.progressMode:document.getElementById('workout-progress-mode').value,
-                countdown: document.getElementById('workout-countdown').checked,
-                resetCountdown: document.getElementById('workout-reset-countdown').checked, smartProgression: document.getElementById('workout-smart-progression').checked,
-                countdownDuration: parseInt(document.getElementById('workout-countdown-duration').value) || 3,
-                minuteBeep: document.getElementById('workout-minute-beep').checked,
-                minuteBeepInterval: parseInt(document.getElementById('workout-minute-beep-interval').value) || 60,
-                soundMode: document.getElementById('workout-sound-mode').value,
-                announceNumbers: document.getElementById('workout-announce-numbers').checked,
-                announceWorkoutName: document.getElementById('workout-announce-workout-name').checked,
-                announceExerciseName: document.getElementById('workout-announce-exercise-name') ? document.getElementById('workout-announce-exercise-name').checked : true,
-                announceExerciseGoal: document.getElementById('workout-announce-exercise-goal') ? document.getElementById('workout-announce-exercise-goal').checked : true,
-                announceRestName: document.getElementById('workout-announce-rest-name') ? document.getElementById('workout-announce-rest-name').checked : true,
-                continuousBeep: document.getElementById('workout-continuous-beep').checked,
-                overtimeStopwatch: document.getElementById('workout-overtime-stopwatch') ? document.getElementById('workout-overtime-stopwatch').checked : !!DB.settings.overtimeStopwatch,
-                finalWarnSeconds: (function(){
-                    const en = document.getElementById('workout-final-warn');
-                    if (en && !en.checked) return 0;
-                    const el = document.getElementById('workout-final-warn-seconds');
-                    const n = el ? parseInt(el.value, 10) : 5;
-                    return [5,10,15,20,30].includes(n) ? n : 5;
-                })(),
-                askReps: document.getElementById('workout-ask-reps').checked,
-                askWeight: document.getElementById('workout-ask-weight') ? document.getElementById('workout-ask-weight').checked : false,
-                showLastExercise: document.getElementById('workout-show-last-exercise') ? document.getElementById('workout-show-last-exercise').checked : (DB.settings.showLastExercise !== false),
-                autoFillWeight: document.getElementById('workout-auto-fill-weight') ? document.getElementById('workout-auto-fill-weight').checked : (DB.settings.autoFillWeight !== false),
-                autoFillReps: document.getElementById('workout-auto-fill-reps') ? document.getElementById('workout-auto-fill-reps').checked : (DB.settings.autoFillReps !== false),
-                trackPRs: document.getElementById('workout-track-prs') ? document.getElementById('workout-track-prs').checked : (DB.settings.trackPRs !== false),
-                                showVolumeStats: document.getElementById('workout-show-volume-stats') ? document.getElementById('workout-show-volume-stats').checked : (DB.settings.showVolumeStats !== false),
-                largeRunControls: document.getElementById('workout-large-run-controls') ? document.getElementById('workout-large-run-controls').checked : !!DB.settings.largeRunControls,
-                confirmSkipExercise: document.getElementById('workout-confirm-skip') ? document.getElementById('workout-confirm-skip').checked : !!DB.settings.confirmSkipExercise,
-                skipWarmup: document.getElementById('workout-skip-warmup').checked,
-                showStartTime: document.getElementById('workout-show-start-time') ? document.getElementById('workout-show-start-time').checked : !!DB.settings.showStartTime
-            };
+            autoStart = !!ftEditorExtra.autoStart;
+            settings = {...ftEditorExtra,autoStart};
         }
         FTCore.ensureExerciseIds(editorExercises, newExerciseId);
         const data = { name, autoStart, exercises: editorExercises, usePersonalSettings: !!editorUsesPersonalSettings, settings };
