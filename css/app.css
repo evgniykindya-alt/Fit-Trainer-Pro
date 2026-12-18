@@ -3552,7 +3552,12 @@ body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.
 .ft-circuit-scope>label{font-size:.8rem;color:var(--muted)}
 .ft-circuit-scope>.select{width:100%;margin:0;min-width:0}
 .ft-circuit-hint{color:var(--muted);font-size:.75rem;line-height:1.35}
-.ft-circuit-rest-title{font-size:.92rem;font-weight:700;color:var(--muted)}
+.ft-circuit-rest-title{font-size:.92rem;font-weight:700;color:var(--text);justify-content:flex-start;gap:8px}
+.ft-circuit-rest-title>span{min-width:0;overflow-wrap:anywhere}
+.exercise-body .ft-set-rest-row{flex-wrap:wrap;gap:8px;padding-bottom:4px}
+.exercise-body .ft-set-rest-row>label{white-space:normal;flex:1 1 105px;min-width:0}
+.exercise-body .ft-set-goal-toggle{margin-top:12px;clear:both}
+.exercise-body .ft-set-goal-toggle>label{min-width:0;overflow-wrap:break-word}
 .ft-circuit-rest>.rest-row{flex-wrap:wrap}
 .ft-circuit-rest>.rest-row .select{min-width:105px}
 .ft-circuit-content>.btn{margin:0}
