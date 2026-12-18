@@ -681,7 +681,12 @@ body.light .sound-section > .editor-settings-card .editor-subrow {
 .next-exercise-name { font-size: 1.2rem; font-weight: 700; color: var(--accent); line-height: 1.25; word-break: break-word; }
 .progress-bar { height: 4px; background: var(--card-2); border-radius: 2px; overflow: hidden; margin: 10px 0; }
 .progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width 0.3s; border-radius: 2px; }
-.rest-buttons { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+/* Shared gap for main workout controls; the previous work/rest gaps were 8/18px. */
+#screen-run { --run-action-gap: 13px; }
+.run-stage-actions { display: flex; flex-direction: column; gap: var(--run-action-gap); margin-top: 10px; }
+.run-stage-actions > .btn { margin: 0; }
+/* Preserve the spacing from the preceding rest information card. */
+.run-stage-actions.rest-buttons { margin-top: 26px; }
 .rest-adjust { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
 .empty-state { text-align: center; color: var(--muted); padding: 48px 20px; font-size: 0.95rem; }
 .empty-state .icon { font-size: 3rem; display: block; margin-bottom: 12px; opacity: 0.6; }
@@ -3234,6 +3239,15 @@ button.home-plan-name {background:none;border:0;padding:0;text-align:left;color:
 #screen-run .timer-ring-wrap.countdown-wrap{width:220px;height:220px}
 #screen-run .timer-ring-wrap:not(.countdown-wrap) .big-timer{font-size:3.2rem;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.055em;font-weight:600;inset:24% 0 0;padding:0;box-sizing:border-box}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run :is(#work-timer,#warmup-timer,#rest-timer){inset:24% 0 0;padding:0;font-size:3.2rem;line-height:1}
+/* Classic has no illustration in the ring: put the time at its true center.
+   Keep the shared rest/water clock and the warmup clock at the same size. */
+body[data-appearance="original"] #screen-run :is(#work-timer,#warmup-timer,#rest-timer){
+    inset:0;
+    padding:0;
+    font-size:min(4rem,var(--classic-clock-fit,68px));
+    white-space:nowrap;
+}
+
 
 /* 1.2.160: alternating side bends and coordinated overhead arm raises. */
 #phase-warmup .warmup-bend{animation:ftWarmBend160 8s ease-in-out infinite}
