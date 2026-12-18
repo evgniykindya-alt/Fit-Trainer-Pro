@@ -3590,3 +3590,18 @@ body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.
 .ft-run-circuit{font-weight:800;text-align:center;color:var(--accent);font-size:.92rem;margin:5px 0 7px;letter-spacing:.03em}
 .ft-run-circuit[hidden]{display:none!important}
 
+
+/* Smart training notice: one headline metric and visibly separated history values. */
+.ft-smart-notice{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;color:var(--text);text-align:center;padding:2px 0 6px}
+.ft-smart-notice-name{font-weight:750;font-size:1.08rem;overflow-wrap:anywhere}
+.ft-smart-notice-key{display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid var(--border);background:var(--card-2);border-radius:var(--r-sm);padding:12px 8px}
+.ft-smart-notice-key strong{font-size:2.25rem;line-height:1.1;color:var(--warn);font-variant-numeric:tabular-nums}
+.ft-smart-notice.decline .ft-smart-notice-key strong{color:var(--danger)}
+.ft-smart-notice-key span,.ft-smart-notice-metric{color:var(--muted);font-size:.86rem}
+.ft-smart-notice-values{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.ft-smart-notice-value{display:flex;flex:1 1 48px;min-width:0;flex-direction:column;justify-content:center;gap:4px;padding:9px 4px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--card-2)}
+.ft-smart-notice-value small{font-size:.67rem;color:var(--muted);overflow-wrap:anywhere}
+.ft-smart-notice-value strong{font-size:1.35rem;color:var(--blue);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.2}
+.ft-smart-notice-value.latest{border-color:var(--primary)}
+.ft-smart-notice-value.latest strong{color:var(--primary)}
+.ft-smart-notice-description{font-size:.93rem;line-height:1.45;padding:3px 4px;overflow-wrap:anywhere}
