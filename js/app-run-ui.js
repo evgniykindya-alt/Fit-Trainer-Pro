@@ -142,7 +142,7 @@ function _updateWorkTimerRing(el, t) {
         setRingProgress('ring-work', pct, isDanger ? 'danger' : 'work');
     }
     const warnAtWork = getFinalWarnSeconds();
-    if (warnAtWork > 0 && remaining > 0 && remaining <= warnAtWork && !runState.timerBeepPlayed && !runState.workPaused && !runState._menuOpen && !(document.hidden&&typeof isVoiceMode==='function'&&isVoiceMode())) {
+    if (warnAtWork > 0 && remaining > 0 && remaining <= warnAtWork && !runState.timerBeepPlayed && !runState.workPaused && !runState._menuOpen && !(document.hidden)) {
         runState.timerBeepPlayed = true;
         announceFinalCount(Math.ceil(remaining));
     }
@@ -166,7 +166,7 @@ function _updateSetTimeRing(el, t) {
         setRingProgress('ring-work', pct, isDanger ? 'danger' : 'work');
     }
     const warnAtSet=getFinalWarnSeconds();
-    if(warnAtSet>0&&remaining>0&&remaining<=warnAtSet&&!runState.workBeepPlayed&&!runState.workPaused&&!runState._menuOpen&&!(document.hidden&&typeof isVoiceMode==='function'&&isVoiceMode())){
+    if(warnAtSet>0&&remaining>0&&remaining<=warnAtSet&&!runState.workBeepPlayed&&!runState.workPaused&&!runState._menuOpen&&!(document.hidden)){
         runState.workBeepPlayed=true;announceFinalCount(Math.ceil(remaining));
     }
     if (remaining <= 0 && !runState.setFinishing && !runState.workPaused && !runState._menuOpen && !finishExerciseInProgress) {
@@ -196,7 +196,7 @@ function _updateRestRing() {
         setRingProgress('ring-rest', rem / dur, isDanger ? 'danger' : 'rest');
     }
     const warnAtRest = getFinalWarnSeconds();
-    if (warnAtRest > 0 && rem > 0 && rem <= warnAtRest && !runState.restBeepPlayed && !runState.restPaused && !runState.restFinished && !runState._menuOpen && !(document.hidden&&typeof isVoiceMode==='function'&&isVoiceMode())) {
+    if (warnAtRest > 0 && rem > 0 && rem <= warnAtRest && !runState.restBeepPlayed && !runState.restPaused && !runState.restFinished && !runState._menuOpen && !(document.hidden)) {
         runState.restBeepPlayed = true;
         announceFinalCount(Math.ceil(rem));
     }
@@ -234,13 +234,13 @@ function updateTimersUI() {
             let trigger = false;
             if (isCountdown) { const prevBucket = Math.ceil(runState.lastBeepTargetTime / interval); const currBucket = Math.ceil(tt / interval); if (currBucket < prevBucket && tt > 0) trigger = true; }
             else { const prevBucket = Math.floor(runState.lastBeepTargetTime / interval); const currBucket = Math.floor(tt / interval); if (currBucket > prevBucket && tt > 0) trigger = true; }
-            const localHidden=typeof FTLocalVoice!=='undefined' && FTLocalVoice.active() && isVoiceMode() && document.hidden;
+            const localHidden=document.hidden && (isVoiceMode()||typeof isBeepMode==='function'&&isBeepMode());
             // Keep the last spoken bucket while hidden so only the latest time is announced on return.
             const finalWarning=isCountdown && getFinalWarnSeconds()>0 && tt<=getFinalWarnSeconds();
             if (trigger && !localHidden && !finalWarning) {
                 if (isVoiceMode() && !runState.isMuted) {
                     const seconds = Math.max(0, Math.round(tt));
-                    speakCritical(formatSpokenElapsed(seconds, isCountdown),true,{seconds,countdown:isCountdown});
+                    speakCritical(formatSpokenElapsed(seconds, isCountdown),true,{seconds,countdown:isCountdown},{periodic:true,previous:runState.lastBeepTargetTime});
                 } else if (!runState.isMuted) playBeep(1000, 0.15);
             }
             if(!localHidden)runState.lastBeepTargetTime = tt;
@@ -280,7 +280,7 @@ function updateTimersUI() {
             if (runState._menuOpen) { if (el) el.style.color = 'var(--warn)'; setRingProgress('ring-warmup', rem/dur, 'paused'); }
             else { if (el) el.style.color = ''; const modernWarning = ['glass','native','fitness'].includes(DB.settings.appearanceStyle) && getFinalWarnSeconds() > 0 && rem > 0 && rem <= getFinalWarnSeconds(); setRingProgress('ring-warmup', rem / dur, runState.warmupPaused ? 'paused' : modernWarning ? 'danger' : 'warmup'); }
             const warnAtWarm = getFinalWarnSeconds();
-            if (warnAtWarm > 0 && rem > 0 && rem <= warnAtWarm && !runState.warmupBeepPlayed && !runState.warmupPaused && !runState._menuOpen && !(document.hidden&&typeof isVoiceMode==='function'&&isVoiceMode())) { runState.warmupBeepPlayed = true; announceFinalCount(Math.ceil(rem)); }
+            if (warnAtWarm > 0 && rem > 0 && rem <= warnAtWarm && !runState.warmupBeepPlayed && !runState.warmupPaused && !runState._menuOpen && !(document.hidden)) { runState.warmupBeepPlayed = true; announceFinalCount(Math.ceil(rem)); }
             if (rem === 0 && !runState.warmupFinished && !runState.warmupPaused && !runState._menuOpen) onWarmupFinished();
             hideRingDot('dot-warmup', 'ring-warmup');
         }

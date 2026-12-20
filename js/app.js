@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.207';
+const APP_VERSION = '1.2.208';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -630,6 +630,7 @@ if (typeof document !== 'undefined') {
     window.addEventListener('pagehide', () => { ftSuspendRunVoice(); if (runState && runState.phase !== 'finish') saveRunState(); });
     document.addEventListener('freeze', () => { ftSuspendRunVoice(); if (runState && runState.phase !== 'finish') saveRunState(); });
     window.addEventListener('pageshow', ftResumeRunVoice);
+    document.addEventListener('resume', ftResumeRunVoice);
     window.addEventListener('focus', ftResumeRunVoice);
 }
 /* @ft-block b060 */
@@ -849,10 +850,12 @@ document.addEventListener('touchstart', unlockAudio, { capture: true, passive: t
 function ftSuspendRunVoice() {
     if (hiddenAt) return;
     hiddenAt = Date.now();
-    if (runState && isVoiceMode()) {
+    if(typeof audioRecovery!=='undefined')audioRecovery=null;
+    if (runState && (isVoiceMode()||typeof isBeepMode==='function'&&isBeepMode())) {
         const phase=runState.phase,flag=phase==='work'?'timerFinished':phase+'Finished';
         ftVoiceHiddenStage={session:runState,index:runState.index,set:runState.currentSet,phase,flag,finished:!!runState[flag]};
         if(typeof suspendNativeWarning==='function')suspendNativeWarning();
+        if(typeof suspendIntervalSpeech==='function')suspendIntervalSpeech();
         const pending=typeof beginCurrentElementFlow==='function'&&beginCurrentElementFlow.pendingTitle;
         if(pending?.session===runState){pending.interrupt();try{speechSynthesis.cancel();}catch(e){}}
         if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.active()){if(FTLocalVoice.suspend)FTLocalVoice.suspend();else FTLocalVoice.stop();try{speechSynthesis.cancel();}catch(e){}}
@@ -867,10 +870,12 @@ function ftResumeRunVoice() {
     const sameStage=previousVoiceStage && runState===previousVoiceStage.session && runState.index===previousVoiceStage.index && runState.currentSet===previousVoiceStage.set && runState.phase===previousVoiceStage.phase;
     const finishedVoiceStage=sameStage && !previousVoiceStage.finished && !!runState[previousVoiceStage.flag];
     // Reconnect audio only; the periodic timer decides whether an interval was missed.
-    if(runState && isVoiceMode() && !runState.isMuted){
+    if(runState && (isVoiceMode()||typeof isBeepMode==='function'&&isBeepMode()) && !runState.isMuted){
+        if(typeof audioLog==='function')audioLog('возврат, интервал '+(getEffectiveSetting('minuteBeep')?(getEffectiveSetting('minuteBeepInterval')||60)+' с':'выкл'));
         if(typeof wakeRunAudio==='function')wakeRunAudio(hiddenMs);else unlockAudio();
         try{if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.active()) FTLocalVoice.foreground(hiddenMs);}catch(e){}
     }
+    if(!runState&&typeof audioCtx!=='undefined'&&audioCtx&&typeof wakeRunAudio==='function')wakeRunAudio(hiddenMs);
     if (runState?.phase === 'countdown') {
         FTRunJournal.countdownRemaining(runState, Date.now(), performance.now(), !!runState.countdownWasHidden);
         runState.countdownWasHidden = false;
@@ -884,12 +889,13 @@ function ftResumeRunVoice() {
             beginCurrentElementFlow.pendingTitle=null;
             if(FTRunJournal.readyTargetMatches(runState,title.session,title.index,title.element))beginCurrentElementFlow(title.fromAuto);
         }
-        if(sameStage && typeof FTLocalVoice!=='undefined' && FTLocalVoice.active() && runState===previousVoiceStage.session && runState.phase===previousVoiceStage.phase && runState.index===previousVoiceStage.index && runState.currentSet===previousVoiceStage.set && !runState.isMuted && !runState._menuOpen && !runState[runState.phase+'Paused']){
+        if(sameStage && (isVoiceMode()||typeof isBeepMode==='function'&&isBeepMode()) && runState===previousVoiceStage.session && runState.phase===previousVoiceStage.phase && runState.index===previousVoiceStage.index && runState.currentSet===previousVoiceStage.set && !runState.isMuted && !runState._menuOpen && !runState[runState.phase+'Paused']){
             // If the alarm was started in the background, no unheard repetitions count.
             // Reconnect only a genuinely expired alarm; ordinary short restores stay silent.
             const continuous=typeof getEffectiveSetting==='function'&&getEffectiveSetting('continuousBeep');
-            if(continuous&&runState.phase==='rest'&&runState.restFinished&&!runState.restBannerMode&&(finishedVoiceStage||previousVoiceStage.finished&&hiddenMs>=60000))startRestAlarm();
-            else if(continuous&&runState.phase==='work'&&runState.timerFinished&&(finishedVoiceStage||previousVoiceStage.finished&&hiddenMs>=60000))startExerciseAlarm();
+            if(continuous&&runState.phase==='rest'&&runState.restFinished&&!runState.restBannerMode&&(finishedVoiceStage||previousVoiceStage.finished&&(hiddenMs>=60000||!isVoiceMode())))startRestAlarm();
+            else if(continuous&&runState.phase==='work'&&runState.timerFinished&&(finishedVoiceStage||previousVoiceStage.finished&&(hiddenMs>=60000||!isVoiceMode())))startExerciseAlarm();
+            else if(finishedVoiceStage&&!isVoiceMode())playEndBeep();
             else if(finishedVoiceStage)speakCritical(previousVoiceStage.phase==='rest'?'отдых закончен':previousVoiceStage.phase==='warmup'?'разминка завершена':'упражнение сделано',true);
         }
         saveRunState();

@@ -9,6 +9,15 @@ function disableExitProtection() { exitProtectionActive = false; }
 
 /* @ft-start b026 */
 async function getAudioCtx(gesture = false) {
+    if(!gesture && audioRecovery)return audioRecovery;
+    if(gesture)audioRecovery=null;
+    return openRunAudio(gesture);
+}
+let audioRecovery=null;
+function audioLog(message){
+    if(typeof FTLocalVoice!=='undefined')FTLocalVoice.trace?.(message);
+}
+async function openRunAudio(gesture=false){
     try {
         if(gesture===true && audioCtx && (audioFreshGesture || (audioCtx.state!=='running' && (audioCtx.state==='interrupted'||audioResumeFailed)))){
             if(typeof FTLocalVoice!=='undefined') FTLocalVoice.resetOutput();
@@ -30,7 +39,7 @@ async function getAudioCtx(gesture = false) {
 }
 async function unlockAudio(event) {
     // Resume is called inside the user gesture, before any async work.
-    const job=getAudioCtx(event?.isTrusted===true);
+    const job=getAudioCtx(event===true||event?.isTrusted===true);
     if(typeof FTLocalVoice!=='undefined' && event?.isTrusted===true)FTLocalVoice.retryAudio();
     try{if(!document.hidden && window.speechSynthesis?.paused)window.speechSynthesis.resume();}catch(e){}
     await job;
@@ -38,8 +47,53 @@ async function unlockAudio(event) {
 }
 function wakeRunAudio(hiddenMs=0){
     audioResumeJob=null;
-    const ctx=audioCtx;
-    return unlockAudio().then(()=>{if(hiddenMs>=60000&&ctx&&audioCtx===ctx&&ctx.state!=='running')audioFreshGesture=true;});
+    try{if(window.speechSynthesis?.paused)window.speechSynthesis.resume();}catch{}
+    const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    async function moving(ctx){
+        if(ctx?.state!=='running')return false;
+        const start=ctx.currentTime;
+        if(!Number.isFinite(start))return true;
+        await delay(110);
+        return ctx.state==='running'&&ctx.currentTime>start;
+    }
+    const recover=async()=>{
+        // Rebind the output after a background audio interruption, even if the
+        // context still reports running. Do not touch an already playing phrase.
+        if(audioRecovery!==job||document.hidden)return audioCtx;
+        const before=audioCtx;
+        if(before?.state==='running'&&before.suspend&&!(typeof FTLocalVoice!=='undefined'&&FTLocalVoice.hasPending?.())){
+            try{await Promise.race([before.suspend(),delay(110)]);}catch{}
+            if(audioRecovery!==job||document.hidden||before!==audioCtx)return audioCtx;
+            if(before.state==='running')try{await Promise.race([before.resume(),delay(100)]);}catch{}
+        }
+        let ctx=await openRunAudio();
+        const valid=()=>audioRecovery===job&&!document.hidden&&ctx===audioCtx;
+        if(await moving(ctx)){if(valid()){audioFreshGesture=false;audioLog('аудио работает');}return ctx;}
+        if(!valid())return audioCtx;
+        audioLog('нет хода аудио '+ctx?.state);
+        // Prefer the already unlocked output. Never wait indefinitely for WebKit.
+        if(ctx?.suspend&&ctx.state==='running'){
+            try{await Promise.race([ctx.suspend(),delay(120)]);}catch{}
+            if(!valid())return audioCtx;
+            try{await Promise.race([ctx.resume(),delay(180)]);}catch{}
+            if(await moving(ctx)){if(valid()){audioFreshGesture=false;audioLog('аудио возобновлено');}return ctx;}
+        }
+        if(!valid())return audioCtx;
+        const old=ctx;
+        audioCtx=null;audioResumeJob=null;
+        try{Promise.resolve(old?.close()).catch(()=>{});}catch{}
+        ctx=await openRunAudio();
+        const ok=await moving(ctx);
+        if(valid()){
+            audioFreshGesture=!ok;
+            audioLog(ok?'аудиовыход пересоздан':'нужно нажатие для звука');
+            if(!ok&&typeof showToast==='function')showToast('Коснитесь экрана, чтобы восстановить звук',4500);
+        }
+        return ok?ctx:null;
+    };
+    const job=Promise.resolve().then(recover).catch(()=>null).finally(()=>{if(audioRecovery===job)audioRecovery=null;});
+    audioRecovery=job;
+    return job;
 }
 function applyVoiceToUtterance(u) {
     try {
@@ -118,18 +172,37 @@ function toggleTimerMute() {
     runState.isMuted = !runState.isMuted;
     syncTimerMuteButton();
     if (runState.isMuted) {
+        audioRecovery=null;
         stopRestAlarm();
         stopExerciseAlarm();
         if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
         if (navigator.vibrate) navigator.vibrate(0);
     } else {
+        if(typeof audioFreshGesture!=='undefined'){
+            audioFreshGesture=true;
+            unlockAudio(true);
+            try{if(typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active())FTLocalVoice.foreground(0);}catch{}
+            audioLog('звук включён вручную');
+        }
         if (runState.phase === 'rest' && runState.restFinished && !runState.restBannerMode && getEffectiveSetting('continuousBeep')) startRestAlarm();
         if (runState.phase === 'work' && runState.timerFinished && getEffectiveSetting('continuousBeep')) startExerciseAlarm();
+        if(!runState[runState.phase==='work'?'timerFinished':runState.phase+'Finished']&&!runState._flowStarting&&runState.phase!=='countdown'){
+            if(isVoiceMode())speakCritical('Звук включён',true);
+            else if(isBeepMode())playBeep(700,.12);
+        }
     }
     saveRunState();
 }
 let ftEndingUtterance=null;
 let ftNativeWarning=null;
+let ftIntervalSpeech=null;
+function suspendIntervalSpeech(){
+    const item=ftIntervalSpeech;
+    ftIntervalSpeech=null;
+    if(!item||item.session!==runState||item.index!==runState.index||item.phase!==runState.phase||item.set!==runState.currentSet)return;
+    if(!item.started)runState.lastBeepTargetTime=item.previous;
+    try{speechSynthesis.cancel();}catch{}
+}
 function nativeWarningActive(){
     const w=ftNativeWarning;
     return !!(w&&w.session===runState&&w.phase===runState?.phase&&w.index===runState.index&&w.set===runState.currentSet&&Date.now()-w.at<4000);
@@ -155,12 +228,16 @@ function speakCritical(text, immediate = false, duration = null, options={}) {
         const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);if(runState?.phase==='countdown' && /^\d+$/.test(String(text).trim()))u.rate=Math.min(u.rate,1);
         const marker={session:runState,u};
         if(immediate){ftNativeWarning=null;speechSynthesis.cancel();}
+        if(options.periodic&&runState){
+            ftIntervalSpeech=Object.assign(marker,{phase:runState.phase,index:runState.index,set:runState.currentSet,previous:options.previous});
+            u.onstart=()=>{marker.started=true;};
+        }
         if(options.warning&&runState){
             ftNativeWarning=Object.assign(marker,{phase:runState.phase,index:runState.index,set:runState.currentSet,at:Date.now()});
             u.onstart=()=>{marker.started=true;};
         }
         if(options.terminal)ftEndingUtterance=marker;
-        u.onend=u.onerror=()=>{if(ftNativeWarning===marker)ftNativeWarning=null;if(ftEndingUtterance===marker)ftEndingUtterance=null;done?.();};
+        u.onend=u.onerror=()=>{if(ftIntervalSpeech===marker)ftIntervalSpeech=null;if(ftNativeWarning===marker)ftNativeWarning=null;if(ftEndingUtterance===marker)ftEndingUtterance=null;done?.();};
         speechSynthesis.speak(u);
     }catch(e){done?.();}};
     if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(text,fallback,1,false,null,immediate,duration,options))return;
@@ -281,9 +358,9 @@ async function startRestAlarm() {
             }
         } catch(e) {}
     } else {
-        if (!session._restEndSpoken && !(typeof document!=='undefined'&&document.hidden&&typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active())) { session._restEndSpoken = true; speakCritical('отдых закончен',true); }
+        if (!session._restEndSpoken && !(typeof document!=='undefined'&&document.hidden)) { session._restEndSpoken = true; speakCritical('отдых закончен',true); }
         let cnt = 0;
-        const vn = () => { if (cnt >= 20) return; if (!active()) return; if(typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active()&&((typeof document!=='undefined'&&document.hidden)||FTLocalVoice.hasPending?.())){restVoiceTimeout=setTimeout(vn,750);return;} speakCritical('время вышло',true); cnt++; restVoiceTimeout = setTimeout(vn, 5000); };
+        const vn = () => { if (cnt >= 20) return; if (!active()) return; if((typeof document!=='undefined'&&document.hidden)||(typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active()&&FTLocalVoice.hasPending?.())){restVoiceTimeout=setTimeout(vn,750);return;} speakCritical('время вышло',true); cnt++; restVoiceTimeout = setTimeout(vn, 5000); };
         restVoiceTimeout = setTimeout(vn, 3500);
     }
     if (active() && navigator.vibrate) { const vp = []; for (let i = 0; i < 30; i++) vp.push(150,100,150,600); navigator.vibrate(vp); }
@@ -311,12 +388,12 @@ async function startExerciseAlarm() {
             }
         } catch(e) {}
     } else {
-        if (!session._workEndSpoken && !(typeof document!=='undefined'&&document.hidden&&typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active())) { session._workEndSpoken = true; speakCritical('упражнение сделано',true); }
+        if (!session._workEndSpoken && !(typeof document!=='undefined'&&document.hidden)) { session._workEndSpoken = true; speakCritical('упражнение сделано',true); }
         let cnt = 0;
         const vn = () => {
             if (cnt >= 20) return;
             if (!active()) return;
-            if(typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active()&&((typeof document!=='undefined'&&document.hidden)||FTLocalVoice.hasPending?.())){exerciseVoiceTimeout=setTimeout(vn,750);return;}
+            if((typeof document!=='undefined'&&document.hidden)||(typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active()&&FTLocalVoice.hasPending?.())){exerciseVoiceTimeout=setTimeout(vn,750);return;}
             speakCritical('время вышло',true);
             cnt++;
             exerciseVoiceTimeout = setTimeout(vn, 5000);
