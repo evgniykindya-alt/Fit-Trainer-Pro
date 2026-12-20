@@ -538,7 +538,7 @@ function beginCurrentElementFlow(fromAuto = false) {
     unlockAudio(); saveRunState();
     if(typeof FTLocalVoice!=='undefined') FTLocalVoice.prepareRun();
     if (!runState.workoutNameAnnounced) {
-        runState.workoutNameAnnounced = true;
+
         const announceName = getEffectiveSetting('announceWorkoutName');
         const wName = FTCore.spokenName(runState.workout.name);
         if (announceName && wName && isVoiceMode() && (('speechSynthesis' in window)||typeof FTLocalVoice!=='undefined'&&FTLocalVoice.active()) && !runState.isMuted) {
@@ -549,8 +549,19 @@ function beginCurrentElementFlow(fromAuto = false) {
                 try{speechSynthesis.cancel();}catch(e){} if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
                 let proceeded = false, watchdog;
                 const session = runState, index = session.index, element = session.workout.exercises[index];
+                const pending = {session,index,element,fromAuto,interrupt(){
+                    if(proceeded)return;
+                    proceeded=true;clearTimeout(watchdog);
+                    session._flowStarting=false;
+                    pending.interrupted=true;
+                }};
+                beginCurrentElementFlow.pendingTitle=pending;
+                if(document.hidden){pending.interrupt();return;}
                 const proceed = () => {
                     if (proceeded) return;
+                    if(document.hidden){pending.interrupt();return;}
+                    if(beginCurrentElementFlow.pendingTitle===pending)beginCurrentElementFlow.pendingTitle=null;
+                    session.workoutNameAnnounced=true;
                     proceeded = true; clearTimeout(watchdog);
                     // Give the title a clear breath before the next stage announcement.
                     setTimeout(() => {
@@ -567,8 +578,9 @@ function beginCurrentElementFlow(fromAuto = false) {
                 if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(wName,fallback,1,true,proceed))return;
                 fallback();
                 return;
-            } catch(e) { runState._flowStarting = false; }
+            } catch(e) { runState._flowStarting = false; beginCurrentElementFlow.pendingTitle=null; }
         }
+        runState.workoutNameAnnounced=true;
     }
     proceedWithElement(fromAuto);
 }

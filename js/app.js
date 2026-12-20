@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.206';
+const APP_VERSION = '1.2.207';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -852,7 +852,10 @@ function ftSuspendRunVoice() {
     if (runState && isVoiceMode()) {
         const phase=runState.phase,flag=phase==='work'?'timerFinished':phase+'Finished';
         ftVoiceHiddenStage={session:runState,index:runState.index,set:runState.currentSet,phase,flag,finished:!!runState[flag]};
-        if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.active()){FTLocalVoice.stop();try{speechSynthesis.cancel();}catch(e){}}
+        if(typeof suspendNativeWarning==='function')suspendNativeWarning();
+        const pending=typeof beginCurrentElementFlow==='function'&&beginCurrentElementFlow.pendingTitle;
+        if(pending?.session===runState){pending.interrupt();try{speechSynthesis.cancel();}catch(e){}}
+        if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.active()){if(FTLocalVoice.suspend)FTLocalVoice.suspend();else FTLocalVoice.stop();try{speechSynthesis.cancel();}catch(e){}}
     }
 }
 function ftResumeRunVoice() {
@@ -876,6 +879,11 @@ function ftResumeRunVoice() {
     if (runState && runState.phase !== 'finish') {
         acquireWakeLock();
         try { restartTicker(); renderRun(); } catch (e) { try { ensureTicker(); updateTimersUI(); } catch (e2) {} }
+        const title=typeof beginCurrentElementFlow==='function'&&beginCurrentElementFlow.pendingTitle;
+        if(title?.interrupted){
+            beginCurrentElementFlow.pendingTitle=null;
+            if(FTRunJournal.readyTargetMatches(runState,title.session,title.index,title.element))beginCurrentElementFlow(title.fromAuto);
+        }
         if(sameStage && typeof FTLocalVoice!=='undefined' && FTLocalVoice.active() && runState===previousVoiceStage.session && runState.phase===previousVoiceStage.phase && runState.index===previousVoiceStage.index && runState.currentSet===previousVoiceStage.set && !runState.isMuted && !runState._menuOpen && !runState[runState.phase+'Paused']){
             // If the alarm was started in the background, no unheard repetitions count.
             // Reconnect only a genuinely expired alarm; ordinary short restores stay silent.

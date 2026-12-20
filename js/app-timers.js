@@ -129,9 +129,23 @@ function toggleTimerMute() {
     saveRunState();
 }
 let ftEndingUtterance=null;
+let ftNativeWarning=null;
+function nativeWarningActive(){
+    const w=ftNativeWarning;
+    return !!(w&&w.session===runState&&w.phase===runState?.phase&&w.index===runState.index&&w.set===runState.currentSet&&Date.now()-w.at<4000);
+}
+function suspendNativeWarning(){
+    if(nativeWarningActive()&&!ftNativeWarning.started){
+        const phase=runState.phase;
+        if(phase==='work')runState.timerBeepPlayed=runState.workBeepPlayed=false;
+        else if(phase==='rest'||phase==='warmup')runState[phase+'BeepPlayed']=false;
+        try{speechSynthesis.cancel();}catch(e){}
+    }
+    ftNativeWarning=null;
+}
 function speak(text,stage=false) {
     if (!isVoiceMode() || (runState && runState.isMuted)) return;
-    const fallback=(done)=>{if(!('speechSynthesis' in window)){done?.();return;}try{const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);u.onend=u.onerror=()=>done?.();if(!(stage&&ftEndingUtterance?.session===runState))speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){done?.();}};
+    const fallback=(done)=>{if(!('speechSynthesis' in window)){done?.();return;}try{const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);u.onend=u.onerror=()=>done?.();if(!nativeWarningActive()&&!(stage&&ftEndingUtterance?.session===runState))speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){done?.();}};
     if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(text,fallback,1,true,null,false,null,{rescue:stage}))return;
     fallback();
 }
@@ -140,9 +154,13 @@ function speakCritical(text, immediate = false, duration = null, options={}) {
     const fallback=(done)=>{if(!('speechSynthesis' in window)){done?.();return;}try{
         const u=new SpeechSynthesisUtterance(text);applyVoiceToUtterance(u);if(runState?.phase==='countdown' && /^\d+$/.test(String(text).trim()))u.rate=Math.min(u.rate,1);
         const marker={session:runState,u};
-        if(immediate)speechSynthesis.cancel();
+        if(immediate){ftNativeWarning=null;speechSynthesis.cancel();}
+        if(options.warning&&runState){
+            ftNativeWarning=Object.assign(marker,{phase:runState.phase,index:runState.index,set:runState.currentSet,at:Date.now()});
+            u.onstart=()=>{marker.started=true;};
+        }
         if(options.terminal)ftEndingUtterance=marker;
-        u.onend=u.onerror=()=>{if(ftEndingUtterance===marker)ftEndingUtterance=null;done?.();};
+        u.onend=u.onerror=()=>{if(ftNativeWarning===marker)ftNativeWarning=null;if(ftEndingUtterance===marker)ftEndingUtterance=null;done?.();};
         speechSynthesis.speak(u);
     }catch(e){done?.();}};
     if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(text,fallback,1,false,null,immediate,duration,options))return;
@@ -154,7 +172,7 @@ function cleanButtonText(text) {
     return String(text).replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2190}-\u{21FF}\u{2900}-\u{297F}]/gu, '').replace(/[^\p{L}\p{N}\s.,!?+\-]/gu, '').replace(/\s+/g, ' ').trim();
 }
 function speakButton(text) {
-    if (runState?._flowStarting || (ftEndingUtterance&&ftEndingUtterance.session===runState) || !getEffectiveSetting('announceButtons') || !isVoiceMode() || (runState && runState.isMuted)) return;
+    if (nativeWarningActive() || runState?._flowStarting || (ftEndingUtterance&&ftEndingUtterance.session===runState) || !getEffectiveSetting('announceButtons') || !isVoiceMode() || (runState && runState.isMuted)) return;
     const clean = cleanButtonText(text).substring(0,50); if (!clean) return;
     const fallback=()=>{if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(clean);applyVoiceToUtterance(u);speechSynthesis.speak(u);}catch(e){}};
     if(typeof FTLocalVoice!=='undefined' && FTLocalVoice.announce(clean,fallback,1,true,null,false,null,{button:true}))return;
@@ -185,7 +203,7 @@ async function playEndBeep() {
 }
 function announcePause() { if (isBeepMode()) playBeep(400, 0.15); }
 function announceResume() { if (isBeepMode()) playBeep(620, 0.15); }
-function announceFinalCount(n) { if (runState && runState.isMuted || getEffectiveSetting('soundMode')==='off') return; if (isVoiceMode()) { speakCritical(formatSpokenElapsed(n,true),true,{seconds:n,countdown:true}); } else playBeep(600, 0.1); }
+function announceFinalCount(n) { if (runState && runState.isMuted || getEffectiveSetting('soundMode')==='off') return; if (isVoiceMode()) { speakCritical(formatSpokenElapsed(n,true),true,{seconds:n,countdown:true},{warning:true}); } else playBeep(600, 0.1); }
 /* @ft-end b028 */
 
 /* @ft-start b029 */

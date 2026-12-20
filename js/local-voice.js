@@ -279,6 +279,24 @@ const FTLocalVoice = (() => {
         if(localMedia){try{localMedia.onended=null;localMedia.onerror=null;localMedia.pause();localMedia.removeAttribute('src');localMedia.load();}catch(_){}localMedia=null;}
         if(localUrl){try{URL.revokeObjectURL(localUrl);}catch(_){}localUrl=null;}
     }
+    const events=[];
+    function trace(event,task){
+        const type=task?.warning?'остаток '+task.duration?.seconds:task?.onend?'название':task?.terminal?'конец':task?.tick?'отсчёт':task?'фраза':'';
+        events.push([new Date().toISOString().slice(11,23),typeof runState!=='undefined'&&runState?.phase||'-',event,type].join(' '));
+        if(events.length>80)events.shift();
+    }
+    function diagnostics(){return events.join('\n')||'Событий пока нет';}
+    function suspend(){
+        trace('фон',currentTask);
+        const lost=[currentTask,...playback,deferredAudio].find(t=>t?.warning&&t.guard()&&(t.heard?.()||0)<.15&&!t.fallbackStarted);
+        if(lost&&runState){
+            const phase=runState.phase;
+            if(phase==='work')runState.timerBeepPlayed=runState.workBeepPlayed=false;
+            else if(phase==='rest'||phase==='warmup')runState[phase+'BeepPlayed']=false;
+            trace('повтор при возврате',lost);
+        }
+        stop();
+    }
     function stop(keepTerminal=false) {
         if(keepTerminal&&currentTask?.terminal&&eligible(currentTask,generation)){playback=playback.filter(t=>t.terminal);return;}
         const cancelFallback=currentTask?.fallbackStarted;
@@ -318,7 +336,7 @@ const FTLocalVoice = (() => {
         const rescue=()=>{
             if(!eligible(task,mark)){done(false);return;}
             if(!task.rescue||typeof task.fallback!=='function'||task.fallbackStarted||task.heard?.()>=0.15){done();return;}
-            task.fallbackStarted=true;
+            task.fallbackStarted=true;trace('резервный голос',task);
             // Last resort only: preserve the preferred voice setting and never play two voices together.
             stopMedia();
             playTimer=setTimeout(()=>{try{globalThis.speechSynthesis?.cancel();}catch(e){}done();},task.onend?5000:3000);
@@ -340,7 +358,7 @@ const FTLocalVoice = (() => {
                     }
                 }
             }
-        }catch(e){status='Озвучка: '+String(e.message||e).slice(0,100);draw();if(Date.now()-lastVoiceError>30000&&typeof showToast==='function'){lastVoiceError=Date.now();showToast('Не удалось озвучить фразу выбранным голосом');}}
+        }catch(e){if(mark!==generation)return;trace('ошибка подготовки',task);status='Озвучка: '+String(e.message||e).slice(0,100);draw();if(Date.now()-lastVoiceError>30000&&typeof showToast==='function'){lastVoiceError=Date.now();showToast('Не удалось озвучить фразу выбранным голосом');}}
         if(!eligible(task,mark)){done(false);return;}
         if(!data){
             // A stalled store/worker must not permanently silence the next announcement.
@@ -375,7 +393,15 @@ const FTLocalVoice = (() => {
             if(!ctx||ctx.state!=='running')throw Error('Audio interrupted');
             const buffer=ctx.createBuffer(1,data.pcm.length,data.rate);buffer.copyToChannel(data.pcm,0);
             const node=ctx.createBufferSource();node.buffer=buffer;node.playbackRate.value=task.rate||1;
-            node.connect(ctx.destination);node.onended=()=>done();playing=node;const start=ctx.currentTime;node.start();task.heard=()=>Math.max(0,ctx.currentTime-start);
+            node.connect(ctx.destination);const start=ctx.currentTime;
+            node.onended=()=>{
+                if(ended||mark!==generation)return;
+                if(ctx.state!=='running'||(data.pcm.length/data.rate>.15&&Number.isFinite(start)&&ctx.currentTime-start<.1)){
+                    trace('прерван вывод',task);task.skipWebAudio=true;recover();return;
+                }
+                trace('завершено',task);done();
+            };
+            playing=node;node.start();trace('запуск',task);task.heard=()=>Math.max(0,ctx.currentTime-start);
             // Safari can lose onended after an interruption; a watchdog always releases the queue.
             playTimer=setTimeout(()=>{if(ctx.state!=='running'||(Number.isFinite(start)&&ctx.currentTime-start < data.pcm.length/data.rate/(task.rate||1)*.8)){task.skipWebAudio=true;recover();}else done();},limit);return;
         }catch(e){if(mark!==generation)return;stopMedia();}
@@ -409,6 +435,7 @@ const FTLocalVoice = (() => {
     }
     function hasPending(){return !!(currentTask&&eligible(currentTask,generation)||playback.some(t=>eligible(t,generation)));}
     function foreground(hiddenMs=0){
+        trace('возврат '+Math.round(hiddenMs/1000)+' с');
         const v=voice(getEffectiveSetting('voiceURI'));
         if(!v)return;
         // WebKit can freeze or discard a suspended worker without settling its requests.
@@ -424,7 +451,8 @@ const FTLocalVoice = (() => {
         text=normalize(text);if(!text){opts.onend?.();return true;}
         if(opts.button&&currentTask&&eligible(currentTask,generation)&&(currentTask.urgent||currentTask.onend||currentTask.rescue))return true;
         const ending=!!(currentTask?.terminal&&eligible(currentTask,generation)||playback.some(t=>t.terminal&&eligible(t,generation)));
-        if((opts.replace||opts.tick)&&!(ending&&!opts.terminal)){
+        const warning=currentTask?.warning&&eligible(currentTask,generation)||playback.some(t=>t.warning&&eligible(t,generation));
+        if((opts.replace||opts.tick)&&!(ending&&!opts.terminal)&&!(warning&&!opts.urgent&&!opts.tick)){
             stop();try{if(globalThis.speechSynthesis?.speaking||globalThis.speechSynthesis?.pending)globalThis.speechSynthesis.cancel();}catch(e){}
         }else deferredAudio=null;
         if(ending&&!opts.terminal)playback=playback.filter(t=>!t.tick&&(!t.replace||t.terminal));
@@ -435,7 +463,7 @@ const FTLocalVoice = (() => {
         // Never switch voices just because an exercise or button phrase is not cached.
         // Discard stale timings and cap queued announcements.
         if(playback.length>=4){const stale=playback.findIndex(t=>!t.terminal);if(stale>=0)playback.splice(stale,1);}
-        playback.push(task);pump();return true;
+        trace('очередь',task);playback.push(task);pump();return true;
     }
     async function download(id){
         const v=voices.find(x=>x.id===id);if(!v||busy||!supported())return;
@@ -498,7 +526,7 @@ const FTLocalVoice = (() => {
         const uri=getEffectiveSetting('voiceURI');if(!voice(uri))return false;
         const session=runState,index=session?.index,phase=session?.phase,set=session?.currentSet;
         const tick=phase==='countdown'&&/^\d+$/.test(normalize(text));const tickValue=session?.countdownValue;
-        return route(uri,text,{fallback,replace:replace||urgent,onend,urgent,duration,tick,button:!!options.button,terminal:!!options.terminal,rescue:!!(options.rescue||onend||urgent),live:true,context:getAudioCtx,rate:tick?Math.min(getEffectiveSetting('voiceRate')||1,.95):(getEffectiveSetting('voiceRate')||1),
+        return route(uri,text,{fallback,replace:replace||urgent,onend,urgent,duration,tick,warning:!!options.warning,button:!!options.button,terminal:!!options.terminal,rescue:!!(options.rescue||onend||urgent),live:true,context:getAudioCtx,rate:tick?Math.min(getEffectiveSetting('voiceRate')||1,.95):(getEffectiveSetting('voiceRate')||1),
             guard:()=>runState===session&&!session?.isMuted&&!session?._menuOpen&&((options.terminal&&session?.index>=index&&session?.index<=index+1)||session?.index===index&&session?.phase===phase&&session?.currentSet===set&&isVoiceMode()&&getEffectiveSetting('voiceURI')===uri)&&(!tick||session?.countdownValue===tickValue)&&(!(duration||tick)||!session?.[phase+'Paused'])});
     }
     function unlock(){if(supported()&&(voice(DB.settings.voiceURI)||options().length)){unlockAudio();const uri=typeof getEffectiveSetting==='function'?getEffectiveSetting('voiceURI'):DB.settings.voiceURI;prepare(uri);load().then(()=>{const v=voice(uri);if(v&&installed.has(v.id)&&!engineReady&&!inflight.size)exclusive(ensureEngine).catch(()=>{});});}}
@@ -548,5 +576,5 @@ const FTLocalVoice = (() => {
         if(runState.phase==='work'||runState.phase==='rest')prepareBetweenSetRest();
     }
     function active(){return typeof getEffectiveSetting==='function'&&!!voice(getEffectiveSetting('voiceURI'));}
-    return {route,announce,hasPending,prepare,prepareRun,prepareBetweenSetRest,unlock,stop,render,download,remove,choose,preview,options,load,active,durationParts,phraseParts,parsePack,combine,retryAudio,resetOutput,foreground,normalize,migrate,goalSpeechParts,setStageSpeechParts,joinGoalAudio};
+    return {route,announce,hasPending,suspend,diagnostics,prepare,prepareRun,prepareBetweenSetRest,unlock,stop,render,download,remove,choose,preview,options,load,active,durationParts,phraseParts,parsePack,combine,retryAudio,resetOutput,foreground,normalize,migrate,goalSpeechParts,setStageSpeechParts,joinGoalAudio};
 })();
