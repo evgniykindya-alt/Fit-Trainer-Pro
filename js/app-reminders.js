@@ -261,11 +261,17 @@ function notifDetails(n) {
     const current=exercises[saved?.index || 0];
     return `<div class="notif-details"><div>${exercises.length} элементов тренировки</div>${saved?`<div>Начата: ${escapeHtml(new Date(saved.startTime).toLocaleString('ru-RU'))}</div><div>Текущий этап: ${escapeHtml(current?.name || 'Подготовка')} · ${Math.min((saved.index||0)+1,exercises.length)} / ${exercises.length}</div>`:`<div>${escapeHtml(exercises.slice(0,5).map(e=>e.name||e.type).join(' · '))}${exercises.length>5?' …':''}</div>`}<button class="btn accent small" onclick="${saved?'notifOpenResume(this)':`notifStartPlan(${n.workout.id},this,${!!n.isDeload})`}">${saved?'Продолжить тренировку':'Начать тренировку'}</button><button class="btn danger small notif-cancel-action" data-key="${escapeHtml(n.key)}" onclick="notifHide(this.dataset.key,this)">Отмена тренировки</button></div>`;
 }
+// Use first-seen notification history, not the fixed order of reminder categories.
+function orderedCenterNotifications(all) {
+    const hist=notifRemember(all);
+    const order=new Map(hist.map((h,i)=>[h.key,i]));
+    return all.filter(n=>!notifHidden(n)).sort((a,b)=>
+        (order.get(a.key)??Infinity)-(order.get(b.key)??Infinity));
+}
 function openNotifCenter() {
     if (hasOpenOverlay()) return;
     cleanupDismissedNotifications();
-    const all = getActiveNotifications(); notifRemember(all);
-    const visible = all.filter(n=>!notifHidden(n));
+    const visible = orderedCenterNotifications(getActiveNotifications());
     let html = visible.map(n=>{
         const title = escapeHtml(n.title || n.workout?.name || 'Тренировка');
         const key = escapeHtml(n.key);
@@ -476,7 +482,7 @@ function checkScheduledNotifications() {
     if (hasOpenOverlay()) {
         const center=document.querySelector('.notif-center-sheet')?.closest('.notif-side-overlay');
         if(center && document.querySelectorAll('.notif-side-overlay').length===1 && !document.querySelector('.bottom-sheet-overlay')) {
-            const current=getActiveNotifications().filter(n=>!notifHidden(n));
+            const current=orderedCenterNotifications(getActiveNotifications());
             const signature=current.map(n=>n.key+':'+n.dismissed+':'+(n.reminderClock||'')).join('|');
             if(center.dataset.notifSignature!==signature) refreshNotifCenter();
         }

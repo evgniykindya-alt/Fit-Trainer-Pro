@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.208';
+const APP_VERSION = '1.2.209';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -845,12 +845,14 @@ document.addEventListener('touchstart', (e) => {
     }, { passive: true });
 })();
 
-document.addEventListener('click', unlockAudio, { capture: true });
-document.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
+document.addEventListener('click', handleAudioGesture, { capture: true });
+document.addEventListener('touchend', handleAudioGesture, { capture: true, passive: false });
 function ftSuspendRunVoice() {
     if (hiddenAt) return;
     hiddenAt = Date.now();
     if(typeof audioRecovery!=='undefined')audioRecovery=null;
+    if(typeof audioGestureJob!=='undefined')audioGestureJob=null;
+    if(typeof hideAudioUnlockPrompt==='function')hideAudioUnlockPrompt();
     if (runState && (isVoiceMode()||typeof isBeepMode==='function'&&isBeepMode())) {
         const phase=runState.phase,flag=phase==='work'?'timerFinished':phase+'Finished';
         ftVoiceHiddenStage={session:runState,index:runState.index,set:runState.currentSet,phase,flag,finished:!!runState[flag]};

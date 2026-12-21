@@ -37,13 +37,66 @@ async function openRunAudio(gesture=false){
         return audioCtx;
     } catch(e) {audioResumeFailed=true;return audioCtx;}
 }
+let audioGestureJob=null;
+function audioUnlockPrompt(){
+    return document.getElementById?.('ft-audio-unlock');
+}
+function hideAudioUnlockPrompt(){
+    audioUnlockPrompt()?.remove();
+}
+function showAudioUnlockPrompt(){
+    if(audioUnlockPrompt())return;
+    if(!document.createElement){if(typeof showToast==='function')showToast('Коснитесь экрана, чтобы восстановить звук',4500);return;}
+    const layer=document.createElement('div');
+    layer.id='ft-audio-unlock';
+    const button=document.createElement('button');
+    button.type='button';button.className='ft-toast ft-audio-unlock-card';
+    button.textContent='🔊 Коснитесь экрана, чтобы восстановить звук';
+    layer.appendChild(button);document.body.appendChild(layer);
+}
+function handleAudioGesture(event){
+    if(!event?.isTrusted)return;
+    const prompt=audioUnlockPrompt();
+    // On iOS touchend is a trusted activation; touchstart can be too early.
+    // The following synthetic click must not recreate the output again.
+    if(event.type==='touchend'&&!prompt)return;
+    if(!prompt&&event.target?.closest?.('#timer-mute-btn'))return;
+    if(prompt){
+        if(event.cancelable)event.preventDefault();
+        event.stopImmediatePropagation?.();
+    }
+    return unlockAudio(event);
+}
 async function unlockAudio(event) {
-    // Resume is called inside the user gesture, before any async work.
-    const job=getAudioCtx(event===true||event?.isTrusted===true);
-    if(typeof FTLocalVoice!=='undefined' && event?.isTrusted===true)FTLocalVoice.retryAudio();
+    const trusted=event===true||event?.isTrusted===true;
+    if(trusted&&audioGestureJob&&event!==true)return audioGestureJob;
+    const wasLocked=!!audioUnlockPrompt()||audioFreshGesture;
+    // Call resume synchronously inside this very gesture.
+    const job=getAudioCtx(trusted);
     try{if(!document.hidden && window.speechSynthesis?.paused)window.speechSynthesis.resume();}catch(e){}
-    await job;
-    if(typeof FTLocalVoice!=='undefined' && event?.isTrusted===true)FTLocalVoice.retryAudio();
+    if(!trusted)return job;
+    const finish=async()=>{
+        const ctx=await job;
+        if(audioGestureJob!==pending)return ctx;
+        if(!document.hidden&&ctx&&ctx===audioCtx&&ctx.state==='running'){
+            if(wasLocked&&Number.isFinite(ctx.currentTime)){
+                const start=ctx.currentTime;
+                await new Promise(resolve=>setTimeout(resolve,110));
+                if(ctx!==audioCtx||document.hidden||audioGestureJob!==pending)return ctx;
+                if(ctx.state!=='running'||ctx.currentTime<=start){
+                    audioFreshGesture=true;showAudioUnlockPrompt();return ctx;
+                }
+            }
+            audioFreshGesture=false;
+            hideAudioUnlockPrompt();
+            if(typeof FTLocalVoice!=='undefined')FTLocalVoice.retryAudio?.();
+            if(wasLocked)audioLog('звук разблокирован первым касанием');
+        }else if(!document.hidden&&wasLocked){audioFreshGesture=true;showAudioUnlockPrompt();}
+        return ctx;
+    };
+    const pending=finish().finally(()=>{if(audioGestureJob===pending)audioGestureJob=null;});
+    audioGestureJob=pending;
+    return pending;
 }
 function wakeRunAudio(hiddenMs=0){
     audioResumeJob=null;
@@ -68,7 +121,7 @@ function wakeRunAudio(hiddenMs=0){
         }
         let ctx=await openRunAudio();
         const valid=()=>audioRecovery===job&&!document.hidden&&ctx===audioCtx;
-        if(await moving(ctx)){if(valid()){audioFreshGesture=false;audioLog('аудио работает');}return ctx;}
+        if(await moving(ctx)){if(valid()){audioFreshGesture=false;hideAudioUnlockPrompt();audioLog('аудио работает');}return ctx;}
         if(!valid())return audioCtx;
         audioLog('нет хода аудио '+ctx?.state);
         // Prefer the already unlocked output. Never wait indefinitely for WebKit.
@@ -76,7 +129,7 @@ function wakeRunAudio(hiddenMs=0){
             try{await Promise.race([ctx.suspend(),delay(120)]);}catch{}
             if(!valid())return audioCtx;
             try{await Promise.race([ctx.resume(),delay(180)]);}catch{}
-            if(await moving(ctx)){if(valid()){audioFreshGesture=false;audioLog('аудио возобновлено');}return ctx;}
+            if(await moving(ctx)){if(valid()){audioFreshGesture=false;hideAudioUnlockPrompt();audioLog('аудио возобновлено');}return ctx;}
         }
         if(!valid())return audioCtx;
         const old=ctx;
@@ -87,7 +140,7 @@ function wakeRunAudio(hiddenMs=0){
         if(valid()){
             audioFreshGesture=!ok;
             audioLog(ok?'аудиовыход пересоздан':'нужно нажатие для звука');
-            if(!ok&&typeof showToast==='function')showToast('Коснитесь экрана, чтобы восстановить звук',4500);
+            if(ok)hideAudioUnlockPrompt();else showAudioUnlockPrompt();
         }
         return ok?ctx:null;
     };
@@ -172,7 +225,8 @@ function toggleTimerMute() {
     runState.isMuted = !runState.isMuted;
     syncTimerMuteButton();
     if (runState.isMuted) {
-        audioRecovery=null;
+        audioRecovery=null;audioGestureJob=null;
+        hideAudioUnlockPrompt();
         stopRestAlarm();
         stopExerciseAlarm();
         if ('speechSynthesis' in window) speechSynthesis.cancel(); if(typeof FTLocalVoice!=='undefined') FTLocalVoice.stop();
