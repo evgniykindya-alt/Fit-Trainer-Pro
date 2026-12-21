@@ -3624,3 +3624,9 @@ body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.
 .ft-smart-notice-value small{white-space:nowrap;overflow-wrap:normal}
 .ft-backup-warning{color:var(--danger);font-size:.9rem;font-weight:650;line-height:1.45;text-align:center;padding:0 6px 6px}
 .ft-update-status{color:var(--muted);font-size:.84rem;line-height:1.45;text-align:center;margin:6px 0 0}
+
+/* Audio recovery is a persistent, single-tap prompt in the existing toast position. */
+#ft-audio-unlock{position:fixed;inset:0;z-index:20002;display:flex;justify-content:center;align-items:flex-end;padding:0 12px calc(24px + var(--sab,0px));touch-action:manipulation}
+body.nav-visible #ft-audio-unlock{padding-bottom:calc(var(--nav-h) + var(--sab,0px) + 16px)}
+.ft-audio-unlock-card{font:inherit;text-align:center;width:auto;max-width:320px;min-height:44px;cursor:pointer;color:var(--text)}
+@media(prefers-reduced-motion:reduce){.ft-audio-unlock-card{animation:none}}
