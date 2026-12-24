@@ -598,24 +598,35 @@ async function proceedWithElement(fromAuto) {
         const session = runState, index = session.index;
         if (session._flowStarting) return;
         session.progressionSeen ||= [];
-        const key = el.exerciseId || String(index);
-        if (!session.progressionSeen.includes(key) && getEffectiveSetting('smartProgression') !== false) {
-            const individual=Array.isArray(el.setTargets)&&el.type==='sets'&&el.setMode!=='time';
-            const hints=individual?FTCore.setGoals(el).map((_,i)=>({hint:progressionHint(el,session.workout.id,session.isDeload,i+1),set:i+1})).filter(x=>x.hint):[{hint:progressionHint(el,session.workout.id,session.isDeload),set:0}].filter(x=>x.hint);
-            if (hints.length && runNavigationUndo?.session === session) { runNavigationUndo.readyFlow = [0, fromAuto]; return; }
-            session.progressionSeen.push(key);
-            if (hints.length) {
+        const baseKey = el.exerciseId || String(index);
+        const individual=Array.isArray(el.setTargets)&&el.type==='sets'&&el.setMode!=='time';
+        const currentSet=session.currentSet || 1;
+        const set=individual?currentSet:0;
+        const key=set?baseKey+':set:'+set:baseKey;
+        const stillReady=()=>FTRunJournal.readyTargetMatches(runState,session,index,el)&&(session.currentSet||1)===currentSet;
+        // A shared target is offered once per exercise; individual targets are
+        // offered only when the corresponding set is actually about to start.
+        // Old snapshots used the bare exercise key after showing all offers.
+        if ((individual||currentSet===1) && !session.progressionSeen.includes(baseKey) &&
+            !session.progressionSeen.includes(key) && getEffectiveSetting('smartProgression') !== false) {
+            const hint=progressionHint(el,session.workout.id,session.isDeload,set);
+            if (hint) {
                 session._flowStarting = true; saveRunState();
-                try { for(const {hint,set} of hints){
+                try {
                     const answer=await askSetResult({defaultReps:hint.next,goalPrompt:{...hint,name:(el.name||'')+(set?' · Подход '+set:'')}});
-                    if(runState!==session||session.index!==index||session.phase!=='ready')return;
+                    if(!stillReady())return;
+                    session.progressionSeen.push(key);
                     if(answer&&answer.reps>0)persistExerciseGoal(session,el,Math.min(999,answer.reps),true,set);
-                }} finally {session._flowStarting=false;}
-            }
+                    saveRunState();
+                } finally {session._flowStarting=false;}
+            } else session.progressionSeen.push(key);
         }
-        if (runState !== session || session.index !== index || session.phase !== 'ready') return;
+        if (!stillReady()) return;
+        // A ready phase between sets is only used for the goal offer. Keep the
+        // ordinary between-set start/speech/time accounting, not first-set flow.
+        if (el.type==='sets'&&currentSet>1) { beginBetweenSets(true); return; }
         await smartBeforeExercise(session, el, index);
-        if (!FTRunJournal.readyTargetMatches(runState, session, index, el)) return;
+        if (!stillReady()) return;
         saveRunState(); if (getEffectiveSetting('countdown')) startCountdown(); else startExerciseNow();
     }
 }
@@ -1157,6 +1168,25 @@ function skipRest() {
     if (autoStartCurrent()) scheduleReadyFlow(getAutoAdvanceDelay());
 }
 function beginBetweenSets() {
+    const skipGoal=arguments[0]===true;
+    if (!runState || runState._flowStarting) return;
+    if (!skipGoal) {
+        const session=runState, el=session.workout.exercises[session.index], set=session.currentSet||1;
+        const baseKey=el?.exerciseId||String(session.index);
+        const key=baseKey+':set:'+set;
+        // Leave rest immediately so no stopped-rest timer, alarm or push can
+        // continue while the goal dialog is open. The ready phase also makes
+        // an interrupted dialog safe to restore before the set starts.
+        if (set>1 && el?.type==='sets'&&el.setMode!=='time'&&Array.isArray(el.setTargets) &&
+            getEffectiveSetting('smartProgression')!==false &&
+            !(session.progressionSeen||[]).includes(baseKey) && !(session.progressionSeen||[]).includes(key) &&
+            progressionHint(el,session.workout.id,session.isDeload,set)) {
+            session.phase='ready';session.restPhase=null;session.restFinished=false;session.restOvertime=0;
+            session.smartRestOffer=null;
+            saveRunState();renderRun();
+            return proceedWithElement(false);
+        }
+    }
     runState.phase = 'work'; runState.workPaused = false;
     runState.restPhase = null; runState.restFinished = false; runState.restOvertime = 0;
     const el=runState.workout.exercises[runState.index], doNum=getEffectiveSetting('announceNumbers');
@@ -1223,6 +1253,7 @@ function toggleRestNote() {
 }
 function restoreReadyNavigation() {
     if (runNavigationUndo?.session === runState) { runNavigationUndo.undo(); return; }
+    if (runState?.phase === 'ready' && (runState.currentSet||1)>1) { showToast('Время отмены истекло'); return; }
     if (runState?.workout?.exercises?.[runState.index-1]?.kind === 'rest') { showToast('Время отмены истекло'); return; }
     undoLastElement();
 }

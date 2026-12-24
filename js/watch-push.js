@@ -97,12 +97,13 @@
   let eventBusy=false,eventRetry=null;
   let revision=0;try{revision=Number(localStorage.getItem(R))||0;}catch{}
   let lastKey='',pending=null,busy=false,retry=null,epoch=0,latest=null,initialized=false,finishSent='',pause=null,capAt=0,capBusy=false,capVerified=false,scheduleKey='',schedulePending=null,scheduleBusy=false,scheduleRetry=null;
+  let stateFlight=null,lastStateAckAt=0,lastStateRevision=0;
   function write(){localStorage.setItem(K,JSON.stringify(cfg));}
   function nextRevision(){revision=Math.max(Date.now()*1000,revision+1);try{localStorage.setItem(R,String(revision));}catch{}return revision;}
   function endpoint(url){const u=new URL(url.trim());if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.pathname!=='/')throw Error('Введите HTTPS-адрес сервера без пути.');return u.origin;}
   function status(msg){const e=$('ft-watch-status');if(e)e.textContent=msg;}
-  async function api(path,body,config=cfg){
-    const c=new AbortController(),timeout=setTimeout(()=>c.abort(),8000);
+  async function api(path,body,config=cfg,controller=null){
+    const c=controller||new AbortController(),timeout=setTimeout(()=>c.abort(),8000);
     try{const r=await fetch(endpoint(config.url)+'/api/'+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+config.token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal:c.signal});if(!r.ok)throw Error('Сервер: HTTP '+r.status);return await r.json();}finally{clearTimeout(timeout);}
   }
   function render(){
@@ -129,7 +130,7 @@
   }
   function capabilityHint(){
     const e=$('ft-watch-extra-status'), client=$('ft-watch-client-status');
-    if(client)client.textContent='Модуль push: 1.2.209';
+    if(client)client.textContent='Модуль push: 1.2.210';
     if(!e)return;
     const sv=cfg.serverVersion;
     if(!cfg.enabled){e.textContent='Для push сверх таймера нужен сервер 1.5.';return;}
@@ -146,6 +147,9 @@
     const e=epoch;capAt=Date.now();capBusy=true;
     try{const r=await api('status');if(e!==epoch)return;revision=Math.max(revision,r.revision||0);const v=r.extendedPush===true,sv=Number(r.version)||0;capVerified=true;
       if(cfg.extended!==v||cfg.serverVersion!==sv){cfg.extended=v;cfg.serverVersion=sv;write();lastKey='';scheduleKey='';root.ftWatchSyncCurrent?.();root.ftSyncPushReminders?.();}
+      // Server revision/phase may differ after another restored page or a lost request.
+      // Reconcile only the authoritative current page via its guarded callback.
+      else if(latest&&!pending&&(r.phase&&r.phase!==latest.phase||Number(r.revision)>lastStateRevision&&lastStateRevision>0)){lastKey='';root.ftWatchSyncCurrent?.();}
       capabilityHint();showDelivery(r);
     }catch(err){if(e!==epoch)return;capVerified=false;capabilityHint();const d=$('ft-watch-delivery');if(d)d.textContent='Не удалось проверить сервер: '+err.message;}finally{capBusy=false;}
   }
@@ -172,7 +176,7 @@
     // Persist first, so a failed write cannot leave the UI claiming disconnection.
     const next={...cfg,enabled:false,extended:false,serverVersion:0,...(clearCredentials?{url:'',token:''}:{})};
     localStorage.setItem(K,JSON.stringify(next));cfg=next;capVerified=false;capAt=0;epoch++;
-    pending=null;schedulePending=null;latest=null;lastKey='';scheduleKey='';pause=null;finishSent='';outbox=[];
+    pending=null;schedulePending=null;latest=null;lastKey='';scheduleKey='';pause=null;finishSent='';outbox=[];lastStateAckAt=0;lastStateRevision=0;invalidateStateFlight();
     saveOutbox();clearTimeout(eventRetry);clearTimeout(retry);clearTimeout(scheduleRetry);
     initialized=false;
     let unsubscribed=true;
@@ -217,18 +221,73 @@
       localStorage.setItem(k,JSON.stringify(Object.fromEntries(Object.entries(map).slice(-250))));
     }catch(e){}
   }
+  // Every phase update replaces the complete timer state on server 1.5.
+  // Don't queue a cancellation behind a fetch that iOS suspended. Abort its
+  // request and use a newer revision; a delayed older POST cannot win.
+  function invalidateStateFlight(){
+    const old=stateFlight;stateFlight=null;busy=false;
+    if(old)try{old.controller.abort();}catch(e){}
+  }
+  function supersededTimer(old,next){
+    if(!old)return false;
+    return old.phase!==next.phase||
+      (old.overtime&&old.overtime.key!==next.overtime?.key)||
+      (old.periodic&&old.periodic.key!==next.periodic?.key)||
+      (old.due!=null&&next.due==null&&old.key!==next.key);
+  }
+  function retiredTags(old,next){
+    const tags=[];
+    if(old?.overtime&&old.overtime.key!==next.overtime?.key){
+      tags.push({prefix:'ft-over-'+old.overtime.key.slice(-60)+'-'},{tag:'ft-over-end-'+old.overtime.key.slice(-65)});
+    }
+    if(old?.periodic&&old.periodic.key!==next.periodic?.key)tags.push({prefix:'ft-periodic-'+old.periodic.key.slice(-55)+'-'});
+    if(old?.due!=null&&old.key!==next.key&&old.revision)tags.push({tag:'ft-timer-'+old.revision});
+    return tags;
+  }
+  async function closeRetiredNotifications(old,next){
+    const tags=retiredTags(old,next);
+    if(!tags.length)return;
+    try{
+      const reg=await navigator.serviceWorker?.getRegistration();
+      if(!reg?.getNotifications)return;
+      // Only retire notification tags from this exact timer attempt, not
+      // summaries, records, reminders or the newly started exercise.
+      for(const n of await reg.getNotifications()){
+        const tag=String(n.data?.tag||n.tag||'');
+        const active=latest||{};
+        const kept=[];
+        if(active.overtime){kept.push({prefix:'ft-over-'+active.overtime.key.slice(-60)+'-'},{tag:'ft-over-end-'+active.overtime.key.slice(-65)});}
+        if(active.periodic)kept.push({prefix:'ft-periodic-'+active.periodic.key.slice(-55)+'-'});
+        const matches=t=>t.tag===tag||t.prefix&&tag.startsWith(t.prefix);
+        if(tags.some(matches)&&!kept.some(matches))n.close();
+      }
+    }catch(e){}
+  }
   async function flush(){
-    if(busy||!cfg.enabled||!pending)return;
-    if(pending.due!==null&&pending.due<Date.now()-12000)pending={...pending,due:null,revision:nextRevision()};
+    if(!cfg.enabled||!pending)return;
+    if(stateFlight&&Date.now()-stateFlight.started<10000)return;
+    if(stateFlight)invalidateStateFlight(); // watchdog for a suspended fetch
+    if(pending.due!=null&&pending.due<Date.now()-12000)pending={...pending,due:null,revision:nextRevision()};
     if(pending.extras?.some(j=>j.due<Date.now()-12000))pending={...pending,extras:pending.extras.filter(j=>j.due>=Date.now()-12000),revision:nextRevision()};
     if(pending.periodic?.expiry<=Date.now())pending={...pending,periodic:null,revision:nextRevision()};
     if(pending.overtime?.expiry<=Date.now())pending={...pending,overtime:null,revision:nextRevision()};
-    const item=pending,e=epoch;busy=true;rememberPushRoutes(item);
-    try{const r=await api('state',item);if(e===epoch&&pending===item){if(r.revision>item.revision){revision=Math.max(revision,r.revision);pending={...item,revision:nextRevision()};}else{pending=null;status('Сервер подключён · состояние синхронизировано');}}}
-    catch{if(e===epoch){status('Сервер недоступен · локальный таймер продолжает работу');clearTimeout(retry);retry=setTimeout(flush,4000);}}
-    finally{busy=false;if(pending&&pending!==item)flush();}
+    const item=pending,e=epoch,flight={controller:new AbortController(),started:Date.now()};
+    stateFlight=flight;busy=true;rememberPushRoutes(item);
+    try{
+      const r=await api('state',item,cfg,flight.controller);
+      if(e!==epoch||stateFlight!==flight)return;
+      if(pending===item){
+        if(!Number.isSafeInteger(r.revision)||r.revision<item.revision)throw Error('Состояние не подтверждено сервером');
+        if(r.revision>item.revision){revision=Math.max(revision,r.revision);pending={...item,revision:nextRevision()};}
+        else {pending=null;lastStateAckAt=Date.now();lastStateRevision=r.revision;status('Сервер подключён · состояние синхронизировано');}
+      }
+    }catch(err){
+      if(e===epoch&&stateFlight===flight){status('Сервер недоступен · локальный таймер продолжает работу');clearTimeout(retry);retry=setTimeout(flush,4000);}
+    }finally{
+      if(stateFlight===flight){stateFlight=null;busy=false;if(pending&&pending!==item)flush();}
+    }
   }
-  function sync(s,now,undo=false,soundInterval=60,hold=false){
+  function sync(s,now,undo=false,soundInterval=60,hold=false,force=false){
     if(!cfg.enabled)return;
     refreshCapability();
     const policy=typeof FTCore!=='undefined'?FTCore.pushPolicy(s,cfg,typeof DB!=='undefined'?DB.settings:{}):cfg;
@@ -245,10 +304,22 @@
     const periodicKey=t.periodic?.key||'';
     const semantic=(t.overtime?JSON.stringify([t.overtime.key,t.overtime.interval,t.overtime.repeat]):'')+'|'+JSON.stringify(policy.overtime)+'|'+periodicKey+'|'+JSON.stringify(policy.periodic)+'|'+(t.periodic?Math.floor(wall/1800000):'')+'|'+t.key+'|'+t.phase+'|'+JSON.stringify(policy.types)+'|'+(pause?.id||'')+'|'+cfg.extended+'|'+JSON.stringify(policy.seconds)+'|'+cfg.serverVersion+(s?.phase==='countdown'?'|'+s.countdownToken+'|'+s.countdownEndsAt:'');
     if(cfg.extended)t.extras=timerExtras(s,raw,wall,policy.types,pause,advanced?policy.seconds:defaultSeconds,advanced);
-    latest=t;
-    // A semantic key avoids a network request on every local timer tick.
-    if(semantic===lastKey)return;
-    lastKey=semantic;pending={...t,revision:nextRevision()};flush();
+    const previous=latest,changed=semantic!==lastKey;
+    // Keep only the newest complete snapshot. A retry or a foreground heartbeat
+    // must not replay old rest state after a transition.
+    if(!changed&&!force){
+      if(pending)flush();
+      return;
+    }
+    if(!changed&&force){
+      if(pending){flush();return;}
+      // Normal wake/heartbeat resends only when a previous ack is no longer fresh.
+      if(lastStateAckAt&&wall-lastStateAckAt<25000)return;
+    }
+    const urgent=supersededTimer(previous,t);
+    lastKey=semantic;pending={...t,revision:nextRevision()};latest=pending;
+    if(urgent){invalidateStateFlight();clearTimeout(retry);void closeRetiredNotifications(previous,t);}
+    flush();
   }
   function saveOutbox(){try{localStorage.setItem(Q,JSON.stringify(outbox));}catch{}}
   function event(type,id,body,session=null){
@@ -315,7 +386,15 @@
     finally{scheduleBusy=false;if(schedulePending&&schedulePending!==item)flushSchedule();}
   }
   root.FTWatch={sessionSettings:()=>typeof FTCore!=='undefined'?FTCore.flatPush(cfg):{},render,connect,disable,forceDisable,diagnostics,testPush,changeType,changeTiming,changeDigestDay,changePeriodic,changeOvertime,refreshStatus:()=>refreshCapability(true),preferences,event,reminders,sync,finish,start};
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){drainEvents();refreshCapability(true);}});
+  function recoverStateSync(){
+    if(document.hidden)return;
+    drainEvents();refreshCapability(true);
+    // Let the app's primary-tab handler reclaim the lock first.
+    setTimeout(()=>root.ftWatchSyncCurrent?.(true),100);
+  }
+  document.addEventListener('visibilitychange',recoverStateSync);
+  root.addEventListener('focus',recoverStateSync);
+  root.addEventListener('pageshow',recoverStateSync);
   setTimeout(drainEvents,1500);
-  root.addEventListener('online',()=>{if(pending&&latest){if(pending.due&&pending.due<Date.now())pending={...latest,due:null,revision:nextRevision()};flush();}root.ftWatchSyncCurrent?.();root.ftSyncPushReminders?.();flushSchedule();drainEvents();});
+  root.addEventListener('online',()=>{root.ftWatchSyncCurrent?.(true);flush();root.ftSyncPushReminders?.();flushSchedule();drainEvents();});
 })(typeof window==='undefined'?globalThis:window);

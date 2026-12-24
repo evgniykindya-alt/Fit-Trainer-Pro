@@ -505,8 +505,8 @@ function checkScheduledNotifications() {
 /* @ft-end b083 */
 
 /* @ft-start b091 */
-function ftWatchSyncCurrent() {
-    try { if (typeof FTWatch !== 'undefined' && isPrimaryTab) FTWatch.sync(runState, nowMs(), !!runNavigationUndo, getEffectiveSetting('minuteBeepInterval')||60, !!getEffectiveSetting('continuousBeep')); } catch(e) {}
+function ftWatchSyncCurrent(force=false) {
+    try { if (typeof FTWatch !== 'undefined' && isPrimaryTab) FTWatch.sync(runState, nowMs(), !!runNavigationUndo, getEffectiveSetting('minuteBeepInterval')||60, !!getEffectiveSetting('continuousBeep'), force===true); } catch(e) { console.warn('[Push] sync',e?.message||e); }
 }
 /* @ft-end b091 */
 

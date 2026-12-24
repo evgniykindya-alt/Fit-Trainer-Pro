@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.209';
+const APP_VERSION = '1.2.210';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -941,6 +941,9 @@ window.addEventListener('load', async () => {
     const blocker = document.createElement('div'); blocker.style.cssText='position:fixed;inset:0;z-index:99999;background:var(--bg);display:grid;place-items:center'; blocker.textContent='Загрузка данных…'; document.body.appendChild(blocker);
     try { await initHistoryStorage(); if(typeof FTLocalVoice!=='undefined'){await FTLocalVoice.migrate();await FTLocalVoice.load();FTLocalVoice.prepare(DB.settings.voiceURI);} initFitHomeOrder(); } finally { blocker.remove(); }
     setInterval(() => { if (!document.hidden) {checkScheduledNotifications();checkAutoBackupReminder();} }, 60000);
+    // A failed /state cancellation must be retried even when the workout's
+    // phase has not changed again; a page reload must not be required.
+    setInterval(() => { if(!document.hidden&&typeof ftWatchSyncCurrent==='function')ftWatchSyncCurrent(true); }, 20000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkScheduledNotifications(); });
     setTimeout(async () => {
         try { initTabLock(); } catch(e) {}

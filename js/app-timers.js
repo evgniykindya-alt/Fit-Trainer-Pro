@@ -590,6 +590,9 @@ function stopTimer(type) {
     runState[`${type}Duration`] = 0;
     runState[`${type}BeepPlayed`] = false;
     runState.lastBeepTargetTime = undefined;
+    // Stop the remote series as soon as the active stage stops, even while
+    // the next set's goal dialog or navigation is still awaiting a response.
+    if(runState.phase===type&&typeof ftWatchSyncCurrent==='function')ftWatchSyncCurrent();
 }
 function getCurrentElapsed(type) {
     return runState ? Math.floor(FTRunJournal.elapsed(runState, type, nowMs())) : 0;
