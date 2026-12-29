@@ -3669,7 +3669,7 @@ body.nav-visible #ft-audio-unlock{padding-bottom:calc(var(--nav-h) + var(--sab,0
 /* Fitness and Glass: floating glass tabs with the existing sliding selection. */
 body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]){
  --ft-floating-tab-height:62px;
- --ft-floating-tab-bottom:max(9px,calc(var(--sab) + 1px));
+ --ft-floating-tab-bottom:max(5px,calc(var(--sab) - 7px));
  --nav-h:67px;
 }
 body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .bottom-nav{
@@ -4143,21 +4143,32 @@ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="
 @media(prefers-reduced-motion:no-preference){
  body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .deload-day-toggle>input[type="checkbox"]{transition:background-position .18s cubic-bezier(.2,.8,.2,1),background-color .18s ease,border-color .18s ease}
 }
-/* Full viewport during a workout. Timer controls stay at the bottom on
-   short screens, but follow the action buttons in the same scroll area
-   when history, goals, or large controls make the stage taller. */
+/* The workout has its own scroll area and a separate persistent footer.
+   Keep the full viewport and the theme background through the safe area;
+   no opaque overlay and no action can ever slide under the dock. */
 body[data-appearance]:has(#screen-run.active) .app-container{
- height:100vh;height:100dvh;box-sizing:border-box;
+ height:100vh;height:100dvh;box-sizing:border-box;overflow-y:hidden;
 }
 body[data-appearance] #screen-run.active{
- display:flex;flex-direction:column;min-height:100%;padding-bottom:calc(16px + var(--sab));animation:none;
+ --ft-run-dock-bottom:max(8px,calc(var(--sab) + 4px));
+ display:flex;flex-direction:column;height:100%;min-height:0;
+ padding-top:0;padding-bottom:var(--ft-run-dock-bottom);animation:none;overflow:hidden;
 }
-body[data-appearance] #screen-run.active>*{flex-shrink:0}
+body[data-appearance] #screen-run.active .run-scroll-content{
+ flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+ padding-top:18px;padding-bottom:8px;scroll-padding-bottom:8px;
+ -webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-y:contain;
+}
+body[data-appearance] #screen-run.active .run-scroll-content::-webkit-scrollbar{display:none}
 body[data-appearance] #screen-run.active .run-timer-controls{
- position:static;inset:auto;margin: auto 0 0;padding-top:12px;z-index:auto;pointer-events:auto;
+ position:relative;inset:auto;flex:0 0 auto;margin:4px 4px 0;padding:0;z-index:101;pointer-events:none;
 }
+body[data-appearance] #screen-run.active .run-timer-controls .timer-mute-btn{pointer-events:auto}
 body[data-appearance] #screen-run.active .run-timer-controls:has(#timer-reset-btn[hidden]):has(#timer-mute-btn[style*="display: none"]){
  display:none;
+}
+body[data-appearance] #screen-run.active:has(.run-timer-controls:has(#timer-reset-btn[hidden]):has(#timer-mute-btn[style*="display: none"])){
+ padding-bottom:var(--sab);
 }
 /* Refined after the iPhone review: no solid rectangle behind the settings
    header. The full-width soft blur keeps the sticky back button legible. */
@@ -4336,9 +4347,9 @@ body[data-appearance] #screen-programs .prog-calendar-day .day-state-icon::after
 body[data-appearance] #screen-programs .prog-calendar-day .day-dot{height:4px;border-radius:2px;opacity:.82}
 
 /* Three self-hosted SIL OFL timestamp-only fonts. Default retains theme typography. */
-@font-face{font-family:"FT Timer Rounded";src:url("../fonts/timers/rounded.woff?v=1.2.214") format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:"FT Timer Sport";src:url("../fonts/timers/sport.woff?v=1.2.214") format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:"FT Timer Mono";src:url("../fonts/timers/mono.woff?v=1.2.214") format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"FT Timer Rounded";src:url("../fonts/timers/rounded.woff?v=1.2.215") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"FT Timer Sport";src:url("../fonts/timers/sport.woff?v=1.2.215") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"FT Timer Mono";src:url("../fonts/timers/mono.woff?v=1.2.215") format("woff");font-weight:400;font-display:swap}
 .ft-timer-font-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ft-timer-font-card{
  display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;gap:6px;min-height:100px;
@@ -4450,3 +4461,87 @@ body[data-appearance] :is(#screen-workouts .workout-meta-row,#screen-templates .
 body[data-appearance] :is(#screen-workouts .workout-meta,#screen-templates .template-card-meta){flex:1 1 100px;overflow-wrap:anywhere}
 body[data-appearance] :is(#screen-workouts .workout-actions,#screen-templates .template-card-actions){margin-left:auto;gap:5px}
 body[data-appearance] #screen-workouts .workout-search-row :is(.input,.select){min-height:44px}
+
+/* Shared activity/history status presentation: same soft circular symbols as Program weeks. */
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-status-mark{
+ display:inline-grid;place-items:center;flex:0 0 17px;width:17px;height:17px;border-radius:50%;vertical-align:middle;
+ background:var(--card-3);color:var(--muted);
+}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-status-mark svg{
+ width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-status-done{color:var(--accent);background:var(--accent-soft)}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-status-missed{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent)}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-status-planned{color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,transparent)}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-summary{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 0;padding:0;border:0;
+}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-summary:not(:has(.ft-plan-kpi-pct)){grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-summary .history-summary-item{
+ display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:0;min-height:68px;padding:8px 2px;margin:0;
+ background:var(--card-2);border:1px solid var(--border-soft);border-radius:13px;box-sizing:border-box;
+}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-summary .val{
+ font-size:clamp(1.05rem,5vw,1.35rem);font-weight:730;font-variant-numeric:tabular-nums;
+}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-summary .lbl{
+ display:flex;gap:3px;align-items:center;justify-content:center;color:var(--muted);font-size:clamp(.59rem,2.4vw,.73rem);
+ font-weight:500;letter-spacing:0;text-transform:none;line-height:1.2;overflow-wrap:anywhere;text-align:center;
+}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-summary .ft-plan-status-mark{width:13px;height:13px;flex-basis:13px}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-summary .ft-plan-status-mark svg{width:10px;height:10px}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-kpi-done .val,
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-kpi-pct .val{color:var(--accent)}
+body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-kpi-missed .val{color:var(--danger)}
+body[data-appearance] #screen-activity .ft-plan-missed-list{margin-top:14px;padding-top:12px;border-top:1px solid var(--border-soft)}
+body[data-appearance] #screen-activity .ft-plan-missed-heading{font-size:.81rem;font-weight:650;color:var(--muted)}
+body[data-appearance] #screen-activity .ft-plan-missed-row{display:flex;gap:8px;align-items:center;min-height:44px;padding:7px 0;border-bottom:1px solid var(--border-soft)}
+body[data-appearance] #screen-activity .ft-plan-missed-row:last-child{border-bottom:0;padding-bottom:0}
+body[data-appearance] #screen-activity .ft-plan-missed-main{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;font-size:.88rem;color:var(--text)}
+body[data-appearance] #screen-activity .ft-plan-missed-main small{font-size:.74rem;color:var(--muted)}
+body[data-appearance] #screen-activity .ft-program-time{grid-template-columns:1fr;margin:10px 0 14px}
+body[data-appearance] #screen-activity .act-month button{display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid var(--border-soft);border-radius:12px}
+body[data-appearance] #screen-activity .act-month button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body[data-appearance] #screen-activity .act-month b{text-transform:capitalize;font-size:1rem;text-align:center}
+body[data-appearance] #screen-activity .act-collapse-header .activity-card-title{display:flex;align-items:center;gap:8px;font-weight:680;overflow-wrap:anywhere}
+body[data-appearance] #screen-activity .ft-section-glyph{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border-radius:9px;background:var(--primary-soft);color:var(--primary);font-size:1.05rem}
+body[data-appearance] #screen-activity .act-collapse-header .icon-toggle-btn{width:36px;height:36px;flex:0 0 36px}
+body[data-appearance] #screen-activity .activity-detail>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:40px;color:var(--text);gap:8px}
+body[data-appearance] #screen-activity .activity-detail>summary::-webkit-details-marker{display:none}
+body[data-appearance] #screen-activity .activity-detail>summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:5px}
+body[data-appearance] #screen-activity .activity-detail[open]>summary::after{transform:rotate(225deg)}
+body[data-appearance] #screen-activity .act-compare{padding:9px 0;border-top:1px solid var(--border-soft);border-bottom:1px solid var(--border-soft);font-variant-numeric:tabular-nums}
+body[data-appearance] #screen-history .program-history-day-chevron{border-radius:12px;width:32px;height:32px;flex-basis:32px}
+body[data-appearance] #screen-history .program-history-day-title{font-weight:650}
+body[data-appearance] #screen-history .program-history-day-count{padding:3px 7px;background:var(--card-2);border-radius:999px;font-variant-numeric:tabular-nums}
+body[data-appearance] #screen-history .program-history-day{border:1px solid var(--border-soft);border-radius:15px;background:var(--card-2)}
+body[data-appearance] #screen-history .program-history-day-body{padding:2px 10px 8px}
+body[data-appearance] #screen-history .program-history-entry{
+ display:flex;gap:7px;align-items:center;text-align:left;width:100%;background:transparent;color:var(--text);border:0;border-bottom:1px solid var(--border-soft);min-height:36px;padding:7px 0;font:inherit;
+}
+body[data-appearance] #screen-history .program-history-entry:last-child{border-bottom:0}
+body[data-appearance] #screen-history .ft-program-history-name{flex:1;min-width:0;overflow-wrap:anywhere}
+body[data-appearance] #screen-history .ft-program-history-time{color:var(--muted);font-size:.78rem;white-space:nowrap}
+body[data-appearance] #screen-history .ft-history-status-cancelled .ft-program-history-name{color:var(--muted);text-decoration:line-through}
+body[data-appearance] #screen-history .history-program-group-main strong{font-weight:680}
+body[data-appearance] #screen-history .history-program-group-track{height:4px}
+body[data-appearance] #screen-history .history-card .history-info .name{overflow-wrap:anywhere;line-height:1.3}
+body[data-appearance] #screen-history .history-card .history-actions{gap:4px}
+body[data-appearance] #screen-history .history-card .history-actions .icon-btn{min-height:38px;border:1px solid var(--border-soft);border-radius:11px}
+body[data-appearance] #screen-history .history-summary-row:not(.ft-plan-summary)>:last-child:nth-child(odd){grid-column:1/-1}
+/* The same quiet vector search icon in existing inputs, not a colored emoji. */
+body[data-appearance] :is(#history-search,#workout-search,#settings-search){
+ padding-left:37px;background-repeat:no-repeat;background-position:12px center;background-size:16px 16px;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23939ba8' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.8'/%3E%3Cpath d='m16 16 5 5'/%3E%3C/svg%3E");
+}
+@media(max-width:350px){
+ body[data-appearance] :is(#screen-activity,#screen-history,.notif-side-sheet) .ft-plan-summary .lbl{flex-direction:column;gap:2px}
+ body[data-appearance] #screen-activity .ft-section-glyph{width:25px;height:25px;flex-basis:25px}
+}
+
+body[data-appearance] #screen-activity .ft-plan-ring-active{background:conic-gradient(var(--accent) var(--pct),var(--danger) 0)}
+body[data-appearance] #screen-activity .ft-plan-ring-active b{color:var(--accent)}
+body[data-appearance] :is(#screen-activity,#screen-history) .ft-feeling-icon{width:1.12em;height:1.12em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;vertical-align:-.15em;color:var(--muted)}
+body[data-appearance] :is(#screen-activity,#screen-history) .ft-feeling-icon.ft-feeling-0{color:var(--danger)}
+body[data-appearance] :is(#screen-activity,#screen-history) .ft-feeling-icon.ft-feeling-1{color:var(--warn)}
+body[data-appearance] :is(#screen-activity,#screen-history) :is(.ft-feeling-icon.ft-feeling-3,.ft-feeling-icon.ft-feeling-4){color:var(--accent)}

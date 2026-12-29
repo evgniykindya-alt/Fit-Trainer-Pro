@@ -478,15 +478,10 @@ function showWeekActivityDetail(startKey, snapshot) {
         }
         let planHtml = '';
         if (planStats.planned > 0) {
-            const planColor = planStats.pct >= 100 ? 'var(--accent)' : planStats.pct >= 50 ? 'var(--warn)' : 'var(--danger)';
             const planLabel = isCurrent ? 'Выполнение плана (прошедшие дни)' : 'Выполнение плана';
             planHtml = `<div class="history-summary-card" style="margin-bottom:0; padding:14px;">
                 <div class="history-summary-title">${planLabel}</div>
-                <div class="history-summary-row" style="margin-top:0; padding-top:0; border-top:none;">
-                    <div class="history-summary-item"><div class="val" style="color:var(--accent);">${planStats.done}</div><div class="lbl">✅ выполнено</div></div>
-                    <div class="history-summary-item"><div class="val" style="color:var(--danger);">${planStats.planned - planStats.done}</div><div class="lbl">❌ пропущено</div></div>
-                    <div class="history-summary-item"><div class="val" style="color:${planColor};">${planStats.pct}%</div><div class="lbl">процент</div></div>
-                </div>
+                ${ftPlanSummary(planStats.done,planStats.planned - planStats.done,planStats.pct)}
             </div>`;
         }
         const summaryHtml = `<div class="history-summary-card" style="margin-bottom:0; padding:14px;">
@@ -711,6 +706,14 @@ function getBestHours() {
 /* @ft-start b045 */
 function setActivityTab(tab) { if (['overview','exercises','programs','analysis'].includes(tab)) { activityTab=tab; renderActivity(); } }
 function activityShiftMonth(n) { activityMonth=new Date(activityMonth.getFullYear(),activityMonth.getMonth()+n,1); renderActivity(); }
+function ftPlanStatusMark(status,label='') {
+    const marks={done:['Выполнено','M4 8l3 3 5-6'],missed:['Пропущено','M5 5l6 6m0-6l-6 6'],cancelled:['Отменено','M5 11l6-6'],planned:['В плане','M8 3v5l3 2']};
+    const mark=marks[status]||marks.planned;
+    return `<span class="ft-plan-status-mark ft-plan-status-${status}" role="img" aria-label="${escapeHtml(label||mark[0])}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${mark[1]}"/></svg></span>`;
+}
+function ftPlanSummary(done,missed,pct) {
+    return `<div class="history-summary-row ft-plan-summary"><div class="history-summary-item ft-plan-kpi-done"><div class="val">${done}</div><div class="lbl">${ftPlanStatusMark('done')}<span>Выполнено</span></div></div><div class="history-summary-item ft-plan-kpi-missed"><div class="val">${missed}</div><div class="lbl">${ftPlanStatusMark('missed')}<span>Пропущено</span></div></div>${pct===null?'':`<div class="history-summary-item ft-plan-kpi-pct"><div class="val">${pct}%</div><div class="lbl">Процент</div></div>`}</div>`;
+}
 function activityTile(label,value) { return `<div><small>${label}</small><b>${value}</b></div>`; }
 function activityTotals(rows) {
     let reps=0,sets=0,rest=0,knownRest=0;
@@ -725,7 +728,7 @@ function activityCalendar(dates){
     const y=activityMonth.getFullYear(),m=activityMonth.getMonth(),first=new Date(y,m,1),offset=(first.getDay()+6)%7;
     let cells=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<small>${x}</small>`).join('')+'<span></span>'.repeat(offset);
     for(let i=1;i<=new Date(y,m+1,0).getDate();i++){const k=formatDateKey(new Date(y,m,i));cells+=`<button class="${dates.has(k)?'trained':''} ${k===formatDateKey(new Date())?'today':''}" onclick="showDayActivityDetail('${k}')" aria-label="${k}${dates.has(k)?' · тренировка':''}">${i}</button>`;}
-    return `<div class="act-month"><button onclick="activityShiftMonth(-1)" aria-label="Предыдущий месяц">‹</button><b>${first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</b><button onclick="activityShiftMonth(1)" aria-label="Следующий месяц">›</button></div><div class="act-calendar">${cells}</div><small class="act-muted">Выделены дни тренировок · нажмите на дату</small>`;
+    return `<div class="act-month"><button onclick="activityShiftMonth(-1)" aria-label="Предыдущий месяц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><b>${first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(/\s*г\.$/,'')}</b><button onclick="activityShiftMonth(1)" aria-label="Следующий месяц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><div class="act-calendar">${cells}</div><small class="act-muted">Выделены дни тренировок · нажмите на дату</small>`;
 }
 function activityProgramRows(program){
     const result=[], seen=new Set(), today=formatDateKey(new Date()); let done=0,missed=0;
@@ -738,12 +741,12 @@ function renderActivityPrograms(){
     const {rows,done,missed}=activityProgramRows(p), t=activityTotals(rows), pct=done+missed?Math.round(done/(done+missed)*100):null;
     const latest=rows.at(-1), previous=latest&&rows.slice(0,-1).reverse().find(r=>r.workoutId===latest.workoutId&&!!r.isDeload===!!latest.isDeload);
     const a=previous?activityTotals([previous]):null,b=latest?activityTotals([latest]):null;
-    return `<select class="select" onchange="activityProgram=this.value;renderActivity()">${programs.map(x=>`<option value="${escapeHtml(String(x.id))}" ${x===p?'selected':''}>${escapeHtml(x.name)}</option>`).join('')}</select><div class="act-hero"><div class="act-ring" style="--pct:${pct??0}%"><b>${pct===null?'—':pct+'%'}</b></div><div><b>Выполнение плана</b><small>${done} выполнено · ${missed} пропущено</small></div></div><div class="activity-kpis">${activityTile('Всего выполнено',done)}${activityTile('Общее время',formatTime(t.duration))}</div>${latest?`<h3>Сравнение одинаковых тренировок</h3><small class="act-muted">${escapeHtml(latest.workoutName||'Тренировка')}</small>${a?`<div class="act-compare"><span></span><small>Прошлая</small><small>Последняя</small>${[['Повторения',a.reps,b.reps],['Активное время',formatTime(a.work),formatTime(b.work)],['Отдых',a.knownRest?formatTime(a.rest):'—',b.knownRest?formatTime(b.rest):'—'],['Подходы',a.sets,b.sets]].map(x=>x.map(v=>`<span>${v}</span>`).join('')).join('')}</div>`:'<p class="activity-empty">Нет предыдущей сопоставимой тренировки.</p>'}<details class="activity-detail"><summary>История программы</summary>${rows.slice().reverse().map(r=>`<div class="stat-row"><span>${escapeHtml(r.workoutName||'Тренировка')} · ${formatShortDate(new Date(r.startTime))}</span><b>${formatTime(r.totalDuration||0)}</b></div>`).join('')}</details>`:''}<small class="act-muted">По назначенным дням программы; внеплановые тренировки не включены.</small>`;
+    return `<select class="select" onchange="activityProgram=this.value;renderActivity()">${programs.map(x=>`<option value="${escapeHtml(String(x.id))}" ${x===p?'selected':''}>${escapeHtml(x.name)}</option>`).join('')}</select><div class="act-hero"><div class="act-ring ${pct===null?'':'ft-plan-ring-active'}" style="--pct:${pct??0}%"><b>${pct===null?'—':pct+'%'}</b></div><div><b>Выполнение плана</b><small>${done} выполнено · ${missed} пропущено</small></div></div>${ftPlanSummary(done,missed,pct)}<div class="activity-kpis ft-program-time">${activityTile('Общее время',formatTime(t.duration))}</div>${latest?`<h3>Сравнение одинаковых тренировок</h3><small class="act-muted">${escapeHtml(latest.workoutName||'Тренировка')}</small>${a?`<div class="act-compare"><span></span><small>Прошлая</small><small>Последняя</small>${[['Повторения',a.reps,b.reps],['Активное время',formatTime(a.work),formatTime(b.work)],['Отдых',a.knownRest?formatTime(a.rest):'—',b.knownRest?formatTime(b.rest):'—'],['Подходы',a.sets,b.sets]].map(x=>x.map(v=>`<span>${v}</span>`).join('')).join('')}</div>`:'<p class="activity-empty">Нет предыдущей сопоставимой тренировки.</p>'}<details class="activity-detail"><summary>История программы</summary>${rows.slice().reverse().map(r=>`<div class="stat-row"><span>${escapeHtml(r.workoutName||'Тренировка')} · ${formatShortDate(new Date(r.startTime))}</span><b>${formatTime(r.totalDuration||0)}</b></div>`).join('')}</details>`:''}<small class="act-muted">По назначенным дням программы; внеплановые тренировки не включены.</small>`;
 }
 function activitySection(key,title,body,summary='') {
     const collapsed=!!getActivityCollapsed()[key];
     const icon = collapsed ? '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>';
-    return `<section class="card activity-card activity-modern-section${collapsed?' collapsed':''}" data-card-key="${escapeHtml(key)}"><div class="activity-card-header act-collapse-header" onclick="toggleActivityCard(this.closest('[data-card-key]').dataset.cardKey)"><span class="activity-card-title">${escapeHtml(title)}</span><span class="act-collapse-summary">${escapeHtml(String(summary))}</span><button type="button" class="icon-toggle-btn" aria-expanded="${!collapsed}" aria-label="${collapsed?'Развернуть':'Свернуть'}" onclick="event.stopPropagation();toggleActivityCard(this.closest('[data-card-key]').dataset.cardKey)">${icon}</button></div><div class="activity-card-body" ${collapsed?'style="display:none"':''}>${body}</div></section>`;
+    return `<section class="card activity-card activity-modern-section${collapsed?' collapsed':''}" data-card-key="${escapeHtml(key)}"><div class="activity-card-header act-collapse-header" onclick="toggleActivityCard(this.closest('[data-card-key]').dataset.cardKey)"><span class="activity-card-title"><span class="ft-section-glyph" aria-hidden="true">${({'Серия тренировок':'🔥','Всего тренировок':'💪','Календарь тренировок':'📅','Сводка активности':'📊','Самочувствие':'♥','Динамика тренировок':'📈','Выполнение плана':'🎯','Ритм тренировок':'🕐','Прогресс программ':'📅','Умный анализ':'📈','Результаты и подходы':'📋','График прогресса':'📈'})[title]||'📊'}</span><span>${escapeHtml(title)}</span></span><span class="act-collapse-summary">${escapeHtml(String(summary))}</span><button type="button" class="icon-toggle-btn" aria-expanded="${!collapsed}" aria-label="${collapsed?'Развернуть':'Свернуть'}" onclick="event.stopPropagation();toggleActivityCard(this.closest('[data-card-key]').dataset.cardKey)">${icon}</button></div><div class="activity-card-body" ${collapsed?'style="display:none"':''}>${body}</div></section>`;
 }
 function renderActivity() {
     const c = document.getElementById('activity-content');
@@ -768,8 +771,8 @@ function renderActivity() {
 
         let planBody = '';
         if (planStats.total > 0) {
-            const missedList = planStats.missedDays.map(d => `<div style="padding:5px 0; font-size:0.85rem;"><span style="color:var(--muted);">• ${escapeHtml(d.dateStr)}</span> · <span style="color:var(--danger);">${escapeHtml((d.names || []).join(', '))}</span></div>`).join('');
-            planBody = `<div class="plan-ring" style="--plan-pct:${planStats.pct}%"><b>${planStats.pct}%</b></div><div class="history-summary-row" style="margin-top:0; padding-top:0; border-top:none;"><div class="history-summary-item"><div class="val" style="color:var(--accent);">${planStats.doneCount}</div><div class="lbl">✅ выполнено</div></div><div class="history-summary-item"><div class="val" style="color:var(--danger);">${planStats.missedCount}</div><div class="lbl">❌ пропущено</div></div>${planStats.total > 0 ? `<div class="history-summary-item"><div class="val">${planStats.pct}%</div><div class="lbl">процент</div></div>` : ''}</div><div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-soft);"><div style="font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;">Пропущено</div>${missedList}</div>`;
+            const missedList = planStats.missedDays.map(d => `<div class="ft-plan-missed-row">${ftPlanStatusMark('missed')}<span class="ft-plan-missed-main"><small>${escapeHtml(d.dateStr)}</small><span>${escapeHtml((d.names || []).join(', '))}</span></span></div>`).join('');
+            planBody = `<div class="plan-ring" style="--plan-pct:${planStats.pct}%"><b>${planStats.pct}%</b></div>${ftPlanSummary(planStats.doneCount,planStats.missedCount,planStats.total>0?planStats.pct:null)}<div class="ft-plan-missed-list"><div class="ft-plan-missed-heading">Пропущено</div>${missedList||'<p class="activity-empty">Пропущенных тренировок нет.</p>'}</div>`;
         }
 
         const totalBody = `<div class="stat-row"><div class="stat-label">🏆 Всего тренировок</div><div class="stat-value highlight">${DB.history.length}</div></div><div class="stat-row"><div class="stat-label">⏱ Общее время</div><div class="stat-value">${formatTime(Math.floor(totalTime))}</div></div>`;

@@ -4,7 +4,11 @@
 
 /* @ft-start b073 */
 function validWorkoutFeeling(v) { return Number.isInteger(v) && v >= 0 && v < 5; }
-function workoutFeelingBadge(r) { return validWorkoutFeeling(r.feeling) ? ` <span class="workout-feeling-badge" aria-label="${WORKOUT_FEELINGS[r.feeling]}">${WORKOUT_FEELING_EMOJI[r.feeling]}</span>` : ''; }
+function ftFeelingIcon(v){
+    const mouth=['M7 15q5-5 10 0','M8 15q4-2 8 0','M8 15h8','M8 14q4 4 8 0','M7 13q5 8 10 0z'][v];
+    return validWorkoutFeeling(v)?`<svg class="ft-feeling-icon ft-feeling-${v}" viewBox="0 0 24 24" role="img" aria-label="${WORKOUT_FEELINGS[v]}"><circle cx="12" cy="12" r="9"/><path d="M9 9h.1M15 9h.1${mouth}"/></svg>`:'';
+}
+function workoutFeelingBadge(r) { return validWorkoutFeeling(r.feeling) ? ` <span class="workout-feeling-badge">${ftFeelingIcon(r.feeling)}</span>` : ''; }
 function workoutFeelingPanel(r) {
     const v=r.feeling;
     return `<div class="workout-feeling-panel" data-feeling-id="${Number(r.id)}"><div class="workout-feeling-title">Как прошла тренировка?</div><div class="workout-feeling-options" role="group" aria-label="Самочувствие">${WORKOUT_FEELING_EMOJI.map((e,i)=>`<button type="button" class="workout-feeling-option" aria-label="${WORKOUT_FEELINGS[i]}" aria-pressed="${v===i}" onclick="setWorkoutFeeling(${Number(r.id)},${v===i?'null':i})">${e}</button>`).join('')}</div><div class="workout-feeling-caption">${validWorkoutFeeling(v)?WORKOUT_FEELINGS[v]:'Оценка необязательна'}</div></div>`;
@@ -27,7 +31,7 @@ async function setWorkoutFeeling(id,value) {
 function workoutFeelingActivity(rows) {
     const rated=rows.filter(r=>validWorkoutFeeling(r.feeling)).sort((a,b)=>new Date(b.startTime)-new Date(a.startTime));
     if(!rated.length)return '<p class="activity-empty">Пока нет оценок тренировок.</p>';
-    return `<div class="workout-feeling-options">${WORKOUT_FEELING_EMOJI.map((e,i)=>`<div class="workout-feeling-count" aria-label="${WORKOUT_FEELINGS[i]}">${e}<span class="feeling-meter"><i style="height:${rated.filter(r=>r.feeling===i).length/rated.length*100}%"></i></span><small>${rated.filter(r=>r.feeling===i).length}</small></div>`).join('')}</div><div class="act-muted">Оценено: ${rated.length} из ${rows.length}</div><details class="feeling-date-list"><summary>Оценки по датам (${rated.length})</summary>${rated.map(r=>`<div class="stat-row"><span>${escapeHtml(r.workoutName||'Тренировка')} · ${formatShortDate(new Date(r.startTime))}</span><b>${WORKOUT_FEELING_EMOJI[r.feeling]}</b></div>`).join('')}</details>`;
+    return `<div class="workout-feeling-options">${WORKOUT_FEELING_EMOJI.map((e,i)=>`<div class="workout-feeling-count" aria-label="${WORKOUT_FEELINGS[i]}">${ftFeelingIcon(i)}<span class="feeling-meter"><i style="height:${rated.filter(r=>r.feeling===i).length/rated.length*100}%"></i></span><small>${rated.filter(r=>r.feeling===i).length}</small></div>`).join('')}</div><div class="act-muted">Оценено: ${rated.length} из ${rows.length}</div><details class="feeling-date-list"><summary>Оценки по датам (${rated.length})</summary>${rated.map(r=>`<div class="stat-row"><span>${escapeHtml(r.workoutName||'Тренировка')} · ${formatShortDate(new Date(r.startTime))}</span><b>${ftFeelingIcon(r.feeling)}</b></div>`).join('')}</details>`;
 }
 
 async function showFinishScreen() {
@@ -781,7 +785,7 @@ function renderHistoryPrograms() {
         ? DB.settings.historyProgramCollapsed : (DB.settings.historyProgramCollapsed = {});
     const total = doneCount + missedCount;
     const pct = total > 0 ? Math.round(doneCount / total * 100) : 0;
-    const summaryHtml = `<div class="history-summary-card"><div class="history-summary-title">Выполнение программ</div>${total?`<div class="plan-ring" style="--plan-pct:${pct}%"><b>${pct}%</b></div>`:""}<div class="history-summary-row" style="margin-top:0; padding-top:0; border-top:none;"><div class="history-summary-item"><div class="val" style="color:var(--accent);">${doneCount}</div><div class="lbl">✅ выполнено</div></div><div class="history-summary-item"><div class="val" style="color:var(--danger);">${missedCount}</div><div class="lbl">❌ пропущено</div></div>${total > 0 ? `<div class="history-summary-item"><div class="val">${pct}%</div><div class="lbl">процент</div></div>` : ''}</div></div>`;
+    const summaryHtml = `<div class="history-summary-card"><div class="history-summary-title">Выполнение программ</div>${total?`<div class="plan-ring" style="--plan-pct:${pct}%"><b>${pct}%</b></div>`:""}${ftPlanSummary(doneCount,missedCount,total?pct:null)}</div>`;
 
     const groupsHtml = programGroups.map(group => {
         const p = group.program;
@@ -803,15 +807,14 @@ function renderHistoryPrograms() {
             const doneOfTotal = day.items.filter(item => item.status === 'done').length;
             const counter = `<div class="program-history-day-count">${doneOfTotal} из ${day.items.filter(x=>x.status!=='cancelled').length}</div>`;
             const itemsHtml = day.items.map(item => {
-                if (item.status === 'done') return `<div class="program-history-entry" style="color:var(--accent);" onclick="openHistoryItemDetail(${Number(item.recordId) || 0})">✅ ${escapeHtml(item.name)}${item.time ? ` <span style="color:var(--muted); font-size:0.8em;">(${item.time})</span>` : ''}</div>`;
-                if(item.status==='cancelled') return `<div class="program-history-entry">⊘ ${escapeHtml(item.name)} — отменена</div>`;
-                if (item.status === 'missed') return `<div class="program-history-entry" style="color:var(--danger);">❌ ${escapeHtml(item.name)}</div>`;
-                return `<div class="program-history-entry" style="color:var(--warn);">⏳ ${escapeHtml(item.name)}</div>`;
+                const status=['done','cancelled','missed'].includes(item.status)?item.status:'planned';
+                const inner=`${ftPlanStatusMark(status)}<span class="ft-program-history-name">${escapeHtml(item.name)}${status==='cancelled'?' — отменена':''}</span>${status==='done'&&item.time?`<small class="ft-program-history-time">${escapeHtml(item.time)}</small>`:''}`;
+                return status==='done'?`<button type="button" class="program-history-entry ft-history-status-${status}" onclick="openHistoryItemDetail(${Number(item.recordId) || 0})">${inner}</button>`:`<div class="program-history-entry ft-history-status-${status}">${inner}</div>`;
             }).join('');
-            return `<section class="card program-history-day ${dayCollapsed ? 'collapsed' : ''}"><button type="button" class="program-history-day-header" onclick="toggleHistoryProgramDay('${dayGroupKey}')"><span class="program-history-day-title">${dateStr}</span>${counter}<span class="program-history-day-chevron"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="${dayCollapsed ? '6 9 12 15 18 9' : '18 15 12 9 6 15'}"/></svg></span></button><div class="program-history-day-body" style="${dayCollapsed ? 'display:none;' : ''}">${itemsHtml}</div></section>`;
+            return `<section class="card program-history-day ${dayCollapsed ? 'collapsed' : ''}"><button type="button" class="program-history-day-header" aria-expanded="${!dayCollapsed}" onclick="toggleHistoryProgramDay('${dayGroupKey}')"><span class="program-history-day-title">${dateStr}</span>${counter}<span class="program-history-day-chevron"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="${dayCollapsed ? '6 9 12 15 18 9' : '18 15 12 9 6 15'}"/></svg></span></button><div class="program-history-day-body" style="${dayCollapsed ? 'display:none;' : ''}">${itemsHtml}</div></section>`;
         }).join('');
         const weekCount = (p.weeks || []).length;
-        return `<section class="card history-program-group ${programCollapsed ? 'collapsed' : ''}"><button type="button" class="history-program-group-header" onclick="toggleHistoryProgramGroup('${group.programKey}')"><span class="history-program-group-main"><strong>📅 ${escapeHtml(p.name || 'Без названия')}</strong><span>${weekCount} нед. · ${pDone} выполнено · ${pMissed} пропущено</span></span><span class="history-program-group-progress">${pPct}%</span><span class="program-history-day-chevron"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="${programCollapsed ? '6 9 12 15 18 9' : '18 15 12 9 6 15'}"/></svg></span></button><div class="history-program-group-body" style="${programCollapsed ? 'display:none;' : ''}"><div class="history-program-group-track" style="--missed:${pTotal?100-pPct:0}%"><span style="width:${pPct}%"></span></div>${daysHtml}</div></section>`;
+        return `<section class="card history-program-group ${programCollapsed ? 'collapsed' : ''}"><button type="button" class="history-program-group-header" aria-expanded="${!programCollapsed}" onclick="toggleHistoryProgramGroup('${group.programKey}')"><span class="history-program-group-main"><strong>📅 ${escapeHtml(p.name || 'Без названия')}</strong><span>${weekCount} нед. · ${pDone} выполнено · ${pMissed} пропущено</span></span><span class="history-program-group-progress">${pPct}%</span><span class="program-history-day-chevron"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="${programCollapsed ? '6 9 12 15 18 9' : '18 15 12 9 6 15'}"/></svg></span></button><div class="history-program-group-body" style="${programCollapsed ? 'display:none;' : ''}"><div class="history-program-group-track" style="--missed:${pTotal?100-pPct:0}%"><span style="width:${pPct}%"></span></div>${daysHtml}</div></section>`;
     }).join('');
 
     window.__historyProgramDayKeys = dayKeys;

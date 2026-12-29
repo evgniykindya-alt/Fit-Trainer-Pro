@@ -139,6 +139,7 @@ function showScreen(id) {
     targetScreen.classList.add('active');
     if (typeof ftEnergySync === 'function') ftEnergySync();
     document.querySelector('.app-container').scrollTop = 0;
+    if(id==='screen-run')targetScreen.querySelector('.run-scroll-content')?.scrollTo(0,0);
     applyNavVisibility();
     if (id !== 'screen-settings' && previewCtx) { try { previewCtx.close(); } catch(e) {} previewCtx = null; }
     try { if (id === 'screen-home') { if (typeof ensureNoStuckRunState === 'function') ensureNoStuckRunState(); renderHomeTodayBanner(); renderStreakBanner(); applyHomeMenuVisibility(); if (typeof applyQuickStartCollapsed === 'function') applyQuickStartCollapsed(); updateFooter(); } } catch(e) { console.error('[showScreen home]', e); }
