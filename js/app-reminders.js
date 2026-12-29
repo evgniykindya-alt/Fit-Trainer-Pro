@@ -372,10 +372,7 @@ function openNotifSettings(btn) {
     const ov = btn.closest('.notif-side-overlay');
     if (ov) { ov.remove(); updateNotifGrabber(); }
     showScreen('screen-settings');
-    setTimeout(() => {
-        const notifyGroup = document.querySelector('#screen-settings details[data-group="notify"]');
-        if (notifyGroup) { notifyGroup.open = true; notifyGroup.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-    }, 100);
+    ftOpenSettingsPage('notify');
 }
 function showNotifHistory() {
     if(document.getElementById("notif-history-overlay")) return;

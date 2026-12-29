@@ -141,8 +141,7 @@ function showManualUpdateResult() {
     try{from=sessionStorage.getItem('ft_manual_update_from');sessionStorage.removeItem('ft_manual_update_from');}catch(e){}
     if(!from||runState&&runState.phase!=='finish')return;
     showScreen('screen-settings');
-    const group=document.querySelector('#screen-settings [data-group="about"]');
-    if(group){group.open=true;group.scrollIntoView?.({block:'end'});}
+    ftOpenSettingsPage('about');
     const status=document.getElementById('app-update-status');
     if(status)status.textContent=from!==APP_VERSION?'Обновлено: v'+APP_VERSION:'Версия пока не изменилась. Повторите проверку.';
 }
