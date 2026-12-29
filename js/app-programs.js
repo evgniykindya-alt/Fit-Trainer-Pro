@@ -257,6 +257,21 @@ function showCalendarDay(year, month, day) {
         ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
     } catch(e) { console.error('[showCalendarDay]', e); }
 }
+let ftProgramEditorInitial='';
+function ftProgramEditorFingerprint(){
+    return JSON.stringify([document.getElementById('program-name')?.value||'',editorProgram?.weeks||[]]);
+}
+function ftProgramEditorDirty(){return ftProgramEditorInitial!==ftProgramEditorFingerprint();}
+function ftWeekWorkoutLabel(name,status){
+    const mark={
+        done:['Выполнено','M4 8l3 3 5-6'],
+        missed:['Пропущено','M5 5l6 6m0-6l-6 6'],
+        cancelled:['Отменено','M5 11l6-6']
+    }[status];
+    const clean=escapeHtml(name);
+    const icon=mark?`<span class="ft-week-status-mark" role="img" aria-label="${mark[0]}" title="${mark[0]}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${mark[1]}"/></svg></span>`:'';
+    return `<span class="week-workout-label ft-week-status-${mark?status:'planned'}">${icon}<span class="ft-week-status-name">${clean}</span></span>`;
+}
 function openProgramEditor(id) {
     editingProgramId = id;
     if (id === null) {
@@ -282,6 +297,7 @@ function openProgramEditor(id) {
         document.getElementById('program-editor-title').innerText = 'Редактирование';
         document.getElementById('program-delete-btn').style.display = 'block';
     }
+    ftProgramEditorInitial=ftProgramEditorFingerprint();
     renderProgramWeeksList();
     showScreen('screen-program-editor');
 }
@@ -318,17 +334,17 @@ function renderProgramWeeksList() {
                         const wo = DB.workouts.find(x => x.id === id);
                         const name = wo ? wo.name : '(удалено)';
                         const st = getPlanStatus(id, dk_date, occIdx, editingProgramId);
-                        if(st.status==='cancelled') return `<span class="plan-cancelled-label week-workout-label">⊘&nbsp;${escapeHtml(name)} — отменена</span>`;
-                        if (st.status === 'done') { doneCount++; return `<span class="week-workout-label" style="color:var(--accent);">✅&nbsp;${escapeHtml(name)}</span>`; }
-                        return `<span class="week-workout-label" style="color:var(--danger);">❌&nbsp;${escapeHtml(name)}</span>`;
+                        if(st.status==='cancelled') return ftWeekWorkoutLabel(name,'cancelled');
+                        if (st.status === 'done') { doneCount++; return ftWeekWorkoutLabel(name,'done'); }
+                        return ftWeekWorkoutLabel(name,'missed');
                     }).join(' ');
                 }
                 const eligible=ids.length-planSlots(dk_date).filter(x=>x.program.id===editingProgramId&&x.cancelled).length;
-                const counter = eligible > 0 ? `<span class="day-count" style="background:${doneCount === eligible ? 'var(--accent)' : 'var(--danger)'};">${doneCount} из ${eligible}</span>` : '';
+                const counter = eligible > 0 ? `<span class="day-count ${doneCount===eligible?'ft-week-count-done':'ft-week-count-mixed'}">${doneCount} из ${eligible}</span>` : '';
                 daysHtml += `<div class="week-day-row ft-week-past ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="showToast('Прошедший день нельзя менять')">${dayName}<span class="day-workouts">${itemsHtml}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${counter}</div>`;
             } else {
                 const occ={}; let eligible=0;
-                const names=ids.map(id=>{const i=occ[id]||0;occ[id]=i+1;const name=escapeHtml(DB.workouts.find(x=>x.id===id)?.name||'(удалено)');const st=getPlanStatus(id,dk_date,i,editingProgramId);if(st.status==='cancelled')return `<span class="plan-cancelled-label week-workout-label">⊘&nbsp;${name}</span>`;eligible++;return st.status==='done'?`<span class="week-workout-label" style="color:var(--accent)">✅&nbsp;${name}</span>`:`<span class="week-workout-label">${name}</span>`;});
+                const names=ids.map(id=>{const i=occ[id]||0;occ[id]=i+1;const name=DB.workouts.find(x=>x.id===id)?.name||'(удалено)';const st=getPlanStatus(id,dk_date,i,editingProgramId);if(st.status==='cancelled')return ftWeekWorkoutLabel(name,'cancelled');eligible++;return ftWeekWorkoutLabel(name,st.status);});
                 daysHtml += `<div class="week-day-row ft-week-editable ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="openDayEditor(${idx}, '${dk}')">${dayName}<span class="day-workouts">${names.length ? names.join('') : w.restDays?.[dk]?'<span class="ft-week-rest-label">🌿 Отдых</span>':emptyDay}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${eligible ? `<span class="day-count">${eligible}</span>` : ''}</div>`;
             }
         });
@@ -552,7 +568,7 @@ async function saveProgram() {
         const draft={...(old||{id:Date.now()}),name,weeks};
         list.splice(wasNew?list.length:list.indexOf(old),wasNew?0:1,draft);
         if(!await saveDB('programs')){const i=list.indexOf(draft);if(i>=0)list.splice(i,1,...(old?[old]:[]));return;}
-        showScreen('screen-programs');notifySaved(wasNew?'✅ Программа создана':'✅ Программа сохранена');
+        showScreen('screen-programs');notifySaved(wasNew?'✅ Программа создана':'✅ Программа сохранена');return true;
     }finally{saveProgramInProgress=false;}
 }
 async function deleteProgram() {

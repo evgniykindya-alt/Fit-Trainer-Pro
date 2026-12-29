@@ -108,6 +108,20 @@ function performScreenSwipe(direction) {
 /* @ft-end b038 */
 
 /* @ft-start b039 */
+let ftProgramNavPending=false;
+async function navigateBottomTab(id){
+    if(document.querySelector('.screen.active')?.id!=='screen-program-editor'){showScreen(id);return;}
+    if(ftProgramNavPending||saveProgramInProgress||hasOpenOverlay())return;
+    if(!ftProgramEditorDirty()){showScreen(id);return;}
+    ftProgramNavPending=true;
+    try{
+        const confirmed=await customConfirm('Сохранить изменения программы перед переходом?',{title:'Несохранённая программа',danger:false,okText:'Сохранить и перейти',cancelText:'Остаться'});
+        if(confirmed&&document.querySelector('.screen.active')?.id==='screen-program-editor'){
+            const saved=await saveProgram();
+            if(saved&&id!=='screen-programs')showScreen(id);
+        }
+    }finally{ftProgramNavPending=false;}
+}
 function showScreen(id) {
     const targetScreen = document.getElementById(id);
     if (!targetScreen) { console.warn('[showScreen] not found:', id); return; }
@@ -860,7 +874,7 @@ function setupBottomNavSlide() {
             if (event.cancelable) event.preventDefault();
             const r=nav.getBoundingClientRect();
             const b=enabled() && y>=r.top-24 && y<=r.bottom+24 ? nearest(x) : null;
-            if (b && !b.classList.contains('active')) showScreen(b.dataset.screen);
+            if (b && !b.classList.contains('active')) navigateBottomTab(b.dataset.screen);
         }
         sync();
     }

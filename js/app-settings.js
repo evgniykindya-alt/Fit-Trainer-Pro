@@ -33,7 +33,7 @@ async function resetAllSettings() {
 
 /* @ft-start b078 */
 const FT_SETTINGS_DESCRIPTIONS = {
-    appearance:'Тема, цвет, размер текста', home:'Видимость разделов и списки',
+    appearance:'Тема, цвет, шрифт таймера', home:'Видимость разделов и списки',
     bottomnav:'Нижняя панель, прозрачность, свайпы',
     behavior:'Управление, запуск, экран', timers:'Отсчёт, интервалы, автозапуск',
     sound:'Голос, озвучка, сигналы', strength:'Запрос и автоподстановка',

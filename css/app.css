@@ -4143,19 +4143,22 @@ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="
 @media(prefers-reduced-motion:no-preference){
  body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .deload-day-toggle>input[type="checkbox"]{transition:background-position .18s cubic-bezier(.2,.8,.2,1),background-color .18s ease,border-color .18s ease}
 }
-/* Reserve a real scrollport above the fixed timer buttons, so no stage
-   action is hidden behind them even on a small phone. Only while visible. */
-@supports selector(:has(*)){
- body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]):has(#screen-run.active .run-timer-controls :is(#timer-mute-btn,#timer-reset-btn):not([hidden]):not([style*="display: none"]):not([style*="display:none"])) .app-container{
-  height:calc(100vh - 72px - var(--sab));
-  height:calc(100dvh - 72px - var(--sab));
-  box-sizing:border-box;
- }
- body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]):has(#screen-run.active .run-timer-controls :is(#timer-mute-btn,#timer-reset-btn):not([hidden]):not([style*="display: none"]):not([style*="display:none"])) #screen-run.active{
-  padding-bottom:16px;
- }
+/* Full viewport during a workout. Timer controls stay at the bottom on
+   short screens, but follow the action buttons in the same scroll area
+   when history, goals, or large controls make the stage taller. */
+body[data-appearance]:has(#screen-run.active) .app-container{
+ height:100vh;height:100dvh;box-sizing:border-box;
 }
-
+body[data-appearance] #screen-run.active{
+ display:flex;flex-direction:column;min-height:100%;padding-bottom:calc(16px + var(--sab));animation:none;
+}
+body[data-appearance] #screen-run.active>*{flex-shrink:0}
+body[data-appearance] #screen-run.active .run-timer-controls{
+ position:static;inset:auto;margin: auto 0 0;padding-top:12px;z-index:auto;pointer-events:auto;
+}
+body[data-appearance] #screen-run.active .run-timer-controls:has(#timer-reset-btn[hidden]):has(#timer-mute-btn[style*="display: none"]){
+ display:none;
+}
 /* Refined after the iPhone review: no solid rectangle behind the settings
    header. The full-width soft blur keeps the sticky back button legible. */
 #screen-settings[data-ft-settings-page] > .top-bar{
@@ -4280,6 +4283,8 @@ body[data-appearance] #screen-settings>.top-bar .back-btn[aria-label="Дейст
 .ft-weight-goal-details{margin:3px 0 0}
 .ft-weight-goal-details>summary{color:var(--primary);padding:9px 0;cursor:pointer;font-size:.86rem;font-weight:600}
 .ft-weight-goal-details .ft-weight-goal-row{padding-left:12px}
+/* Keep consecutive weight inputs visually separated at all font sizes. */
+.ft-weight-goal-details .ft-weight-goal-row + .ft-weight-goal-row{margin-top:7px}
 .ft-run-weight-goal{color:var(--accent);text-align:center;font-size:1.04rem;font-weight:650;margin:0 0 12px}
 .ft-ask-weight-target{color:var(--muted);text-align:center;font-size:.83rem;line-height:1.2}
 .ft-ask-weight-target strong{color:var(--accent)}
@@ -4304,3 +4309,144 @@ body[data-appearance] #screen-program-editor .week-day-row .day-workouts:has(>.w
  font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums;
 }
 body[data-appearance] #screen-program-editor .ft-week-rest-label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+
+/* Calm status badges and aligned labels in the weekly editor. */
+body[data-appearance] #screen-program-editor .week-day-row .day-workouts>.week-workout-label{
+ display:flex;align-items:flex-start;gap:6px;min-width:0;color:var(--text);line-height:1.35;
+}
+body[data-appearance] #screen-program-editor .ft-week-status-name{min-width:0;overflow-wrap:anywhere}
+body[data-appearance] #screen-program-editor .ft-week-status-mark{
+ display:inline-grid;place-items:center;flex:0 0 16px;width:16px;height:16px;margin-top:2px;border-radius:50%;
+}
+body[data-appearance] #screen-program-editor .ft-week-status-mark svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body[data-appearance] #screen-program-editor .ft-week-status-done>.ft-week-status-mark{color:var(--accent);background:var(--accent-soft)}
+body[data-appearance] #screen-program-editor .ft-week-status-missed>.ft-week-status-mark{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent)}
+body[data-appearance] #screen-program-editor .ft-week-status-cancelled>.ft-week-status-mark{color:var(--muted);background:var(--card-3)}
+body[data-appearance] #screen-program-editor .ft-week-status-cancelled>.ft-week-status-name{color:var(--muted);text-decoration:line-through}
+body[data-appearance] #screen-program-editor .week-day-row:has(.week-workout-label:nth-child(2)){align-items:flex-start}
+body[data-appearance] #screen-program-editor .week-day-row:has(.week-workout-label:nth-child(2)) :is(.day-name,.day-count){margin-top:3px}
+body[data-appearance] #screen-program-editor .week-day-row.ft-week-past .day-count.ft-week-count-done{
+ background:var(--accent-soft)!important;color:var(--accent);font-weight:650
+}
+body[data-appearance] #screen-program-editor .week-day-row.ft-week-past .day-count.ft-week-count-mixed{
+ background:color-mix(in srgb,var(--danger) 14%,transparent)!important;color:var(--danger);font-weight:650
+}
+/* Keep meaningful bars but reduce their visual weight. */
+body[data-appearance] #screen-programs .prog-calendar-day .day-state-icon::after{font-weight:600;letter-spacing:-.015em}
+body[data-appearance] #screen-programs .prog-calendar-day .day-dot{height:4px;border-radius:2px;opacity:.82}
+
+/* Three self-hosted SIL OFL timestamp-only fonts. Default retains theme typography. */
+@font-face{font-family:"FT Timer Rounded";src:url("../fonts/timers/rounded.woff?v=1.2.214") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"FT Timer Sport";src:url("../fonts/timers/sport.woff?v=1.2.214") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"FT Timer Mono";src:url("../fonts/timers/mono.woff?v=1.2.214") format("woff");font-weight:400;font-display:swap}
+.ft-timer-font-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ft-timer-font-card{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;gap:6px;min-height:100px;
+ border:1px solid var(--border);border-radius:16px;background:var(--card-2);color:var(--text);padding:10px 6px;font:inherit;cursor:pointer;
+}
+.ft-timer-font-card[aria-pressed="true"]{border:1px solid var(--primary);background:var(--primary-soft)}
+.ft-timer-font-card:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.ft-timer-font-card-label{font-size:.84rem;font-weight:650;line-height:1.2}
+.ft-timer-font-card-note{font-size:.72rem;color:var(--muted);line-height:1.2}
+.ft-timer-font-sample{font-size:clamp(1.7rem,7.8vw,2.1rem);color:var(--accent);line-height:1.15;letter-spacing:-.04em;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.ft-timer-font-hint{margin:8px 2px 2px;font-size:.78rem;color:var(--muted);line-height:1.4}
+body[data-timer-font="rounded"] #screen-run :is(#work-timer,#rest-timer,#warmup-timer,#countdown-timer),.ft-timer-font-card[data-font-choice="rounded"] .ft-timer-font-sample{font-family:"FT Timer Rounded",ui-rounded,system-ui,sans-serif;font-weight:700;letter-spacing:-.025em}
+body[data-timer-font="sport"] #screen-run :is(#work-timer,#rest-timer,#warmup-timer,#countdown-timer),.ft-timer-font-card[data-font-choice="sport"] .ft-timer-font-sample{font-family:"FT Timer Sport","Avenir Next Condensed",sans-serif;font-weight:700;letter-spacing:.015em}
+body[data-timer-font="mono"] #screen-run :is(#work-timer,#rest-timer,#warmup-timer,#countdown-timer),.ft-timer-font-card[data-font-choice="mono"] .ft-timer-font-sample{font-family:"FT Timer Mono",ui-monospace,monospace;font-weight:400;letter-spacing:-.025em}
+body[data-timer-font]:not([data-timer-font="theme"]) #screen-run :is(#work-timer,#rest-timer,#warmup-timer){font-size:min(3.2rem,var(--ft-timer-fit,3.2rem))}
+body[data-appearance="original"][data-timer-font]:not([data-timer-font="theme"]) #screen-run :is(#work-timer,#rest-timer,#warmup-timer){font-size:min(4rem,var(--classic-clock-fit,68px),var(--ft-timer-fit,68px))}
+body[data-timer-font]:not([data-timer-font="theme"]) #screen-run #countdown-timer{font-size:min(7.5rem,var(--ft-timer-fit,7.5rem))}
+
+/* Workout editor mobile layout: names have their own row; all original
+   controls and input handlers remain. Semantic accents identify stage types. */
+body[data-appearance] #screen-editor .exercise-block:not(.dragging):not(.ft-dragging){
+ background:var(--ft-fit-panel-neutral);border-radius:18px;border-top:1px solid var(--ft-fit-border);
+ border-right:1px solid var(--ft-fit-border);border-bottom:1px solid var(--ft-fit-border);box-shadow:none;
+ padding:12px;
+}
+body[data-appearance] #screen-editor .exercise-block.warmup-block:not(.dragging){
+ background:color-mix(in srgb,var(--card) 92%,var(--warn));
+}
+body[data-appearance] #screen-editor .exercise-block.water-type:not(.dragging){
+ background:color-mix(in srgb,var(--card) 91%,var(--water));
+}
+body[data-appearance] #screen-editor .exercise-block.rest-block:not(.water-type):not(.dragging){
+ background:var(--card);
+}
+body[data-appearance] #screen-editor .exercise-block.ft-circuit-slot:not(.dragging),
+body[data-appearance] #screen-editor .exercise-block.ft-circuit-rest:not(.dragging){
+ padding:10px;border-radius:15px;
+}
+body[data-appearance] #screen-editor .exercise-number{width:30px;height:30px;flex:0 0 30px}
+body[data-appearance] #screen-editor .exercise-header .exercise-name-input{
+ min-height:44px;font-size:1rem;font-weight:650;padding:9px 10px;
+ background:var(--card-2);border:1px solid var(--border-soft);border-radius:12px;
+}
+body[data-appearance] #screen-editor .exercise-controls{
+ display:flex;gap:6px;flex-wrap:nowrap;align-items:center;
+}
+body[data-appearance] #screen-editor .exercise-controls .icon-btn{
+ width:38px;height:38px;flex:0 0 38px;border-radius:11px;background:var(--card-2);border:1px solid var(--border-soft);
+}
+body[data-appearance] #screen-editor .exercise-controls .icon-btn.delete-btn{
+ color:var(--danger);background:color-mix(in srgb,var(--card-2) 93%,var(--danger));
+}
+body[data-appearance] #screen-editor .exercise-controls .icon-btn.dup-btn{color:var(--blue)}
+body[data-appearance] #screen-editor .exercise-controls .icon-btn:disabled{opacity:.35}
+@media(max-width:540px){
+ body[data-appearance] #screen-editor .exercise-header:has(>.exercise-name-input):has(>.exercise-controls){
+  display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:7px 8px;
+ }
+ body[data-appearance] #screen-editor .exercise-header:has(>.exercise-name-input)>.exercise-controls{
+  grid-column:2;justify-self:end;margin:0;
+ }
+ body[data-appearance] #screen-editor .exercise-header:has(>.exercise-name-input)>.exercise-name-input{width:100%;min-width:0}
+}
+body[data-appearance] #screen-editor .exercise-body :is(.type-row,.rest-row,.notes-row){
+ border-top:1px solid var(--ft-fit-line);gap:8px;align-items:center;
+}
+body[data-appearance] #screen-editor .exercise-body :is(.type-row,.rest-row) label{min-width:0;white-space:normal;overflow-wrap:break-word}
+body[data-appearance] #screen-editor .exercise-body :is(.type-row,.rest-row)>.select{
+ min-height:44px;min-width:0;max-width:100%;flex:1 1 112px;margin:0;
+}
+body[data-appearance] #screen-editor .exercise-body :is(.type-row,.rest-row)>input[type="number"],
+body[data-appearance] #screen-editor .ft-weight-goal-row input{
+ min-height:44px;max-width:100%;background:var(--card-2);border:1px solid var(--border-soft);border-radius:12px;text-align:center;
+}
+body[data-appearance] #screen-editor .exercise-body .type-row:has(>label:nth-of-type(2)):has(>select):has(>input[type="number"]){
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px 10px;
+}
+body[data-appearance] #screen-editor .exercise-body .type-row:has(>label:nth-of-type(2)):has(>select):has(>input[type="number"])>label:nth-of-type(2){margin-left:0!important}
+body[data-appearance] #screen-editor .exercise-body .type-row:has(>label:nth-of-type(2)):has(>select):has(>input[type="number"])>input{justify-self:end;width:72px}
+@media(max-width:360px){
+ body[data-appearance] #screen-editor .exercise-body .type-row:not(:has(>label:nth-of-type(2))):has(>select):has(>input[type="number"]){
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+ }
+ body[data-appearance] #screen-editor .exercise-body .type-row:not(:has(>label:nth-of-type(2))):has(>select):has(>input[type="number"])>select{grid-column:2/4}
+ body[data-appearance] #screen-editor .exercise-body .type-row:not(:has(>label:nth-of-type(2))):has(>select):has(>input[type="number"])>input{grid-column:2;justify-self:start}
+}
+body[data-appearance] #screen-editor .exercise-body .notes-row{align-items:flex-start}
+body[data-appearance] #screen-editor .exercise-body .notes-row>label{padding-top:10px}
+body[data-appearance] #screen-editor .exercise-body .notes-row textarea{
+ min-width:0;flex:1;min-height:54px;padding:10px;line-height:1.35;
+}
+body[data-appearance] #screen-editor .individual-settings{
+ border:1px solid var(--border-soft);border-radius:13px;background:var(--card);padding:8px 10px;
+}
+body[data-appearance] #screen-editor .individual-settings>summary{min-height:36px;font-size:.86rem}
+body[data-appearance] #screen-editor .ft-circuit-block .ft-circuit-scope{border:1px solid var(--border-soft);border-radius:13px}
+body[data-appearance] #screen-editor .ft-circuit-block .ft-circuit-count>.select{flex:0 0 82px;min-height:44px}
+body[data-appearance] #screen-editor > .btn:not(.small){min-height:46px;line-height:1.25}
+/* Keep both library lists parallel; preserve the compact-workouts option. */
+body[data-appearance]:not(.compact-workouts) #screen-workouts .workout-item .workout-name,
+body[data-appearance] #screen-templates .template-card .template-card-name{
+ font-size:1.03rem;font-weight:680;line-height:1.3;letter-spacing:-.018em;overflow-wrap:anywhere;word-break:normal;
+}
+body[data-appearance]:not(.compact-workouts) #screen-workouts .workout-actions .icon-btn,
+body[data-appearance] #screen-templates .template-card-actions .icon-btn{
+ width:38px;height:38px;flex:0 0 38px;border-radius:11px;
+}
+body[data-appearance] :is(#screen-workouts .workout-meta-row,#screen-templates .template-card-meta-row){gap:8px;flex-wrap:wrap}
+body[data-appearance] :is(#screen-workouts .workout-meta,#screen-templates .template-card-meta){flex:1 1 100px;overflow-wrap:anywhere}
+body[data-appearance] :is(#screen-workouts .workout-actions,#screen-templates .template-card-actions){margin-left:auto;gap:5px}
+body[data-appearance] #screen-workouts .workout-search-row :is(.input,.select){min-height:44px}

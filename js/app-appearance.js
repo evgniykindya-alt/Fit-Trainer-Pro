@@ -39,9 +39,9 @@ function applyNavVisibility() {
     if (!active) return;
     const id = active.id;
     const contextSettings = id === 'screen-settings' && ['screen-run','screen-editor','screen-program-editor','screen-preview'].includes(settingsReturnScreen);
-    const showNav = !contextSettings && !NO_NAV_SCREENS.includes(id) && id !== 'screen-home' && DB.settings.showBottomNav !== false;
+    const showNav = !contextSettings && (id==='screen-program-editor'||!NO_NAV_SCREENS.includes(id)) && id !== 'screen-home' && DB.settings.showBottomNav !== false;
     document.body.classList.toggle('nav-visible', showNav);
-    document.querySelectorAll('.nav-btn').forEach(btn => { const active=btn.dataset.screen === id; btn.classList.toggle('active',active); if(active)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current'); });
+    document.querySelectorAll('.nav-btn').forEach(btn => { const active=btn.dataset.screen === (id==='screen-program-editor'?'screen-programs':id); btn.classList.toggle('active',active); if(active)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current'); });
 }
 /* @ft-end b014 */
 
@@ -55,6 +55,7 @@ function applyTheme() {
         const style = normalizeAppearanceStyle(DB.settings.appearanceStyle);
         document.body.dataset.appearance = style;
         syncClassicClockTypography(style);
+        applyTimerFont();
         applyBottomNavTransparency(DB.settings.bottomNavTransparency);
         renderBottomNavTransparency();
         document.body.classList.toggle('stage-motion-off', DB.settings.stageMotion === false);
@@ -136,11 +137,57 @@ function renderBottomNavTransparency() {
 function selectStageMotion(enabled) {
     DB.settings.stageMotion = !!enabled; saveDB('settings'); applyTheme();
 }
+const FT_TIMER_FONTS=[
+    {id:'theme',name:'По теме',note:'Прежний'},
+    {id:'rounded',name:'Округлый',note:'Nunito'},
+    {id:'sport',name:'Спортивный',note:'Barlow Condensed'},
+    {id:'mono',name:'Моно',note:'DM Mono'}
+];
+function normalizeTimerFont(value){return ['theme','rounded','sport','mono'].includes(value)?value:'theme';}
+let ftTimerFontObserver=null,ftTimerFontResize=null;
+function applyTimerFont(){
+    const mode=normalizeTimerFont(DB.settings.timerFont);
+    document.body.dataset.timerFont=mode;
+    const clocks=['work-timer','warmup-timer','rest-timer','countdown-timer'].map(id=>document.getElementById(id)).filter(Boolean);
+    if(ftTimerFontObserver){ftTimerFontObserver.disconnect();ftTimerFontObserver=null;}
+    if(ftTimerFontResize){ftTimerFontResize.disconnect();ftTimerFontResize=null;}
+    if(mode==='theme'){clocks.forEach(el=>el.style.removeProperty('--ft-timer-fit'));return;}
+    const fit=el=>{
+        const text=(el.textContent||'').trim();
+        const width=el.closest('.timer-ring-wrap')?.clientWidth||220;
+        const max=Math.floor(width*.88/Math.max(1,text.length*.64));
+        const value=Math.max(22,max)+'px';
+        if(el.style.getPropertyValue('--ft-timer-fit')!==value)el.style.setProperty('--ft-timer-fit',value);
+    };
+    clocks.forEach(fit);
+    if(typeof MutationObserver!=='undefined'){
+        ftTimerFontObserver=new MutationObserver(records=>{
+            const changed=new Set();
+            for(const r of records){const el=r.target.nodeType===3?r.target.parentElement:r.target;if(clocks.includes(el))changed.add(el);}
+            changed.forEach(fit);
+        });
+        clocks.forEach(el=>ftTimerFontObserver.observe(el,{childList:true,characterData:true,subtree:true}));
+    }
+    if(typeof ResizeObserver!=='undefined'){
+        ftTimerFontResize=new ResizeObserver(()=>clocks.forEach(fit));
+        clocks.forEach(el=>{const ring=el.closest('.timer-ring-wrap');if(ring)ftTimerFontResize.observe(ring);});
+    }
+}
+function renderTimerFontOptions(){
+    const c=document.getElementById('timer-font-options');if(!c)return;
+    const active=normalizeTimerFont(DB.settings.timerFont);
+    c.innerHTML=FT_TIMER_FONTS.map(f=>`<button type="button" class="ft-timer-font-card" data-font-choice="${f.id}" aria-pressed="${f.id===active}" onclick="selectTimerFont('${f.id}')"><span class="ft-timer-font-card-label">${f.name}</span><span class="ft-timer-font-sample">08:45</span><span class="ft-timer-font-card-note">${f.note}</span></button>`).join('');
+}
+function selectTimerFont(mode){
+    if(normalizeTimerFont(mode)!==mode)return;
+    DB.settings.timerFont=mode;saveDB('settings');applyTimerFont();renderTimerFontOptions();
+}
 function renderAppearanceStyleOptions() {
     const motion = document.getElementById('stage-motion-option');
     if (motion) motion.checked = DB.settings.stageMotion !== false;
     const select = document.getElementById('appearance-style-options');
     if (select) select.value = normalizeAppearanceStyle(DB.settings.appearanceStyle);
+    renderTimerFontOptions();
 }
 function selectAppearanceStyle(style) {
     if (normalizeAppearanceStyle(style) !== style) return;
