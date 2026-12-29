@@ -38,9 +38,10 @@ function applyNavVisibility() {
     const active = document.querySelector('.screen.active');
     if (!active) return;
     const id = active.id;
-    const showNav = !NO_NAV_SCREENS.includes(id) && id !== 'screen-home' && DB.settings.showBottomNav !== false;
+    const contextSettings = id === 'screen-settings' && ['screen-run','screen-editor','screen-program-editor','screen-preview'].includes(settingsReturnScreen);
+    const showNav = !contextSettings && !NO_NAV_SCREENS.includes(id) && id !== 'screen-home' && DB.settings.showBottomNav !== false;
     document.body.classList.toggle('nav-visible', showNav);
-    document.querySelectorAll('.nav-btn').forEach(btn => { btn.classList.toggle('active', btn.dataset.screen === id); });
+    document.querySelectorAll('.nav-btn').forEach(btn => { const active=btn.dataset.screen === id; btn.classList.toggle('active',active); if(active)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current'); });
 }
 /* @ft-end b014 */
 
@@ -113,7 +114,7 @@ function renderBottomNavTransparency() {
     const current = normalizeBottomNavTransparency(DB.settings.bottomNavTransparency);
     const style = normalizeAppearanceStyle(DB.settings.appearanceStyle);
     const light = document.body.classList.contains('light');
-    const themeValue = style === 'glass' ? (light ? 28 : 42) : style === 'original' ? (light ? 35 : 38) : 0;
+    const themeValue = style === 'glass' ? (light ? 28 : 42) : style === 'original' ? (light ? 35 : 38) : style === 'fitness' ? (light ? 32 : 36) : 0;
     range.value = String(current ?? themeValue);
     const show = value => {
         if (label) label.textContent = value === null ? 'По стилю' : value+'%';

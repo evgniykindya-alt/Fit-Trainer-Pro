@@ -32,18 +32,119 @@ async function resetAllSettings() {
 /* @ft-end b076 */
 
 /* @ft-start b078 */
-function getSettingsGroupsState() {
-    const groups = Array.from(document.querySelectorAll('#screen-settings .settings-group'));
-    return { groups, allOpen: groups.length > 0 && groups.every(group => group.open) };
+const FT_SETTINGS_DESCRIPTIONS = {
+    appearance:'Тема, цвет, размер текста', home:'Видимость разделов и списки',
+    bottomnav:'Нижняя панель, прозрачность, свайпы',
+    behavior:'Управление, запуск, экран', timers:'Отсчёт, интервалы, автозапуск',
+    sound:'Голос, озвучка, сигналы', strength:'Запрос и автоподстановка',
+    progression:'Нагрузка, застой, рекомендации', statistics:'Рекорды и объём нагрузки',
+    'energy-display':'Яркость во время тренировки', comparison:'Прошлые и текущие результаты',
+    sharing:'Карточка и отправка итогов', notify:'Расписание, замеры, тихие часы',
+    watch:'iPhone, Apple Watch, подключение', data:'Импорт, экспорт, резервная копия',
+    about:'Версия, обновления, диагностика'
+};
+let ftSettingsRootScroll=0, ftSettingsRootQuery='', ftSettingsRootFocus=null;
+function ftSettingsScreen(){return document.getElementById('screen-settings');}
+function ftSettingsGroups(){return Array.from(ftSettingsScreen().querySelectorAll('details.settings-group[data-group]'));}
+function ftSettingsLabel(group){
+    const raw=group.querySelector('summary').textContent.trim();
+    const m=raw.match(/^(\p{Extended_Pictographic}[\uFE0F\uFE0E]?)[\s]+(.*)$/u);
+    return {icon:m?m[1]:'⚙️',title:m?m[2]:raw};
 }
-function getSettingsGroupsActionLabel() {
-    return getSettingsGroupsState().allOpen ? 'Свернуть все разделы' : 'Развернуть все разделы';
+function ftSettingsBuildIndex(){
+    const screen=ftSettingsScreen();
+    if(screen.querySelector('.ft-settings-index'))return;
+    const root=document.createElement('div');root.className='ft-settings-index';
+    const empty=document.createElement('p');empty.className='ft-settings-empty';empty.textContent='Ничего не найдено. Попробуйте другое слово.';empty.hidden=true;
+    let section=null,list=null;
+    for(const node of Array.from(screen.children)){
+        if(node.hasAttribute('data-ft-main-section')){
+            section=document.createElement('section');section.className='ft-settings-category';
+            const title=document.createElement('h2');title.textContent=node.querySelector('h2').textContent;
+            section.append(title);
+            list=document.createElement('div');list.className='ft-settings-list';section.append(list);
+            const context=node.querySelector('p');if(context){const note=document.createElement('p');note.className='ft-settings-context';note.textContent=context.textContent;section.append(note);}
+            root.append(section);
+        } else if(node.matches('details.settings-group[data-group]')&&list){
+            const key=node.dataset.group,{icon,title}=ftSettingsLabel(node);
+            const row=document.createElement('button');row.type='button';row.className='ft-settings-link';row.dataset.ftSettingsTarget=key;
+            const glyph=document.createElement('span');glyph.className='ft-settings-link-icon';glyph.setAttribute('aria-hidden','true');glyph.textContent=icon;
+            const copy=document.createElement('span');copy.className='ft-settings-link-copy';
+            const name=document.createElement('span');name.className='ft-settings-link-title';name.textContent=title;
+            const desc=document.createElement('span');desc.className='ft-settings-link-desc';desc.textContent=FT_SETTINGS_DESCRIPTIONS[key]||'';
+            copy.append(name,desc);
+            const chevron=document.createElement('span');chevron.className='ft-settings-chevron';chevron.setAttribute('aria-hidden','true');chevron.textContent='›';
+            row.append(glyph,copy,chevron);row.addEventListener('click',()=>ftOpenSettingsPage(key));list.append(row);
+        }
+    }
+    root.append(empty);screen.querySelector('#settings-search').after(root);
+    screen.dataset.ftSettingsPage='root';
+    const heading=document.createElement('h2');heading.className='ft-settings-page-heading';heading.tabIndex=-1;heading.hidden=true;
+    root.after(heading);
 }
-function toggleAllSettingsGroups() {
-    const state = getSettingsGroupsState();
-    const shouldOpen = !state.allOpen;
-    state.groups.forEach(group => { group.open = shouldOpen; });
-    showToast(shouldOpen ? 'Все разделы развернуты' : 'Все разделы свёрнуты');
+function ftSettingsUpdateIndex(q=''){
+    const screen=ftSettingsScreen(),root=screen.querySelector('.ft-settings-index');
+    if(!root)return;
+    const groups=ftSettingsGroups(),query=q.trim().toLowerCase();
+    for(const row of root.querySelectorAll('[data-ft-settings-target]')){
+        const group=groups.find(g=>g.dataset.group===row.dataset.ftSettingsTarget);
+        const desc=row.querySelector('.ft-settings-link-desc');
+        const matched=group&&!group.classList.contains('setting-search-hidden');
+        row.hidden=!!query&&!matched&&!((row.querySelector('.ft-settings-link-title').textContent+' '+(FT_SETTINGS_DESCRIPTIONS[row.dataset.ftSettingsTarget]||'')).toLowerCase().includes(query));
+        // Keep matching section names readable rather than exposing inactive controls in search.
+        desc.textContent=FT_SETTINGS_DESCRIPTIONS[row.dataset.ftSettingsTarget]||'';
+        if(query&&matched){
+            const candidate=Array.from(group.querySelector('.group-body').children).find(el=>!el.classList.contains('setting-search-hidden')&&!el.hidden&&el.textContent.toLowerCase().includes(query));
+            if(candidate){
+                const snippet=(candidate.querySelector('label,.sound-section-title')?.textContent||'').trim();
+                if(snippet&&snippet.length<=70)desc.textContent=snippet;
+            }
+        }
+    }
+    for(const section of root.querySelectorAll('.ft-settings-category'))section.hidden=!section.querySelector('.ft-settings-link:not([hidden])');
+    root.querySelector('.ft-settings-empty').hidden=!!root.querySelector('.ft-settings-link:not([hidden])');
+}
+function ftSettingsSetPage(key,restore=false){
+    ftSettingsBuildIndex();
+    const screen=ftSettingsScreen(), groups=ftSettingsGroups(),scroller=document.querySelector('.app-container');
+    const group=groups.find(g=>g.dataset.group===key);
+    const chosen=group?key:'root';
+    screen.dataset.ftSettingsPage=chosen;
+    for(const g of groups){g.classList.toggle('ft-settings-current',g===group);if(g===group)g.open=true;}
+    const heading=screen.querySelector('.ft-settings-page-heading');
+    const title=screen.querySelector('.top-bar h1');
+    heading.hidden=!group;
+    heading.textContent=group?ftSettingsLabel(group).title:'';
+    title.textContent='Настройки';
+    const back=screen.querySelector('.top-bar .back-btn');
+    back.setAttribute('aria-label',group?'Назад к настройкам':'Назад');
+    screen.querySelector('.top-bar [aria-label="Действия"]').hidden=!!group;
+    // A detail page always shows its entire existing form, including only valid dependent fields.
+    const search=screen.querySelector('#settings-search');
+    search.value=group?'':(restore?ftSettingsRootQuery:'');
+    filterSettings(search.value);
+    scroller.scrollTop=restore&&!group?ftSettingsRootScroll:0;
+    if(group)heading.focus({preventScroll:true});
+    else if(restore&&ftSettingsRootFocus){
+        screen.querySelector('[data-ft-settings-target="'+ftSettingsRootFocus+'"]')?.focus({preventScroll:true});
+    }
+}
+function ftOpenSettingsPage(key){
+    ftSettingsBuildIndex();
+    if(ftSettingsScreen().dataset.ftSettingsPage==='root'){
+        ftSettingsRootScroll=document.querySelector('.app-container').scrollTop;
+        ftSettingsRootQuery=document.getElementById('settings-search').value;
+        ftSettingsRootFocus=key;
+    }
+    ftSettingsSetPage(key);
+}
+function ftSettingsBack(){
+    if(!ftSettingsScreen().dataset.ftSettingsPage||ftSettingsScreen().dataset.ftSettingsPage==='root')return false;
+    ftSettingsSetPage('root',true);return true;
+}
+function ftSettingsEnter(){
+    ftSettingsRootScroll=0;ftSettingsRootQuery='';ftSettingsRootFocus=null;
+    ftSettingsSetPage('root');
 }
 function resetSettingsSearch() {
     const input = document.getElementById('settings-search');
@@ -60,7 +161,6 @@ function openSettingsActions() {
     ov.innerHTML = `<div class="notif-side-sheet">
         <div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div>
         <h2 class="sheet-title">Настройки · Действия</h2>
-        <button class="btn ghost" onclick="closeTopSheet(); toggleAllSettingsGroups();">${getSettingsGroupsActionLabel()}</button>
         ${hasSearch ? '<button class="btn ghost" onclick="closeTopSheet(); resetSettingsSearch();">✕ Сбросить поиск</button>' : ''}
         <button class="btn ghost" onclick="closeTopSheet(); exportData();">💾 Сделать бэкап</button>
         <div style="color:var(--muted);font-size:.78rem;line-height:1.4;text-align:center;">Создаёт зашифрованную резервную копию всех данных приложения. Для восстановления понадобится пароль.</div>
@@ -118,10 +218,11 @@ function filterSettings(q) {
         }
         finishHeading();
         group.classList.toggle('setting-search-hidden',!!q&&!any);
-        if(q&&any)group.open=true;
+        // Search matches live in the index; opening a page must not change saved accordions.
     });
     document.querySelectorAll("[data-ft-main-section]").forEach(section=>{let next=section.nextElementSibling,visible=false;while(next&&next.matches(".settings-group")){if(!next.classList.contains("setting-search-hidden"))visible=true;next=next.nextElementSibling;}section.hidden=!!q&&!visible;});
     ftRefreshSettingsVisibility();
+    ftSettingsUpdateIndex(q);
 }
 function setWorkoutSettingsPriority(mode, opts) {
     if (mode !== 'global' && mode !== 'workout') return;
@@ -153,14 +254,7 @@ async function enablePersonalSettingsForThisWorkout() {
 function openGlobalWorkoutSettingsFromEditor() {
     try { settingsReturnScreen = 'screen-editor'; } catch(e) {}
     showScreen('screen-settings');
-    setTimeout(() => {
-        try {
-            const g = document.querySelector('#screen-settings details[data-group="behavior"]')
-                || document.querySelector('#screen-settings details[data-group="strength"]')
-                || document.querySelector('#screen-settings details[data-group="timers"]');
-            if (g) { g.open = true; g.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-        } catch(e) {}
-    }, 120);
+    ftOpenSettingsPage("behavior");
 }
 function notifySaved(msg) {
     showToast(msg || '✅ Сохранено');
@@ -294,14 +388,10 @@ function renderSettings() {
     });
     renderThemeModeOptions(); renderAppearanceStyleOptions(); if(typeof renderBottomNavTransparency==='function')renderBottomNavTransparency(); renderFontSizeOptions(); renderSoundModeOptions(); renderSoundOptions(); renderVoiceOptions(); renderVoiceRateOptions(); renderMinuteBeepOptions(); renderCountdownIntervals(); renderFinalWarnOptions(); renderSnoozeDurationOptions();
     updateAnnounceVisibility(); updateBackupInfo(); updateErrorLogInfo();
-    document.querySelectorAll('#screen-settings .settings-group').forEach(group => {
-        const key = group.dataset.group;
-        if (!key) return;
-        if (DB.settings.accordions && DB.settings.accordions[key] !== undefined) group.open = DB.settings.accordions[key];
-        if (group.dataset.accBound === '1') return;
-        group.dataset.accBound = '1';
-        group.addEventListener('toggle', () => { DB.settings.accordions = DB.settings.accordions || {}; DB.settings.accordions[key] = group.open; saveDB('settings'); });
-    });
+    // The full-screen settings pages do not alter the legacy saved accordion preferences.
+    ftSettingsBuildIndex();
+    const selectedGroup=ftSettingsScreen().querySelector('.settings-group.ft-settings-current');
+    if(selectedGroup)selectedGroup.open=true;
     const map = {
         'set-wakelock': 'wakeLock', 'set-countdown': 'countdown', 'set-reset-countdown': 'resetCountdown', 'set-smart-progression': 'smartProgression', 'set-smart-plateau':'smartPlateau','set-smart-decline':'smartDecline','set-smart-rest':'smartRest', 'set-default-auto': 'defaultAutoStart',
         'set-continuous-beep': 'continuousBeep', 'set-overtime-stopwatch': 'overtimeStopwatch', 'set-final-warn': '_finalWarnToggle', 'set-minute-beep': 'minuteBeep',

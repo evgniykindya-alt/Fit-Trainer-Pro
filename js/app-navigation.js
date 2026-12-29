@@ -53,6 +53,7 @@ function resumeRunAfterSettings() {
     renderRun();
 }
 function closeSettings() {
+    if (ftSettingsBack()) return;
     const target = settingsReturnScreen || 'screen-home';
     settingsReturnScreen = 'screen-home';
     if (target === 'screen-run' && (!runState || runState.phase === 'finish')) {
@@ -88,10 +89,10 @@ function performScreenSwipe(direction) {
     if (hasOpenOverlay()) return;
     const active=document.querySelector('.screen.active')?.id;
     if (active === 'screen-run' && direction === -1) { confirmExit(); return; }
-    if (isWorkoutActive()) return;
-    if (direction === -1 && active === 'screen-settings' && settingsReturnScreen !== 'screen-home') {
+    if (direction === -1 && active === 'screen-settings') {
         closeSettings(); return;
     }
+    if (isWorkoutActive()) return;
     // Nested screens use their own back action, preserving editor cancellation
     // and the correct parent (workouts, templates or programs).
     if (direction === -1 && ['screen-editor','screen-program-editor','screen-preview'].includes(active)) {
@@ -112,6 +113,8 @@ function showScreen(id) {
     if (!targetScreen) { console.warn('[showScreen] not found:', id); return; }
     const prevActive = document.querySelector('.screen.active');
     const prevId = prevActive ? prevActive.id : null;
+    if (id === 'screen-settings' && prevId !== id && settingsReturnScreen === 'screen-home' && prevId && swipeScreens.has(prevId)) settingsReturnScreen=prevId;
+    if (prevId === 'screen-settings' && id !== prevId) settingsReturnScreen='screen-home';
     recordSwipeScreen(prevId,id);
     if (prevId === 'screen-workouts' && id !== 'screen-workouts') { resetWorkoutFilters(); exitWorkoutsBulkMode(); }
     if (prevId === 'screen-history' && id !== 'screen-history') { resetHistoryFilters(); exitHistoryBulkMode(); }
@@ -127,7 +130,7 @@ function showScreen(id) {
     try { if (id === 'screen-home') { if (typeof ensureNoStuckRunState === 'function') ensureNoStuckRunState(); renderHomeTodayBanner(); renderStreakBanner(); applyHomeMenuVisibility(); if (typeof applyQuickStartCollapsed === 'function') applyQuickStartCollapsed(); updateFooter(); } } catch(e) { console.error('[showScreen home]', e); }
     try { if (id === 'screen-workouts') renderWorkoutsList(); } catch(e) { console.error('[showScreen workouts]', e); }
     try { if (id === 'screen-history') renderHistory(); } catch(e) { console.error('[showScreen history]', e); }
-    try { if (id === 'screen-settings') { renderSettings(); const searchEl = document.getElementById('settings-search'); if (searchEl) { searchEl.value = ''; filterSettings(''); } } } catch(e) { console.error('[showScreen settings]', e); }
+    try { if (id === 'screen-settings') { renderSettings(); ftSettingsEnter(); } } catch(e) { console.error('[showScreen settings]', e); }
     try { if (id === 'screen-templates') renderTemplates(); } catch(e) { console.error('[showScreen templates]', e); }
     try { if (id === 'screen-programs') renderPrograms(); } catch(e) { console.error('[showScreen programs]', e); }
     try { if (id === 'screen-activity') renderActivity(); } catch(e) { console.error('[showScreen activity]', e); const c = document.getElementById('activity-content'); if (c) c.innerHTML = '<div class="empty-state"><span class="icon">⚠️</span><div class="title">Ошибка загрузки</div>Обновите страницу или проверьте консоль.</div>'; }
@@ -215,8 +218,7 @@ function ftOpenPushDestination(route) {
     if(route.type==='backup'){
         settingsReturnScreen='screen-home';
         showScreen('screen-settings');
-        const group=document.querySelector('#screen-settings [data-group="data"]');
-        if(group){group.open=true;group.scrollIntoView?.({block:'start'});}
+        ftOpenSettingsPage('data');
     }
 }
 let ftPushReady=false,ftPushPending=null,ftPushRetry=null,ftPushLastClick='';
