@@ -913,6 +913,9 @@ async function finishExercise() {
                 lastW = Number(runState.setWeights[runState.index][runState.setWeights[runState.index].length - 1]) || 0;
             }
             const goal=Array.isArray(el.setTargets)?FTCore.repGoal(el,setNo):el.targetReps||10;
+            const plannedWeight=canAskWeight?FTCore.weightGoal(el,setNo):null;
+            const separateWeight=el.type==='sets'&&el.setWeightTargets?.some(FTCore.validWeightGoal);
+
             let defaultRepsVal = el.targetReps ? goal : (Array.isArray(el.setTargets)?goal:0);
             if (canAskReps && getEffectiveSetting('autoFillReps')) {
                 defaultRepsVal = getSuggestedReps(el.name, setNo, defaultRepsVal);
@@ -926,7 +929,7 @@ async function finishExercise() {
                 askReps: canAskReps,
                 askWeight: canAskWeight,
                 defaultReps: defaultRepsVal,
-                defaultWeight: lastW || 0, allowGoal: canAskReps && !runState.isTemp, goalLabel: Array.isArray(el.setTargets)&&el.type==='sets'?'Установить как цель подхода '+setNo:el.type==='sets'?'Установить как общую цель':null
+                defaultWeight: plannedWeight ?? (lastW || 0), targetWeight:plannedWeight, allowWeightGoal:canAskWeight&&!runState.isTemp&&!runState.isDeload, weightGoalLabel:separateWeight?'Вес как цель подхода '+setNo:'Вес как общую цель', allowGoal: canAskReps && !runState.isTemp, goalLabel: Array.isArray(el.setTargets)&&el.type==='sets'?'Установить как цель подхода '+setNo:el.type==='sets'?'Установить как общую цель':null
             });
             if (!stillCurrent()) return;
             if (asked === null) {
@@ -938,6 +941,7 @@ async function finishExercise() {
         if (!stillCurrent()) return;
         runState.smartMeasured ||= {};
         runState.smartMeasured[finishIndex] = runState.smartMeasured[finishIndex] !== false && !!(asked && canAskReps);
+        if(asked?.weightAsGoal&&canAskWeight&&FTCore.validWeightGoal(asked.weight))persistExerciseWeightGoal(runState,el,asked.weight,el.type==='sets'&&el.setWeightTargets?.some(FTCore.validWeightGoal)?(runState.currentSet||1):0);
         if (asked?.asGoal && asked.reps > 0) persistExerciseGoal(runState, el, Math.min(999,asked.reps),false,Array.isArray(el.setTargets)&&el.type==='sets'?(runState.currentSet||1):0);
         const elapsed = getCurrentElapsed('work');
         stopTimer('work'); runState.workPaused = false;

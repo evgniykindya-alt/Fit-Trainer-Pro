@@ -2886,10 +2886,10 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-warmup .warmup-flame .flame-outer{opacity:1}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-warmup .warmup-flame .flame-inner{fill:var(--text);opacity:.48}
 @keyframes ftFlameTogether{0%,100%{transform:scale(.96)}50%{transform:scale(1.035)}}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .run-timer-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .run-timer-controls .timer-mute-btn{float:none;margin:0;flex:0 0 54px}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .run-timer-controls #timer-mute-btn{margin-left:auto}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .run-timer-controls:has(#timer-reset-btn[hidden]):has(#timer-mute-btn[style*="display: none"]){display:none}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-run .run-timer-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-run .run-timer-controls .timer-mute-btn{float:none;margin:0;flex:0 0 54px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-run .run-timer-controls #timer-mute-btn{margin-left:auto}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-run .run-timer-controls:has(#timer-reset-btn[hidden]):has(#timer-mute-btn[style*="display: none"]){display:none}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-rest:is(.free-water,.free-rest) .free-rest-art{display:block;width:min(190px,65vw);margin:16px auto 24px;color:var(--water)}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-rest.free-rest .free-rest-art{color:var(--blue)}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #phase-rest:is(.free-water,.free-rest) :is(#rest-middle-icon,#rest-ring-wrap){display:none!important}
@@ -2921,9 +2921,9 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run.stage-expired :is(#phase-work,#phase-rest) .timer-ring-wrap {--stage-clock-color:var(--danger)!important}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run.stage-expired :is(#work-timer,#rest-timer){color:var(--danger)!important}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run.stage-expired :is(#ring-work,#ring-rest){stroke:var(--danger)!important}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run.active{padding-bottom:calc(92px + var(--sab));animation:none}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .run-timer-controls{position:fixed;left:20px;right:20px;bottom:calc(12px + var(--sab));margin:0;z-index:101;pointer-events:none}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run .run-timer-controls .timer-mute-btn{pointer-events:auto;position:relative;inset:auto}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-run.active{padding-bottom:calc(92px + var(--sab));animation:none}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-run .run-timer-controls{position:fixed;left:20px;right:20px;bottom:calc(12px + var(--sab));margin:0;z-index:101;pointer-events:none}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-run .run-timer-controls .timer-mute-btn{pointer-events:auto;position:relative;inset:auto}
 
 /* Explicit free-stage presentation, including Safari fallback without :is(). */
 body[data-appearance="glass"] #phase-rest.free-water .free-rest-art,
@@ -2957,10 +2957,10 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="f
 /* Sliding selection, only in the three modern appearances. */
 .nav-slide-pill {display:none;pointer-events:none;position:absolute;left:0;top:0;z-index:0;transition:transform .23s cubic-bezier(.2,.8,.2,1),width .23s,height .23s;background:var(--primary-soft);border-radius:22px;}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .bottom-nav {touch-action:none;user-select:none;-webkit-user-select:none;}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .bottom-nav.nav-slide-ready .nav-slide-pill {display:block;}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .bottom-nav.nav-slide-ready .nav-btn {z-index:1;background:transparent;box-shadow:none;color:var(--muted-2);}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .bottom-nav.nav-slide-ready .nav-btn .nav-icon {background:transparent;transform:none;}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .bottom-nav.nav-slide-ready .nav-btn.nav-preview {color:var(--primary);}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .bottom-nav.nav-slide-ready .nav-slide-pill {display:block;}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .bottom-nav.nav-slide-ready .nav-btn {z-index:1;background:transparent;box-shadow:none;color:var(--muted-2);}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .bottom-nav.nav-slide-ready .nav-btn .nav-icon {background:transparent;transform:none;}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .bottom-nav.nav-slide-ready .nav-btn.nav-preview {color:var(--primary);}
 body[data-appearance="glass"] .nav-slide-pill {border-radius:24px;box-shadow:inset 0 1px 2px #ffffff55;background:var(--primary-soft);}
 body[data-appearance="native"] .nav-slide-pill {border-radius:9px;}
 body[data-appearance="fitness"] .nav-slide-pill {background:var(--primary);border-radius:22px;}
@@ -3006,9 +3006,9 @@ body.stage-motion-off .notif-center-sheet .notif-card.notif-unfinished {animatio
 @media(prefers-reduced-motion:reduce){body .notif-center-sheet .notif-card.notif-unfinished{animation:none!important}}
 
 /* Unified outline glyphs: preserve source text and Classic presentation. */
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .ft-ui-glyph {display:inline-block;position:relative;width:1em;height:1em;vertical-align:-.12em;color:transparent;white-space:nowrap;overflow:hidden;flex-shrink:0}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .ft-ui-glyph::after {content:"";position:absolute;inset:0;background:var(--ft-glyph-color,var(--primary));-webkit-mask:var(--ft-glyph) center/contain no-repeat;mask:var(--ft-glyph) center/contain no-repeat;pointer-events:none}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .nav-icon .ft-ui-glyph::after {background:var(--ft-glyph-color,var(--primary))}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .ft-ui-glyph {display:inline-block;position:relative;width:1em;height:1em;vertical-align:-.12em;color:transparent;white-space:nowrap;overflow:hidden;flex-shrink:0}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .ft-ui-glyph::after {content:"";position:absolute;inset:0;background:var(--ft-glyph-color,var(--primary));-webkit-mask:var(--ft-glyph) center/contain no-repeat;mask:var(--ft-glyph) center/contain no-repeat;pointer-events:none}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .nav-icon .ft-ui-glyph::after {background:var(--ft-glyph-color,var(--primary))}
 body[data-appearance="fitness"] .nav-btn.nav-preview .ft-ui-glyph::after {background:var(--bg)}
 .notif-resume-lift {transform-box:view-box;transform-origin:20px 20px;animation:ftNotifLiftVisible 2.8s ease-in-out infinite}
 @keyframes ftNotifLiftVisible {0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
@@ -3016,17 +3016,17 @@ body.stage-motion-off .notif-resume-lift {animation:none}
 @media(prefers-reduced-motion:reduce){.notif-resume-lift{animation:none}}
 
 /* 1.2.126: inline glyphs inherit semantic control colors. */
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .ft-ui-glyph {color:inherit;-webkit-text-fill-color:transparent;width:1.1em;height:1.1em;vertical-align:-.17em}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(button,.btn,.icon-btn) .ft-ui-glyph::after {background:currentColor}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .exercise-number .ft-ui-glyph::after {background:currentColor}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run button .ft-ui-glyph {width:1.15em;height:1.15em}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .ft-ui-glyph {color:inherit;-webkit-text-fill-color:transparent;width:1.1em;height:1.1em;vertical-align:-.17em}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(button,.btn,.icon-btn) .ft-ui-glyph::after {background:currentColor}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .exercise-number .ft-ui-glyph::after {background:currentColor}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-run button .ft-ui-glyph {width:1.15em;height:1.15em}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .exercise-block input[type="number"] {background:var(--card-2);color:var(--text);border:1px solid var(--border);border-radius:var(--r-sm);color-scheme:dark}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) .tm-icon .ft-ui-glyph {width:1.25em;height:1.25em}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .tm-icon .ft-ui-glyph {width:1.25em;height:1.25em}
 
 /* 1.2.128: flat, high-contrast stage badges; no decorative inner expiry ring. */
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(.preview-exercise.warmup .num,.preview-exercise.water .num,.exercise-block.warmup-block .exercise-number,.exercise-block.water-type .exercise-number) {color:#102033}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(.preview-exercise.rest .num,.exercise-block.rest-block:not(.water-type) .exercise-number) {color:#101827}
-body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) :is(.preview-exercise .num,.exercise-block .exercise-number) .ft-ui-glyph::after {background:currentColor}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(.preview-exercise .num,.exercise-block .exercise-number) .ft-ui-glyph::after {background:currentColor}
 body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="fitness"]) #screen-run.stage-expired .expired-inner {display:none}
 /* Run navigation undo is independent of phase rendering and generic toasts. */
 #run-navigation-undo {position:fixed;left:16px;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));margin:auto;max-width:440px;z-index:10003;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow:hidden;text-align:left;pointer-events:auto;}
@@ -3667,17 +3667,17 @@ body.nav-visible #ft-audio-unlock{padding-bottom:calc(var(--nav-h) + var(--sab,0
 @media(min-width:700px){#screen-settings .ft-settings-index,#screen-settings .ft-settings-current{max-width:660px;margin-inline:auto}}
 
 /* Fitness and Glass: floating glass tabs with the existing sliding selection. */
-body:is([data-appearance="fitness"],[data-appearance="glass"]){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]){
  --ft-floating-tab-height:62px;
  --ft-floating-tab-bottom:max(9px,calc(var(--sab) + 1px));
  --nav-h:67px;
 }
-body:is([data-appearance="fitness"],[data-appearance="glass"]) .bottom-nav{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .bottom-nav{
   bottom:var(--ft-floating-tab-bottom);height:var(--ft-floating-tab-height);
   left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));
   border-radius:32px;padding:4px;gap:0;isolation:isolate;
 }
-body:is([data-appearance="fitness"],[data-appearance="glass"]).nav-visible .screen{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]).nav-visible .screen{
   padding-bottom:calc(var(--ft-floating-tab-height) + var(--ft-floating-tab-bottom) + 17px);
 }
 body[data-appearance="fitness"] .bottom-nav{
@@ -3698,11 +3698,11 @@ body.light[data-appearance="fitness"] .bottom-nav{border-color:#ffffffcb;box-sha
     background:linear-gradient(165deg,#ffffff16,transparent 65%),color-mix(in srgb,var(--card) var(--ft-nav-fill,100%),transparent);
   }
 }
-body:is([data-appearance="fitness"],[data-appearance="glass"]) .bottom-nav .nav-btn{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .bottom-nav .nav-btn{
   border-radius:26px;min-width:0;gap:4px;min-height:44px;padding:3px 1px;
   font-size:clamp(8px,2.4vw,11px);font-weight:620;
 }
-body:is([data-appearance="fitness"],[data-appearance="glass"]) .bottom-nav .nav-btn span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .bottom-nav .nav-btn span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 body[data-appearance="fitness"] .bottom-nav .nav-btn.active,
 body[data-appearance="fitness"] .nav-slide-pill{
   color:var(--primary);border-radius:27px;
@@ -3714,11 +3714,11 @@ body.light[data-appearance="fitness"] .bottom-nav .nav-btn.active,
 body.light[data-appearance="fitness"] .nav-slide-pill{background:linear-gradient(155deg,#b3e45665,#d4eaa540);border-color:#7c9f3c55;box-shadow:inset 0 1px 1px #ffffffaa,0 2px 6px #43610612}
 body[data-appearance="fitness"] .bottom-nav.nav-slide-ready .nav-btn.nav-preview{color:var(--primary);border:0;background:transparent;box-shadow:none}
 body[data-appearance="fitness"] .nav-btn.nav-preview .ft-ui-glyph::after{background:var(--primary)}
-body:is([data-appearance="fitness"],[data-appearance="glass"]) .bottom-nav.nav-slide-ready .nav-btn:not(.nav-preview){color:var(--text)}
-body:is([data-appearance="fitness"],[data-appearance="glass"]) .bottom-nav.nav-slide-ready .nav-btn:not(.nav-preview) .ft-ui-glyph::after{background:var(--text)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .bottom-nav.nav-slide-ready .nav-btn:not(.nav-preview){color:var(--text)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .bottom-nav.nav-slide-ready .nav-btn:not(.nav-preview) .ft-ui-glyph::after{background:var(--text)}
 @media(prefers-reduced-transparency:reduce){
-  body:is([data-appearance="fitness"],[data-appearance="glass"]) .bottom-nav,
-  body:is([data-appearance="fitness"],[data-appearance="glass"])[data-nav-transparency] .bottom-nav{
+  body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .bottom-nav,
+  body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"])[data-nav-transparency] .bottom-nav{
     background:var(--card)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important
   }
 }
@@ -3729,16 +3729,16 @@ body:is([data-appearance="fitness"],[data-appearance="glass"]) .bottom-nav.nav-s
 
 /* Native controls remain focusable and keep their original change events.
    Modern appearances show switches only on the dedicated settings pages. */
-body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row > input[type="checkbox"]{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row > input[type="checkbox"]{
   -webkit-appearance:none;appearance:none;order:2;width:45px;height:27px;flex:0 0 45px;margin:0;
   border-radius:999px;border:1px solid var(--border);
   background:radial-gradient(circle at 12px 50%,#f7f7f7 0 9px,#0002 9.5px,transparent 11px),var(--card-3);
 }
-body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row > input[type="checkbox"]:checked{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row > input[type="checkbox"]:checked{
   border-color:var(--primary);background:radial-gradient(circle at 31px 50%,#fff 0 9px,#0002 9.5px,transparent 11px),var(--primary-strong);
 }
-body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row > input[type="checkbox"]:disabled{opacity:.5;cursor:default}
-body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row > input[type="checkbox"]:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row > input[type="checkbox"]:disabled{opacity:.5;cursor:default}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row > input[type="checkbox"]:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
 #screen-settings .ft-settings-context{color:var(--muted);font-size:.77rem;line-height:1.45;margin:8px 4px 0}
 
 /* The return control remains at the safe top edge even deep in a long settings page. */
@@ -3751,6 +3751,25 @@ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="
 }
 @media(min-width:700px){#screen-settings[data-ft-settings-page] > .top-bar::before{left:-24px;right:-24px}}
 
+
+/* Shared UI geometry with each appearance's own palette. */
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]){
+ --ft-fit-panel:linear-gradient(150deg,color-mix(in srgb,var(--card) 88%,var(--primary)),var(--card));
+ --ft-fit-panel-neutral:var(--card);
+ --ft-fit-raised:var(--card-2);
+ --ft-fit-border:var(--border);
+ --ft-fit-line:var(--border-soft);
+ --ft-fit-emphasis:color-mix(in srgb,var(--primary) 14%,var(--card));
+ --ft-fit-selection:color-mix(in srgb,var(--primary) 21%,var(--card));
+ --ft-fit-button-glow:inset 0 1px 1px color-mix(in srgb,var(--primary) 14%,transparent);
+ --ft-fit-sheet:color-mix(in srgb,var(--card) 96%,transparent);
+}
+body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs{
+ --cal-done:var(--accent);--cal-plan:#78baff;--cal-missed:#ff7788;--cal-partial:#ffb74c;--cal-rest:#a9c5b7;--cal-cancel:var(--muted);
+}
+body.light:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs{
+ --cal-done:var(--accent);--cal-plan:#1262b2;--cal-missed:#bb294c;--cal-partial:#9b5b00;--cal-rest:#507968;--cal-cancel:var(--muted);
+}
 /* Apple Fitness visual pass. This is an optional skin: no data, timer,
    navigation, gesture or calculation code is changed. Keep status colors. */
 body[data-appearance="fitness"]{
@@ -3775,218 +3794,210 @@ body.light[data-appearance="fitness"]{
   --ft-fit-button-glow:0 1px 6px #52702418,inset 0 1px 1px #fff;
   --ft-fit-sheet:rgba(249,251,245,.96);
 }
-body[data-appearance="fitness"] :is(#screen-home,#screen-workouts,#screen-templates,#screen-programs,#screen-program-editor,#screen-editor,#screen-preview,#screen-run,#screen-activity,#screen-history,#screen-measurements){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-home,#screen-workouts,#screen-templates,#screen-programs,#screen-program-editor,#screen-editor,#screen-preview,#screen-activity,#screen-history,#screen-measurements){
   --ft-control-radius:19px;
   --ft-control-tint:14%;
   --ft-control-edge:30%;
 }
 
 /* Unified headings and the original tap targets. */
-body[data-appearance="fitness"] .screen:not(#screen-settings)>.top-bar h1{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .screen:not(#screen-settings):not(#screen-run)>.top-bar h1{
   font-size:1.23rem;font-weight:760;letter-spacing:-.025em;
 }
-body[data-appearance="fitness"] #screen-home>h1{font-size:1.56rem;letter-spacing:-.045em;line-height:1.2;margin-top:4px}
-body[data-appearance="fitness"] .screen:not(#screen-settings)>.top-bar .back-btn{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-home>h1{font-size:1.56rem;letter-spacing:-.045em;line-height:1.2;margin-top:4px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .screen:not(#screen-settings):not(#screen-run)>.top-bar .back-btn{
   border-radius:50%;background:var(--ft-fit-raised);border-color:var(--ft-fit-border);
 }
-body[data-appearance="fitness"] .screen:not(#screen-settings)>.top-bar .back-btn[aria-label="Назад"]{font-size:0;color:var(--text)}
-body[data-appearance="fitness"] .screen:not(#screen-settings)>.top-bar .back-btn[aria-label="Назад"]::before{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .screen:not(#screen-settings):not(#screen-run)>.top-bar .back-btn[aria-label="Назад"]{font-size:0;color:var(--text)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .screen:not(#screen-settings):not(#screen-run)>.top-bar .back-btn[aria-label="Назад"]::before{
   content:'';width:22px;height:22px;background:currentColor;
   -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M15%205l-7%207%207%207'%20fill='none'%20stroke='black'%20stroke-width='2.4'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M15%205l-7%207%207%207'%20fill='none'%20stroke='black'%20stroke-width='2.4'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
 }
 /* The icon remains a readable arrow where CSS masks are not supported. */
 @supports not ((mask:url("") center/contain no-repeat) or (-webkit-mask:url("") center/contain no-repeat)){
- body[data-appearance="fitness"] .screen:not(#screen-settings)>.top-bar .back-btn[aria-label="Назад"]{font-size:1.1rem}
- body[data-appearance="fitness"] .screen:not(#screen-settings)>.top-bar .back-btn[aria-label="Назад"]::before{display:none}
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .screen:not(#screen-settings):not(#screen-run)>.top-bar .back-btn[aria-label="Назад"]{font-size:1.1rem}
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .screen:not(#screen-settings):not(#screen-run)>.top-bar .back-btn[aria-label="Назад"]::before{display:none}
 }
-body[data-appearance="fitness"] .screen:not(#screen-settings)>.top-bar .back-btn[aria-label="Действия"]{font-size:0!important}
-body[data-appearance="fitness"] .screen:not(#screen-settings)>.top-bar .back-btn[aria-label="Действия"]::before{content:'•••';font-size:13px;letter-spacing:2px;line-height:1}
-body[data-appearance="fitness"] .screen:not(#screen-settings) :is(h2,.template-section-title,.settings-section-label){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .screen:not(#screen-settings):not(#screen-run)>.top-bar .back-btn[aria-label="Действия"]{font-size:0!important}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .screen:not(#screen-settings):not(#screen-run)>.top-bar .back-btn[aria-label="Действия"]::before{content:'•••';font-size:13px;letter-spacing:2px;line-height:1}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .screen:not(#screen-settings):not(#screen-run) :is(h2,.template-section-title,.settings-section-label){
   letter-spacing:.02em;
 }
 
 /* Uniform surfaces, with lime reserved for actions/progress. Do not
    recolor warning, rest, cancelled, dragged or selected-state cards. */
-body[data-appearance="fitness"] :is(#screen-home,#screen-workouts,#screen-templates,#screen-programs,#screen-program-editor,#screen-editor,#screen-preview,#screen-activity,#screen-history,#screen-measurements) :is(.card,.workout-item,.template-card,.activity-card,.history-card,.history-summary-card,.measure-current-card,.measure-goal-card,.measure-section-card,.program-overview-card,.prog-calendar,.week-block,.streak-banner,.home-hero,.settings-group,.record-item):not(.dragging):not(.ft-dragging):not(.cancelled):not(.calendar-cancelled-card):not(.rest-block){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-home,#screen-workouts,#screen-templates,#screen-programs,#screen-program-editor,#screen-editor,#screen-preview,#screen-activity,#screen-history,#screen-measurements) :is(.card,.workout-item,.template-card,.activity-card,.history-card,.history-summary-card,.measure-current-card,.measure-goal-card,.measure-section-card,.program-overview-card,.prog-calendar,.week-block,.streak-banner,.home-hero,.settings-group,.record-item):not(.dragging):not(.ft-dragging):not(.cancelled):not(.calendar-cancelled-card):not(.rest-block){
   background:var(--ft-fit-panel-neutral);border-color:var(--ft-fit-border);
   box-shadow:inset 0 1px 0 var(--ft-fit-line);
 }
-body[data-appearance="fitness"] :is(#screen-home,#screen-history,#screen-measurements) :is(.streak-banner,.home-hero,.history-summary-card,.measure-current-card):not(.dragging):not(.ft-dragging){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-home,#screen-history,#screen-measurements) :is(.streak-banner,.home-hero,.history-summary-card,.measure-current-card):not(.dragging):not(.ft-dragging){
   background:var(--ft-fit-panel);border-color:var(--ft-fit-border);
 }
-body[data-appearance="fitness"] #screen-home :is(.menu-btn,.home-nav-arrow,.icon-toggle-btn):not(.disabled):not(.dragging):not(.ft-dragging){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-home :is(.menu-btn,.home-nav-arrow,.icon-toggle-btn):not(.disabled):not(.dragging):not(.ft-dragging){
   background-image:linear-gradient(145deg,#ffffff08,transparent 70%);border-color:var(--ft-fit-border);
 }
-body[data-appearance="fitness"] #screen-home .menu-btn.menu-wide[data-color="primary"]{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-home .menu-btn.menu-wide[data-color="primary"]{
   background:var(--ft-fit-panel);border-color:color-mix(in srgb,var(--primary) 43%,transparent);
 }
-body[data-appearance="fitness"] :is(.streak-cell,.heatmap-cell).lv1{background:color-mix(in srgb,var(--primary) 27%,var(--card-2))}
-body[data-appearance="fitness"] :is(.streak-cell,.heatmap-cell).lv2{background:color-mix(in srgb,var(--primary) 56%,var(--card-2))}
-body[data-appearance="fitness"] :is(.streak-cell,.heatmap-cell).lv3{background:var(--primary)}
-body[data-appearance="fitness"] .heatmap-legend .heatmap-legend-box:nth-child(3){background:color-mix(in srgb,var(--primary) 27%,var(--card-2))!important}
-body[data-appearance="fitness"] .heatmap-legend .heatmap-legend-box:nth-child(4){background:color-mix(in srgb,var(--primary) 56%,var(--card-2))!important}
-body[data-appearance="fitness"] :is(.workout-name,.template-name,.history-info .name,.program-overview-top strong){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(.streak-cell,.heatmap-cell).lv1{background:color-mix(in srgb,var(--primary) 27%,var(--card-2))}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(.streak-cell,.heatmap-cell).lv2{background:color-mix(in srgb,var(--primary) 56%,var(--card-2))}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(.streak-cell,.heatmap-cell).lv3{background:var(--primary)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .heatmap-legend .heatmap-legend-box:nth-child(3){background:color-mix(in srgb,var(--primary) 27%,var(--card-2))!important}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .heatmap-legend .heatmap-legend-box:nth-child(4){background:color-mix(in srgb,var(--primary) 56%,var(--card-2))!important}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(.workout-name,.template-name,.history-info .name,.program-overview-top strong){
   letter-spacing:-.018em;
 }
-body[data-appearance="fitness"] #screen-activity .activity-kpis>div{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-activity .activity-kpis>div{
   border-radius:15px;background:var(--ft-fit-raised);border-color:var(--ft-fit-border);
 }
-body[data-appearance="fitness"] #screen-activity .activity-kpis b{color:var(--primary);font-weight:760}
-body[data-appearance="fitness"] :is(#screen-history,#screen-measurements) :is(.history-summary-big,.measure-current-value){letter-spacing:-.045em;font-weight:780;font-variant-numeric:tabular-nums}
-body[data-appearance="fitness"] :is(#screen-history,#screen-measurements) .history-summary-item{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-activity .activity-kpis b{color:var(--primary);font-weight:760}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-history,#screen-measurements) :is(.history-summary-big,.measure-current-value){letter-spacing:-.045em;font-weight:780;font-variant-numeric:tabular-nums}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-history,#screen-measurements) .history-summary-item{
   border-radius:13px;background:var(--ft-fit-raised);border-color:var(--ft-fit-border);
 }
-body[data-appearance="fitness"] #screen-programs .prog-calendar-nav button{border-radius:11px;background:var(--ft-fit-raised);border-color:var(--ft-fit-border)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day.calendar-state-empty{background:var(--card-2);border-radius:12px}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day.today{box-shadow:inset 0 0 0 1px var(--primary-soft);border-radius:12px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-nav button{border-radius:11px;background:var(--ft-fit-raised);border-color:var(--ft-fit-border)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.calendar-state-empty{background:var(--card-2);border-radius:12px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.today{box-shadow:inset 0 0 0 1px var(--primary-soft);border-radius:12px}
 
 /* Segmented controls all use the same selected capsule as the glass tab bar. */
-body[data-appearance="fitness"] :is(#screen-history,#screen-measurements) :is(.tabs,.measure-range-control,.history-group-controls),
-body[data-appearance="fitness"] #activity-content .activity-tabs{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-history,#screen-measurements) :is(.tabs,.measure-range-control,.history-group-controls),
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #activity-content .activity-tabs{
   background:var(--ft-fit-raised);border-color:var(--ft-fit-border);border-radius:16px;
 }
-body[data-appearance="fitness"] :is(#screen-history,#screen-measurements) :is(.tab,.measure-range-btn,.history-group-controls button),
-body[data-appearance="fitness"] #activity-content .activity-tabs button{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-history,#screen-measurements) :is(.tab,.measure-range-btn,.history-group-controls button),
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #activity-content .activity-tabs button{
   border-radius:12px;background:transparent;color:var(--muted);box-shadow:none;
 }
-body[data-appearance="fitness"] :is(#screen-history,#screen-measurements) :is(.tab.active,.measure-range-btn.active,.history-group-controls button.active),
-body[data-appearance="fitness"] #activity-content .activity-tabs button.active{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-history,#screen-measurements) :is(.tab.active,.measure-range-btn.active,.history-group-controls button.active),
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #activity-content .activity-tabs button.active{
   background:var(--ft-fit-selection);color:var(--primary);
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 39%,transparent),var(--ft-fit-button-glow);
   font-weight:750;
 }
-body[data-appearance="fitness"] :is(#screen-history,#screen-measurements,#screen-activity) :is(.tabs,.measure-range-control,.activity-tabs) :is(.tab,button):focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-history,#screen-measurements,#screen-activity) :is(.tabs,.measure-range-control,.activity-tabs) :is(.tab,button):focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
 
 /* Lists, forms and action sheets. Keep their existing targets and labels. */
-body[data-appearance="fitness"] :is(#screen-home,#screen-workouts,#screen-templates,#screen-programs,#screen-program-editor,#screen-editor,#screen-preview,#screen-activity,#screen-history,#screen-measurements,.notif-side-sheet,.bottom-sheet,.notif-management-dialog) :is(.input,.select,.exercise-name-input):not(:disabled){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-home,#screen-workouts,#screen-templates,#screen-programs,#screen-program-editor,#screen-editor,#screen-preview,#screen-activity,#screen-history,#screen-measurements,.notif-side-sheet,.bottom-sheet,.notif-management-dialog) :is(.input,.select,.exercise-name-input):not(:disabled){
   border-color:var(--ft-fit-border);background-color:var(--card-2);border-radius:13px;
 }
-body[data-appearance="fitness"] :is(#screen-workouts,#screen-templates,#screen-programs,#screen-editor,#screen-program-editor,#screen-preview,#screen-activity,#screen-history,#screen-measurements) :is(.icon-btn,.icon-toggle-btn):not(.delete):not(:disabled){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-workouts,#screen-templates,#screen-programs,#screen-editor,#screen-program-editor,#screen-preview,#screen-activity,#screen-history,#screen-measurements) :is(.icon-btn,.icon-toggle-btn):not(.delete):not(:disabled){
   background:var(--ft-fit-raised);border-color:var(--ft-fit-border);border-radius:12px;
 }
-body[data-appearance="fitness"] :is(#screen-workouts,#screen-templates,#screen-programs,#screen-editor,#screen-program-editor,#screen-preview,#screen-activity,#screen-history,#screen-measurements,.notif-side-sheet,.bottom-sheet) :is(.btn.accent,.btn-start-workout):not(:disabled):not(.disabled):not(.active):not([aria-pressed="true"]):not(.small):not(.warn):not(.danger):not(.blue):not(.water){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-workouts,#screen-templates,#screen-programs,#screen-editor,#screen-program-editor,#screen-preview,#screen-activity,#screen-history,#screen-measurements,.notif-side-sheet,.bottom-sheet) :is(.btn.accent,.btn-start-workout):not(:disabled):not(.disabled):not(.active):not([aria-pressed="true"]):not(.small):not(.warn):not(.danger):not(.blue):not(.water){
   background:var(--ft-fit-emphasis)!important;border-color:color-mix(in srgb,var(--primary) 48%,transparent)!important;
   box-shadow:var(--ft-fit-button-glow)!important;color:var(--primary)!important;
 }
-body[data-appearance="fitness"] :is(#screen-workouts,#screen-templates,#screen-programs,#screen-editor,#screen-program-editor,#screen-preview,#screen-activity,#screen-history,#screen-measurements,.notif-side-sheet,.bottom-sheet) .btn.ghost:not(:disabled):not(.disabled):not(.active):not([aria-pressed="true"]):not(.rest-note-icon){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-workouts,#screen-templates,#screen-programs,#screen-editor,#screen-program-editor,#screen-preview,#screen-activity,#screen-history,#screen-measurements,.notif-side-sheet,.bottom-sheet) .btn.ghost:not(:disabled):not(.disabled):not(.active):not([aria-pressed="true"]):not(.rest-note-icon){
   background:var(--ft-fit-raised)!important;border-color:var(--ft-fit-border)!important;color:var(--text)!important;
 }
-body[data-appearance="fitness"] :is(#screen-editor,#quick-start-settings-content) .ft-scope-group{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-editor,#quick-start-settings-content) .ft-scope-group{
   background:var(--ft-fit-panel-neutral);border-color:var(--ft-fit-border);border-radius:17px;
 }
-body[data-appearance="fitness"] :is(#screen-editor,#quick-start-settings-content) .ft-scope-group > summary{color:var(--text);font-weight:690}
-body[data-appearance="fitness"] :is(#screen-editor,#quick-start-settings-content) .ft-scope-heading>.ft-ui-glyph::after{background:var(--primary)}
-body[data-appearance="fitness"] :is(#screen-editor,#quick-start-settings-content) .ft-scope-status{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-editor,#quick-start-settings-content) .ft-scope-group > summary{color:var(--text);font-weight:690}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-editor,#quick-start-settings-content) .ft-scope-heading>.ft-ui-glyph::after{background:var(--primary)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-editor,#quick-start-settings-content) .ft-scope-status{
   color:var(--primary);background:var(--primary-soft);border-radius:999px;padding:3px 8px;font-weight:650;
 }
-body[data-appearance="fitness"] :is(#screen-editor,#quick-start-settings-content) .ft-scope-group-body{border-color:var(--ft-fit-line)}
-body[data-appearance="fitness"] :is(#screen-editor,#quick-start-settings-content) .ft-scope-group-body .checkbox-row{background:var(--card);border-radius:13px}
-body[data-appearance="fitness"] :is(.notif-side-sheet,.bottom-sheet,.quick-start-settings-sheet,.notif-center-sheet,.notif-management-dialog){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-editor,#quick-start-settings-content) .ft-scope-group-body{border-color:var(--ft-fit-line)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(#screen-editor,#quick-start-settings-content) .ft-scope-group-body .checkbox-row{background:var(--card);border-radius:13px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(.notif-side-sheet,.bottom-sheet,.quick-start-settings-sheet,.notif-center-sheet,.notif-management-dialog){
   border-color:var(--ft-fit-border);box-shadow:inset 0 1px 0 var(--ft-fit-border),0 15px 48px #0005!important;
   background:var(--ft-fit-panel-neutral)!important;
 }
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
- body[data-appearance="fitness"] :is(.notif-side-sheet,.bottom-sheet,.quick-start-settings-sheet,.notif-center-sheet,.notif-management-dialog){
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(.notif-side-sheet,.bottom-sheet,.quick-start-settings-sheet,.notif-center-sheet,.notif-management-dialog){
    background:var(--ft-fit-sheet)!important;
    -webkit-backdrop-filter:blur(18px) saturate(130%);backdrop-filter:blur(18px) saturate(130%);
  }
 }
-body[data-appearance="fitness"] :is(.notif-side-sheet,.bottom-sheet,.quick-start-settings-sheet,.notif-center-sheet,.notif-management-dialog) .sheet-title{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(.notif-side-sheet,.bottom-sheet,.quick-start-settings-sheet,.notif-center-sheet,.notif-management-dialog) .sheet-title{
   color:var(--text);letter-spacing:-.014em;text-transform:none;font-size:1.17rem;font-weight:760;
 }
-body[data-appearance="fitness"] .action-menu-overlay .notif-side-sheet{background:var(--ft-fit-sheet)!important}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .action-menu-overlay .notif-side-sheet{background:var(--ft-fit-sheet)!important}
 @media(prefers-reduced-transparency:reduce){
- body[data-appearance="fitness"] :is(.notif-side-sheet,.bottom-sheet,.quick-start-settings-sheet,.notif-center-sheet,.notif-management-dialog){background:var(--card)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) :is(.notif-side-sheet,.bottom-sheet,.quick-start-settings-sheet,.notif-center-sheet,.notif-management-dialog){background:var(--card)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 }
 
 /* Real native checkboxes, visually rendered as sliding switches.
    Do not touch selection checkboxes used to select workouts/records. */
-body[data-appearance="fitness"] .checkbox-row:has(>input[type="checkbox"]):has(>:is(label,span))>input[type="checkbox"],
-body[data-appearance="fitness"] #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row >input[type="checkbox"]{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .checkbox-row:has(>input[type="checkbox"]):has(>:is(label,span))>input[type="checkbox"],
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row >input[type="checkbox"]{
   -webkit-appearance:none;appearance:none;order:2;flex:0 0 45px;width:45px;height:27px;margin:0;
   border-radius:999px;border:1px solid var(--border);
   background-color:var(--card-3);background-image:radial-gradient(circle,#f8f8f8 0 8.8px,#0002 9.5px,transparent 10px);
   background-size:22px 22px;background-repeat:no-repeat;background-position:1px center;
 }
-body[data-appearance="fitness"] .checkbox-row:has(>input[type="checkbox"]):has(>:is(label,span))>input[type="checkbox"]:checked,
-body[data-appearance="fitness"] #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row >input[type="checkbox"]:checked{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .checkbox-row:has(>input[type="checkbox"]):has(>:is(label,span))>input[type="checkbox"]:checked,
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row >input[type="checkbox"]:checked{
   background-color:var(--primary-strong);background-image:radial-gradient(circle,#fff 0 8.8px,#0002 9.5px,transparent 10px);
   background-size:22px 22px;background-repeat:no-repeat;background-position:calc(100% - 1px) center;
   border-color:var(--primary);
 }
-body[data-appearance="fitness"] .checkbox-row:has(>input[type="checkbox"]):has(>:is(label,span))>input[type="checkbox"]:disabled,
-body[data-appearance="fitness"] #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row >input[type="checkbox"]:disabled{opacity:.5;cursor:default}
-body[data-appearance="fitness"] .checkbox-row:has(>input[type="checkbox"]):has(>:is(label,span))>input[type="checkbox"]:focus-visible,
-body[data-appearance="fitness"] #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row >input[type="checkbox"]:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .checkbox-row:has(>input[type="checkbox"]):has(>:is(label,span))>input[type="checkbox"]:disabled,
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row >input[type="checkbox"]:disabled{opacity:.5;cursor:default}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .checkbox-row:has(>input[type="checkbox"]):has(>:is(label,span))>input[type="checkbox"]:focus-visible,
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row >input[type="checkbox"]:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
 @media(prefers-reduced-motion:no-preference){
- body[data-appearance="fitness"] .checkbox-row:has(>input[type="checkbox"]):has(>:is(label,span))>input[type="checkbox"],
- body[data-appearance="fitness"] #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row >input[type="checkbox"]{
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .checkbox-row:has(>input[type="checkbox"]):has(>:is(label,span))>input[type="checkbox"],
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings[data-ft-settings-page] .ft-settings-current .checkbox-row >input[type="checkbox"]{
    transition:background-position .18s cubic-bezier(.2,.8,.2,1),background-color .18s ease,border-color .18s ease;
  }
 }
-body[data-appearance="fitness"] .ft-override-toggle>span{order:1}
-body[data-appearance="fitness"] input[type="range"]{accent-color:var(--primary);min-height:40px}
-
-/* During a workout, retain the exact warning/paused/finished colors.
-   Only passive surfaces and the two existing floating controls are polished. */
-body[data-appearance="fitness"] #screen-run .run-progress-segment{background:var(--card-2);border-radius:999px}
-body[data-appearance="fitness"] #screen-run :is(.next-exercise-block,.finish-card){background:var(--ft-fit-panel-neutral);border-color:var(--ft-fit-border)}
-body[data-appearance="fitness"] #screen-run .run-timer-controls .timer-mute-btn{
-  border-color:var(--ft-fit-border);box-shadow:inset 0 1px 1px var(--ft-fit-line);
-}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .ft-override-toggle>span{order:1}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) input[type="range"]{accent-color:var(--primary);min-height:40px}
 
 /* The home menu uses draggable wrappers, so style its real buttons,
    not the wrapper's wide class. Preserve semantic icon colors. */
-body[data-appearance="fitness"] #screen-home .menu-grid .menu-btn:not(.disabled):not(.dragging):not(.ft-dragging){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-home .menu-grid .menu-btn:not(.disabled):not(.dragging):not(.ft-dragging){
   background:var(--ft-fit-panel-neutral);border-color:var(--ft-fit-border);
 }
-body[data-appearance="fitness"] #screen-home #menu-btn-workouts:not(.disabled){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-home #menu-btn-workouts:not(.disabled){
   background:var(--ft-fit-panel)!important;border-color:color-mix(in srgb,var(--primary) 34%,transparent)!important;
 }
-body[data-appearance="fitness"] .history-summary-row{border-top-color:var(--ft-fit-border)}
-body[data-appearance="fitness"] #screen-editor #workout-settings-personal-note{border-color:color-mix(in srgb,var(--primary) 28%,transparent)!important}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .history-summary-row{border-top-color:var(--ft-fit-border)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-editor #workout-settings-personal-note{border-color:color-mix(in srgb,var(--primary) 28%,transparent)!important}
 @media(prefers-reduced-transparency:reduce){
- body[data-appearance="fitness"] .action-menu-overlay .notif-side-sheet{background:var(--card)!important}
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .action-menu-overlay .notif-side-sheet{background:var(--card)!important}
 }
 
 /* Six period options fit the measurement card without hiding the last one.
    The longer list of measurement types remains horizontally scrollable. */
-body[data-appearance="fitness"] #screen-measurements .measure-range-control{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-measurements .measure-range-control{
   display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;overflow:visible;
 }
-body[data-appearance="fitness"] #screen-measurements .measure-range-btn{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-measurements .measure-range-btn{
   min-width:0;min-height:38px;padding:7px 2px;
   font-size:clamp(.63rem,2.8vw,.75rem);white-space:normal;overflow-wrap:normal;line-height:1.15;
 }
 @media(max-width:350px){
- body[data-appearance="fitness"] #screen-measurements .measure-range-control{grid-template-columns:repeat(3,minmax(0,1fr))}
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-measurements .measure-range-control{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 /* Identical small Home controls: the gear and collapse buttons are still
    the same original buttons, now with the same visible background. */
-body[data-appearance="fitness"] #quick-start-section .activity-card-header :is(.quick-start-settings-trigger,#quick-start-toggle-btn){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #quick-start-section .activity-card-header :is(.quick-start-settings-trigger,#quick-start-toggle-btn){
   border:1px solid var(--ft-fit-border);background:var(--ft-fit-raised);color:var(--text);box-shadow:none;
 }
 /* A single header icon family, also on the previously approved settings UI. */
-body[data-appearance="fitness"] .screen>.top-bar .back-btn[aria-label^="Назад"]{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .screen:not(#screen-run)>.top-bar .back-btn[aria-label^="Назад"]{
   color:var(--primary);
 }
-body[data-appearance="fitness"] #screen-settings>.top-bar .back-btn[aria-label^="Назад"]{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings>.top-bar .back-btn[aria-label^="Назад"]{
   font-size:0;background:var(--ft-fit-raised);border-color:var(--ft-fit-border);
 }
-body[data-appearance="fitness"] #screen-settings>.top-bar .back-btn[aria-label^="Назад"]::before{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings>.top-bar .back-btn[aria-label^="Назад"]::before{
   content:'';width:22px;height:22px;background:currentColor;
   -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M15%205l-7%207%207%207'%20fill='none'%20stroke='black'%20stroke-width='2.4'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M15%205l-7%207%207%207'%20fill='none'%20stroke='black'%20stroke-width='2.4'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
 }
 @supports not ((mask:url("") center/contain no-repeat) or (-webkit-mask:url("") center/contain no-repeat)){
- body[data-appearance="fitness"] #screen-settings>.top-bar .back-btn[aria-label^="Назад"]{font-size:1.1rem}
- body[data-appearance="fitness"] #screen-settings>.top-bar .back-btn[aria-label^="Назад"]::before{display:none}
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings>.top-bar .back-btn[aria-label^="Назад"]{font-size:1.1rem}
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings>.top-bar .back-btn[aria-label^="Назад"]::before{display:none}
 }
-body[data-appearance="fitness"] #screen-settings>.top-bar .back-btn[aria-label="Действия"]{font-size:0!important;background:var(--ft-fit-raised);border-color:var(--ft-fit-border)}
-body[data-appearance="fitness"] #screen-settings>.top-bar .back-btn[aria-label="Действия"]::before{content:'•••';font-size:13px;letter-spacing:2px;line-height:1}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings>.top-bar .back-btn[aria-label="Действия"]{font-size:0!important;background:var(--ft-fit-raised);border-color:var(--ft-fit-border)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-settings>.top-bar .back-btn[aria-label="Действия"]::before{content:'•••';font-size:13px;letter-spacing:2px;line-height:1}
 /* The old inline negative margin clipped the first line in the scroll area. */
-body[data-appearance="fitness"] #quick-start-settings-content>p:first-child{margin-top:0!important}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #quick-start-settings-content>p:first-child{margin-top:0!important}
 
 /* Approved calendar option 3. Legend is hidden in other appearances. */
 .ft-calendar-legend{display:none}
@@ -3997,237 +4008,299 @@ body[data-appearance="fitness"] #screen-programs{
 body.light[data-appearance="fitness"] #screen-programs{
  --cal-done:#527600;--cal-plan:#1262b2;--cal-missed:#bb294c;--cal-partial:#9b5b00;--cal-rest:#507968;--cal-cancel:#666e79;
 }
-body[data-appearance="fitness"] #screen-programs #programs-calendar .prog-calendar{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs #programs-calendar .prog-calendar{
  margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;padding:13px 10px 10px;
 }
-body[data-appearance="fitness"] #screen-programs .prog-calendar-header{margin:0 3px 12px;gap:8px}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-title{font-size:1.13rem;letter-spacing:-.025em;font-weight:750}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-nav button{width:37px;height:37px;border-radius:50%;font-size:1.35rem}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-dow{font-size:.77rem;letter-spacing:0;padding:5px 0 7px;text-transform:none;color:var(--muted)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day{--cal-tone:var(--text);min-width:0;box-sizing:border-box;cursor:pointer}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day.calendar-state-done{--cal-tone:var(--cal-done)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day.calendar-state-pending{--cal-tone:var(--cal-plan)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day.calendar-state-missed{--cal-tone:var(--cal-missed)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day.calendar-state-partial{--cal-tone:var(--cal-partial)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day.calendar-state-rest{--cal-tone:var(--cal-rest)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day.calendar-state-cancelled{--cal-tone:var(--cal-cancel)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day .day-dot.done{background:var(--cal-done)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day .day-dot:is(.pending,.future){background:var(--cal-plan)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day .day-dot.missed{background:var(--cal-missed)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day .day-dot.cancelled{background:var(--cal-cancel)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day .day-state-icon{color:var(--cal-tone);font-size:0;line-height:1;margin:0}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day .day-state-icon .ft-ui-glyph{display:none}
-body[data-appearance="fitness"] #screen-programs .ft-calendar-legend{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-header{margin:0 3px 12px;gap:8px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-title{font-size:1.13rem;letter-spacing:-.025em;font-weight:750}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-nav button{width:37px;height:37px;border-radius:50%;font-size:1.35rem}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-dow{font-size:.77rem;letter-spacing:0;padding:5px 0 7px;text-transform:none;color:var(--muted)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day{--cal-tone:var(--text);min-width:0;box-sizing:border-box;cursor:pointer}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.calendar-state-done{--cal-tone:var(--cal-done)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.calendar-state-pending{--cal-tone:var(--cal-plan)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.calendar-state-missed{--cal-tone:var(--cal-missed)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.calendar-state-partial{--cal-tone:var(--cal-partial)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.calendar-state-rest{--cal-tone:var(--cal-rest)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.calendar-state-cancelled{--cal-tone:var(--cal-cancel)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-dot.done{background:var(--cal-done)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-dot:is(.pending,.future){background:var(--cal-plan)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-dot.missed{background:var(--cal-missed)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-dot.cancelled{background:var(--cal-cancel)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-state-icon{color:var(--cal-tone);font-size:0;line-height:1;margin:0}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-state-icon .ft-ui-glyph{display:none}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .ft-calendar-legend{
  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 5px;
  padding:10px 12px 12px;background:var(--ft-fit-panel-neutral);border:1px solid var(--ft-fit-border);
  border-top:0;border-radius:0 0 var(--r-md) var(--r-md);margin:0 0 12px;
 }
-body[data-appearance="fitness"] #screen-programs #programs-calendar[style*="display: none"]+.ft-calendar-legend,
-body[data-appearance="fitness"] #screen-programs #programs-calendar[style*="display:none"]+.ft-calendar-legend,
-body[data-appearance="fitness"] #screen-programs #programs-calendar:not(:has(.prog-calendar))+.ft-calendar-legend{display:none}
-body[data-appearance="fitness"] #screen-programs .ft-calendar-legend span{display:flex;align-items:center;gap:5px;min-width:0;font-size:.73rem;color:var(--muted);white-space:nowrap;letter-spacing:-.015em}
-body[data-appearance="fitness"] #screen-programs .ft-calendar-legend b{background:color-mix(in srgb,var(--cal-legend-tone) 15%,transparent);color:var(--cal-legend-tone);width:18px;height:18px;border-radius:5px;display:grid;place-items:center;flex:0 0 18px;font-size:.77rem}
-body[data-appearance="fitness"] #screen-programs .ft-calendar-legend .cal-done{--cal-legend-tone:var(--cal-done)}
-body[data-appearance="fitness"] #screen-programs .ft-calendar-legend .cal-plan{--cal-legend-tone:var(--cal-plan)}
-body[data-appearance="fitness"] #screen-programs .ft-calendar-legend .cal-missed{--cal-legend-tone:var(--cal-missed)}
-body[data-appearance="fitness"] #screen-programs .ft-calendar-legend .cal-partial{--cal-legend-tone:var(--cal-partial)}
-body[data-appearance="fitness"] #screen-programs .ft-calendar-legend .cal-rest{--cal-legend-tone:var(--cal-rest)}
-body[data-appearance="fitness"] #screen-programs .ft-calendar-legend .cal-cancel{--cal-legend-tone:var(--cal-cancel)}
-body[data-appearance="fitness"] #screen-programs .ft-calendar-legend small{grid-column:1/-1;color:var(--muted-2);font-size:.71rem;margin-top:3px;line-height:1.3}
-@media(max-width:350px){body[data-appearance="fitness"] #screen-programs .ft-calendar-legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs #programs-calendar[style*="display: none"]+.ft-calendar-legend,
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs #programs-calendar[style*="display:none"]+.ft-calendar-legend,
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs #programs-calendar:not(:has(.prog-calendar))+.ft-calendar-legend{display:none}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .ft-calendar-legend span{display:flex;align-items:center;gap:5px;min-width:0;font-size:.73rem;color:var(--muted);white-space:nowrap;letter-spacing:-.015em}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .ft-calendar-legend b{background:color-mix(in srgb,var(--cal-legend-tone) 15%,transparent);color:var(--cal-legend-tone);width:18px;height:18px;border-radius:5px;display:grid;place-items:center;flex:0 0 18px;font-size:.77rem}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .ft-calendar-legend .cal-done{--cal-legend-tone:var(--cal-done)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .ft-calendar-legend .cal-plan{--cal-legend-tone:var(--cal-plan)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .ft-calendar-legend .cal-missed{--cal-legend-tone:var(--cal-missed)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .ft-calendar-legend .cal-partial{--cal-legend-tone:var(--cal-partial)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .ft-calendar-legend .cal-rest{--cal-legend-tone:var(--cal-rest)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .ft-calendar-legend .cal-cancel{--cal-legend-tone:var(--cal-cancel)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .ft-calendar-legend small{grid-column:1/-1;color:var(--muted-2);font-size:.71rem;margin-top:3px;line-height:1.3}
+@media(max-width:350px){body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .ft-calendar-legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* 3 — one wide colored bar per workout; best for several per day. */
-body[data-appearance="fitness"] #screen-programs .prog-calendar-grid{gap:4px 3px}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day,
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day.calendar-state-empty{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-grid{gap:4px 3px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day,
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.calendar-state-empty{
  display:grid;grid-template-columns:1fr;grid-template-rows:26px 13px 6px;justify-items:center;align-items:center;
  min-height:53px;aspect-ratio:auto;padding:3px 3px;border-radius:11px;background:var(--card-2);border:1px solid var(--ft-fit-line);box-shadow:none
 }
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day.calendar-state-empty{background:transparent;border-color:transparent}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day .day-num{grid-row:1;font-size:1.05rem;font-weight:730;color:var(--text)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day.today{outline:2px solid var(--primary);outline-offset:-1px;background:var(--primary-soft)}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day .day-state-icon{grid-row:2;grid-column:1}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day .day-state-icon::after{content:var(--cal-symbol);font-size:13px;font-weight:800}
-body[data-appearance="fitness"] #screen-programs .calendar-state-done{--cal-symbol:'✓'}
-body[data-appearance="fitness"] #screen-programs .calendar-state-pending{--cal-symbol:'◷'}
-body[data-appearance="fitness"] #screen-programs .calendar-state-missed{--cal-symbol:'×'}
-body[data-appearance="fitness"] #screen-programs .calendar-state-partial{--cal-symbol:'◐'}
-body[data-appearance="fitness"] #screen-programs .calendar-state-rest{--cal-symbol:'—'}
-body[data-appearance="fitness"] #screen-programs .calendar-state-cancelled{--cal-symbol:'⊘'}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day .day-dots{grid-row:3;grid-column:1;align-self:stretch;width:100%;margin:0;justify-content:stretch;gap:2px;flex-wrap:nowrap}
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day .day-dot{height:6px;min-width:0;flex:1 1 0;border-radius:3px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.calendar-state-empty{background:transparent;border-color:transparent}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-num{grid-row:1;font-size:1.05rem;font-weight:730;color:var(--text)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.today{outline:2px solid var(--primary);outline-offset:-1px;background:var(--primary-soft)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-state-icon{grid-row:2;grid-column:1}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-state-icon::after{content:var(--cal-symbol);font-size:13px;font-weight:800}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .calendar-state-done{--cal-symbol:'✓'}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .calendar-state-pending{--cal-symbol:'◷'}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .calendar-state-missed{--cal-symbol:'×'}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .calendar-state-partial{--cal-symbol:'◐'}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .calendar-state-rest{--cal-symbol:'—'}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .calendar-state-cancelled{--cal-symbol:'⊘'}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-dots{grid-row:3;grid-column:1;align-self:stretch;width:100%;margin:0;justify-content:stretch;gap:2px;flex-wrap:nowrap}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-dot{height:6px;min-width:0;flex:1 1 0;border-radius:3px}
 /* Text plus large segments is the highest-information variant. */
-body[data-appearance="fitness"] #screen-programs .prog-calendar-day .day-state-icon::after{content:var(--cal-label);font-size:clamp(8px,2.7vw,10.5px);font-weight:740;white-space:nowrap;letter-spacing:-.025em}
-body[data-appearance="fitness"] #screen-programs .calendar-state-done{--cal-label:'Готово'}
-body[data-appearance="fitness"] #screen-programs .calendar-state-pending{--cal-label:'План'}
-body[data-appearance="fitness"] #screen-programs .calendar-state-missed{--cal-label:'Проп.'}
-body[data-appearance="fitness"] #screen-programs .calendar-state-partial{--cal-label:'Част.'}
-body[data-appearance="fitness"] #screen-programs .calendar-state-rest{--cal-label:'Отдых'}
-body[data-appearance="fitness"] #screen-programs .calendar-state-cancelled{--cal-label:'Отмена'}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-state-icon::after{content:var(--cal-label);font-size:clamp(8px,2.7vw,10.5px);font-weight:740;white-space:nowrap;letter-spacing:-.025em}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .calendar-state-done{--cal-label:'Готово'}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .calendar-state-pending{--cal-label:'План'}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .calendar-state-missed{--cal-label:'Проп.'}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .calendar-state-partial{--cal-label:'Част.'}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .calendar-state-rest{--cal-label:'Отдых'}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .calendar-state-cancelled{--cal-label:'Отмена'}
 
-/* Final Apple Fitness visual sweep for the complete workout journey.
-   No timings, state transitions, values, history, speech or handlers change. */
-body[data-appearance="fitness"] #screen-run{
-  --ft-run-control-surface:var(--ft-fit-raised);
-}
-body[data-appearance="fitness"] #screen-run #run-progress:not([hidden]){
-  padding:8px 11px 7px;border:1px solid var(--ft-fit-border);border-radius:16px;
-  background:var(--ft-fit-panel-neutral);box-sizing:border-box;margin-bottom:9px;
-}
-body[data-appearance="fitness"] #screen-run .run-progress-head strong{
-  font-size:1rem;font-weight:780;
-}
-body[data-appearance="fitness"] #screen-run .phase-header{margin:5px 0}
-body[data-appearance="fitness"] #screen-run .phase-label:not(.finished){
-  width:auto;max-width:100%;border-radius:999px;
-  padding:3px 10px;letter-spacing:.075em;line-height:1.25;
-  background:var(--card-2);color:var(--muted);border:1px solid var(--border-soft);
-  box-sizing:border-box;
-}
-body[data-appearance="fitness"] #screen-run.stage-paused:not(.stage-expired) .phase-label:not(.finished){
-  color:var(--warn);border-color:color-mix(in srgb,var(--warn) 30%,transparent);background:var(--warn-soft);
-}
-body[data-appearance="fitness"] #screen-run .phase-label.finished{
-  color:var(--danger);
-}
-body[data-appearance="fitness"] #screen-run .current-exercise{font-weight:760;letter-spacing:-.035em}
-body[data-appearance="fitness"] #screen-run .set-badge{
-  font-size:.85rem;letter-spacing:.04em;background:var(--primary-soft);border-radius:999px;
-  width:max-content;max-width:100%;padding:5px 12px;margin:5px auto 7px;box-sizing:border-box;
-}
-body[data-appearance="fitness"] #screen-run #phase-ready:not([style*="display: none"]){
-  background:var(--ft-fit-panel-neutral);border:1px solid var(--ft-fit-border);border-radius:22px;
-  padding:16px 12px 12px;margin:12px 0;box-sizing:border-box;
-}
-body[data-appearance="fitness"] #screen-run .run-stage-actions{
-  --ft-control-tint:19%;--ft-control-edge:37%;--ft-control-radius:24px;
-}
-body[data-appearance="fitness"] #screen-run .run-stage-actions>.btn.accent:not(:disabled):not(.disabled):not(.active):not([aria-pressed="true"]){
-  background:var(--ft-fit-emphasis)!important;border-color:color-mix(in srgb,var(--primary) 50%,transparent)!important;
-  box-shadow:var(--ft-fit-button-glow)!important;color:var(--primary)!important;
-}
-body[data-appearance="fitness"] #screen-run .run-stage-actions>.btn.ghost:not(:disabled):not(.disabled):not(.active):not([aria-pressed="true"]){
-  background:var(--ft-run-control-surface)!important;color:var(--text)!important;border-color:var(--ft-fit-border)!important;
-}
-body[data-appearance="fitness"] #screen-run .run-stage-actions>.btn.warn:not(:disabled):not(.disabled):not(.active):not([aria-pressed="true"]){
-  border-color:color-mix(in srgb,var(--warn) 45%,transparent)!important;
-}
-/* Preserve the existing float/reset/mute targets; use individual glass capsules. */
-body[data-appearance="fitness"] #screen-run .run-timer-controls .timer-mute-btn{
-  border-radius:50%;background:var(--ft-fit-raised);border-color:var(--ft-fit-border);
-  box-shadow:inset 0 1px 1px var(--ft-fit-border),0 5px 15px #0004;
-}
-@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
- body[data-appearance="fitness"] #screen-run .run-timer-controls .timer-mute-btn{
-   background:color-mix(in srgb,var(--card-2) 78%,transparent);-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px);
- }
-}
-@media(prefers-reduced-transparency:reduce){
- body[data-appearance="fitness"] #screen-run .run-timer-controls .timer-mute-btn{background:var(--card-2);-webkit-backdrop-filter:none;backdrop-filter:none}
-}
-/* Give the longer rest view space above the two floating controls. The
-   original timer size is retained in other stages, and on large layouts. */
-body[data-appearance="fitness"] #screen-run #phase-rest .rest-adjust{margin:5px 0 8px;gap:5px}
-body[data-appearance="fitness"] #screen-run #phase-rest .rest-adjust .btn{min-height:42px}
-body[data-appearance="fitness"] #screen-run #phase-rest #next-exercise-block{border-radius:20px;border-color:var(--ft-fit-border);background:var(--ft-fit-panel-neutral)}
-body[data-appearance="fitness"] #screen-run #phase-rest .rest-buttons{margin-top:10px;gap:8px}
-@media(max-height:930px){
- body[data-appearance="fitness"] #screen-run #phase-rest .timer-ring-wrap:not(.countdown-wrap){
-  width:min(196px,65vw);height:min(196px,65vw);margin:4px auto 6px;
- }
-}
-body[data-appearance="fitness"] #screen-run #work-last-perf{
- background:var(--ft-fit-panel-neutral)!important;border-color:var(--ft-fit-border)!important;border-radius:16px!important;
-}
-body[data-appearance="fitness"] #screen-run :is(#work-set-timeline,.ft-run-circuit){
- border-color:var(--ft-fit-border);
-}
+/* Keep the original workout stage appearance. The finish screen below
+   is the approved visual update; timer geometry and stage controls are unchanged. */
 /* Finish screen uses the same summary tiles as history and activity. */
-body[data-appearance="fitness"] #screen-run #phase-finish .finish-card{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-run #phase-finish .finish-card{
  background:var(--ft-fit-panel);border-color:var(--ft-fit-border);border-radius:25px;
  box-shadow:inset 0 1px 0 var(--ft-fit-border);padding:14px 14px 12px;
 }
-body[data-appearance="fitness"] #screen-run #phase-finish .stage-finish-art{width:84px;margin:0 auto 3px}
-body[data-appearance="fitness"] #screen-run #phase-finish .finish-title{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-run #phase-finish .stage-finish-art{width:84px;margin:0 auto 3px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-run #phase-finish .finish-title{
  font-size:clamp(1.15rem,5.5vw,1.6rem);letter-spacing:-.035em;line-height:1.22;margin:3px 0 15px;
 }
-body[data-appearance="fitness"] #phase-finish .finish-card .stat-row{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .finish-card .stat-row{
  background:var(--ft-fit-raised);border-color:var(--ft-fit-border);border-radius:15px;
 }
-body[data-appearance="fitness"] #phase-finish .finish-card .stat-value{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .finish-card .stat-value{
  font-size:clamp(1.1rem,5vw,1.32rem);font-weight:760;letter-spacing:-.025em;
 }
-body[data-appearance="fitness"] #phase-finish .finish-ex-stats{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .finish-ex-stats{
  margin:12px 0 0;padding:0;border:1px solid var(--ft-fit-border);border-radius:15px;
  background:var(--card);overflow:hidden;
 }
-body[data-appearance="fitness"] #phase-finish .finish-ex-stats>summary{padding:13px 12px;min-height:44px}
-body[data-appearance="fitness"] #phase-finish .finish-ex-stats-body{padding:0 12px 8px}
-body[data-appearance="fitness"] #phase-finish .finish-ex-stats .result-ex-row{border-bottom-color:var(--ft-fit-line)}
-body[data-appearance="fitness"] #phase-finish .workout-feeling-panel{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .finish-ex-stats>summary{padding:13px 12px;min-height:44px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .finish-ex-stats-body{padding:0 12px 8px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .finish-ex-stats .result-ex-row{border-bottom-color:var(--ft-fit-line)}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .workout-feeling-panel{
  background:var(--ft-fit-panel-neutral);border-color:var(--ft-fit-border);border-radius:22px;padding:15px 12px;
 }
-body[data-appearance="fitness"] #phase-finish .workout-feeling-title{font-size:1rem;font-weight:740}
-body[data-appearance="fitness"] #phase-finish .workout-feeling-option{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .workout-feeling-title{font-size:1rem;font-weight:740}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .workout-feeling-option{
  background:var(--ft-fit-raised);border-color:var(--ft-fit-border);border-radius:14px;min-height:48px;
 }
-body[data-appearance="fitness"] #phase-finish .workout-feeling-option[aria-pressed=true]{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .workout-feeling-option[aria-pressed=true]{
  background:var(--ft-fit-selection);border-color:var(--primary);box-shadow:var(--ft-fit-button-glow);
 }
-body[data-appearance="fitness"] #phase-finish>.card:not(#ft-finish-save-warning){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish>.card:not(#ft-finish-save-warning){
  border-radius:22px;box-shadow:inset 0 1px 0 var(--ft-fit-line);
 }
-body[data-appearance="fitness"] #phase-finish .finish-section-details{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .finish-section-details{
  border:1px solid var(--ft-fit-border);background:var(--ft-fit-panel-neutral);border-radius:18px;padding:4px 12px;
 }
-body[data-appearance="fitness"] #phase-finish .finish-actions .btn{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .finish-actions .btn{
  --ft-control-radius:18px;min-height:52px;white-space:normal!important;line-height:1.25;
 }
-body[data-appearance="fitness"] #phase-finish .finish-nav .btn{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .finish-nav .btn{
  --ft-control-radius:19px;
 }
-body[data-appearance="fitness"] #phase-finish .finish-nav .btn:not(#finish-back-btn):not(:disabled){
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #phase-finish .finish-nav .btn:not(#finish-back-btn):not(:disabled){
  background:var(--ft-fit-emphasis)!important;color:var(--primary)!important;border-color:color-mix(in srgb,var(--primary) 50%,transparent)!important;
  box-shadow:var(--ft-fit-button-glow)!important;
 }
 /* The results dialog and day editor were the last square setting checkboxes.
    Keep the same native input and change event; style only true setting switches. */
-body[data-appearance="fitness"] :is(.deload-day-toggle,label.checkbox-row)>input[type="checkbox"]{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .deload-day-toggle>input[type="checkbox"]{
  -webkit-appearance:none;appearance:none;order:2;flex:0 0 45px;width:45px;height:27px;margin:0 0 0 auto;
  border-radius:999px;border:1px solid var(--border);
  background-color:var(--card-3);background-image:radial-gradient(circle,#f8f8f8 0 8.8px,#0002 9.5px,transparent 10px);
  background-size:22px 22px;background-repeat:no-repeat;background-position:1px center;
 }
-body[data-appearance="fitness"] :is(.deload-day-toggle,label.checkbox-row)>input[type="checkbox"]:checked{
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .deload-day-toggle>input[type="checkbox"]:checked{
  background-color:var(--primary-strong);background-position:calc(100% - 1px) center;border-color:var(--primary);
 }
-body[data-appearance="fitness"] :is(.deload-day-toggle,label.checkbox-row)>input[type="checkbox"]:disabled{opacity:.5;cursor:default}
-body[data-appearance="fitness"] :is(.deload-day-toggle,label.checkbox-row)>input[type="checkbox"]:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
-body[data-appearance="fitness"] .deload-day-toggle>label{flex:1;min-width:0}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .deload-day-toggle>input[type="checkbox"]:disabled{opacity:.5;cursor:default}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .deload-day-toggle>input[type="checkbox"]:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .deload-day-toggle>label{flex:1;min-width:0}
 @media(prefers-reduced-motion:no-preference){
- body[data-appearance="fitness"] :is(.deload-day-toggle,label.checkbox-row)>input[type="checkbox"]{transition:background-position .18s cubic-bezier(.2,.8,.2,1),background-color .18s ease,border-color .18s ease}
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .deload-day-toggle>input[type="checkbox"]{transition:background-position .18s cubic-bezier(.2,.8,.2,1),background-color .18s ease,border-color .18s ease}
 }
-body[data-appearance="fitness"] .ask-set-sheet .reps-input{
- border-radius:15px!important;background:var(--ft-fit-panel)!important;
- border-color:color-mix(in srgb,var(--primary) 85%,transparent)!important;
- font-variant-numeric:tabular-nums;
-}
-body[data-appearance="fitness"] .ask-set-sheet .reps-btn:not(:disabled){
- background:var(--ft-fit-raised)!important;color:var(--text)!important;border-color:var(--ft-fit-border)!important;
- --ft-control-radius:16px;
-}
-body[data-appearance="fitness"] .ask-set-sheet .ask-divider{background:var(--ft-fit-line)!important}
-body[data-appearance="fitness"] .ask-set-sheet .ask-field-label{color:var(--muted)!important;letter-spacing:.04em!important}
-
 /* Reserve a real scrollport above the fixed timer buttons, so no stage
    action is hidden behind them even on a small phone. Only while visible. */
 @supports selector(:has(*)){
- body[data-appearance="fitness"]:has(#screen-run.active .run-timer-controls :is(#timer-mute-btn,#timer-reset-btn):not([hidden]):not([style*="display: none"]):not([style*="display:none"])) .app-container{
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]):has(#screen-run.active .run-timer-controls :is(#timer-mute-btn,#timer-reset-btn):not([hidden]):not([style*="display: none"]):not([style*="display:none"])) .app-container{
   height:calc(100vh - 72px - var(--sab));
   height:calc(100dvh - 72px - var(--sab));
   box-sizing:border-box;
  }
- body[data-appearance="fitness"]:has(#screen-run.active .run-timer-controls :is(#timer-mute-btn,#timer-reset-btn):not([hidden]):not([style*="display: none"]):not([style*="display:none"])) #screen-run.active{
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]):has(#screen-run.active .run-timer-controls :is(#timer-mute-btn,#timer-reset-btn):not([hidden]):not([style*="display: none"]):not([style*="display:none"])) #screen-run.active{
   padding-bottom:16px;
  }
 }
+
+/* Refined after the iPhone review: no solid rectangle behind the settings
+   header. The full-width soft blur keeps the sticky back button legible. */
+#screen-settings[data-ft-settings-page] > .top-bar{
+  background:transparent;isolation:isolate;
+}
+#screen-settings[data-ft-settings-page] > .top-bar::before{
+  top:calc(-1 * var(--sat));height:auto;bottom:-8px;z-index:-1;
+  background:linear-gradient(to bottom, color-mix(in srgb,var(--bg) 32%,transparent),transparent);
+  -webkit-mask-image:linear-gradient(to bottom,#000 66%,transparent);
+  mask-image:linear-gradient(to bottom,#000 66%,transparent);
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ #screen-settings[data-ft-settings-page] > .top-bar::before{
+  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+ }
+}
+/* Week editor: dates, clear empty states and readable workout names.
+   Existing day selection, rest/deload, copy and delete actions stay intact. */
+.week-day-row .ft-week-date,.week-day-row .ft-week-empty-text{display:none}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-block{
+ padding:14px 12px;border-radius:22px;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-header{
+ margin:0 0 12px;padding:2px 4px;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-title{
+ font-size:1rem;font-weight:750;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-subtitle{
+ font-size:.8rem;margin-top:4px;color:var(--muted);
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-days{
+ gap:0;margin:0;border-radius:15px;overflow:hidden;background:var(--card);
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row{
+ gap:10px;min-height:58px;padding:9px 10px;margin:0;
+ background:transparent!important;border:0;border-radius:0;box-shadow:none!important;
+ box-sizing:border-box;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row + .week-day-row{
+ border-top:1px solid var(--ft-fit-line);
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row.today{
+ background:var(--ft-fit-selection)!important;box-shadow:inset 3px 0 0 var(--primary)!important;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row .day-name{
+ display:grid;flex:0 0 44px;width:44px;gap:2px;line-height:1.1;
+ font-size:.76rem;color:var(--muted);text-align:center;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row .ft-week-date{
+ display:block;font-size:.91rem;font-weight:730;color:var(--text);font-variant-numeric:tabular-nums;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row.today .ft-week-date{
+ color:var(--primary);
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row .day-workouts{
+ font-size:.88rem;line-height:1.35;gap:3px;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row .ft-week-empty-text{
+ display:inline;color:var(--muted);
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row .ft-week-empty-dash{display:none}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row.ft-week-editable .ft-week-empty-text{
+ color:var(--primary);
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row.ft-week-editable::after{
+ content:'›';color:var(--muted);font-size:1.3rem;line-height:1;flex:0 0 9px;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row .day-count{
+ background:var(--primary-soft);color:var(--primary);font-size:.72rem;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row.ft-week-past .day-count{
+ color:var(--bg);
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-actions{margin-top:12px;gap:8px}
+@media(max-width:360px){
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row{padding-inline:6px;gap:6px}
+ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-program-editor .week-day-row .day-name{flex-basis:38px;width:38px}
+}
+
+/* Keep the same floating selection geometry, with the chosen theme's colors. */
+body:is([data-appearance="native"],[data-appearance="original"]) .bottom-nav{
+ border:1px solid var(--border);background:var(--card);
+ box-shadow:inset 0 1px 1px color-mix(in srgb,var(--text) 15%,transparent),0 6px 22px #0003;
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ body:is([data-appearance="native"],[data-appearance="original"]) .bottom-nav{
+  background:color-mix(in srgb,var(--card) 78%,transparent);
+  -webkit-backdrop-filter:blur(22px) saturate(135%);backdrop-filter:blur(22px) saturate(135%);
+ }
+ body:is([data-appearance="native"],[data-appearance="original"])[data-nav-transparency] .bottom-nav{
+  background:color-mix(in srgb,var(--card) var(--ft-nav-fill,100%),transparent);
+ }
+}
+body:is([data-appearance="native"],[data-appearance="original"]) .nav-slide-pill,
+body:is([data-appearance="native"],[data-appearance="original"]) .bottom-nav .nav-btn.active{
+ border:1px solid color-mix(in srgb,var(--primary) 43%,transparent);
+ background:var(--primary-soft);border-radius:27px;
+}
+body:is([data-appearance="native"],[data-appearance="original"]) .bottom-nav.nav-slide-ready .nav-btn.nav-preview{
+ color:var(--primary);border:0;background:transparent;box-shadow:none;
+}
+body:is([data-appearance="native"],[data-appearance="original"]) .nav-btn.nav-preview .ft-ui-glyph::after{background:var(--primary)}
+@media(prefers-reduced-transparency:reduce){
+ body:is([data-appearance="native"],[data-appearance="original"]) .bottom-nav{
+  background:var(--card)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ }
+}
+
+body[data-appearance] #screen-program-editor .week-day-row.deload-day{box-shadow:inset 3px 0 0 var(--warn)!important}
+body[data-appearance] #screen-settings>.top-bar .back-btn[aria-label="Действия"]{border-radius:50%}
+.ft-week-gap-note{color:var(--muted);font-size:.91rem;line-height:1.4;text-align:center;margin:0 4px 8px}
+
+/* Optional training weight goal: a single compact row, per-set overrides
+   collapsed by default. No extra card on the live workout screen. */
+.ft-weight-goals[hidden]{display:none!important}
+.ft-weight-goals{margin:8px 0 12px;border-top:1px solid var(--border-soft);padding-top:6px}
+.ft-weight-goal-row{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--muted);font-size:.88rem}
+.ft-weight-goal-row>span:first-child{flex:1;min-width:0}
+.ft-weight-goal-row>input{width:92px;max-width:35%;min-width:0;margin:0;padding:8px;text-align:center;font-variant-numeric:tabular-nums;border-radius:10px}
+.ft-weight-goal-row>span:last-child{min-width:20px}
+.ft-weight-goal-details{margin:3px 0 0}
+.ft-weight-goal-details>summary{color:var(--primary);padding:9px 0;cursor:pointer;font-size:.86rem;font-weight:600}
+.ft-weight-goal-details .ft-weight-goal-row{padding-left:12px}
+.ft-run-weight-goal{color:var(--accent);text-align:center;font-size:1.04rem;font-weight:650;margin:0 0 12px}
+.ft-ask-weight-target{color:var(--muted);text-align:center;font-size:.83rem;line-height:1.2}
+.ft-ask-weight-target strong{color:var(--accent)}
+.ft-ask-weight-goal{font-size:.8rem}
+.ft-weight-goal-hint{display:block;color:var(--muted-2);font-size:.74rem;margin:0 0 3px 12px}
+strong.ft-ask-weight-target{color:var(--accent);text-transform:none;letter-spacing:0}
+
+/* One hint for the week editor, quiet empty days, ordered workout names. */
+.ft-program-week-hint{margin:-3px 2px 10px;color:var(--muted);font-size:.79rem;line-height:1.35}
+body[data-appearance] #screen-program-editor .week-day-row.ft-week-editable .ft-week-empty-text{color:var(--muted)}
+body[data-appearance] #screen-program-editor .week-day-row.ft-week-editable:has(.ft-week-empty-text)::after{
+ content:'+';color:var(--primary);font-size:1.1rem;font-weight:650;flex-basis:13px;text-align:center;
+}
+body[data-appearance] #screen-program-editor .week-day-row .day-workouts:has(>.week-workout-label:nth-child(2)){
+ counter-reset:ft-week-workout;gap:5px;
+}
+body[data-appearance] #screen-program-editor .week-day-row .day-workouts:has(>.week-workout-label:nth-child(2))>.week-workout-label{
+ position:relative;padding-left:1.25em;box-sizing:border-box;
+}
+body[data-appearance] #screen-program-editor .week-day-row .day-workouts:has(>.week-workout-label:nth-child(2))>.week-workout-label::before{
+ counter-increment:ft-week-workout;content:counter(ft-week-workout) '.';position:absolute;left:0;
+ font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums;
+}
+body[data-appearance] #screen-program-editor .ft-week-rest-label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}

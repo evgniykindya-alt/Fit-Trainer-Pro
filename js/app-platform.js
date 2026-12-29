@@ -581,9 +581,9 @@ function processNextConfirm() {
 function askRepsCount(defaultValue) {
     return askSetResult({ askReps: true, askWeight: false, defaultReps: defaultValue, defaultWeight: 0 }).then(r => r === null ? null : (r.reps ?? 0));
 }
-function askSetResult({ askReps = true, askWeight = false, defaultReps = 0, defaultWeight = 0, goalPrompt = null, allowGoal = false, goalLabel = null, targetReps = null, previousReps = null, compareReps = null } = {}) {
+function askSetResult({ askReps = true, askWeight = false, defaultReps = 0, defaultWeight = 0, goalPrompt = null, allowGoal = false, goalLabel = null, targetReps = null, previousReps = null, compareReps = null, targetWeight = null, allowWeightGoal = false, weightGoalLabel = null } = {}) {
     return new Promise((resolve) => {
-        askRepsQueue.push({ askReps: !!askReps, askWeight: !!askWeight, defaultReps, defaultWeight, goalPrompt, allowGoal, goalLabel, targetReps, previousReps, compareReps, resolve });
+        askRepsQueue.push({ askReps: !!askReps, askWeight: !!askWeight, defaultReps, defaultWeight, goalPrompt, allowGoal, goalLabel, targetReps, previousReps, compareReps, targetWeight, allowWeightGoal, weightGoalLabel, resolve });
         if (!askRepsBusy) processNextAskReps();
     });
 }
@@ -620,7 +620,7 @@ function processNextAskReps() {
         ? String(quantizeWeight(defWeight || 0))
         : quantizeWeight(defWeight || 0).toFixed(3);
     const fieldBlockWeight = (id) => `
-        <div class="ask-field-label" style="text-align:center; color:var(--muted); font-size:0.78rem; text-transform:uppercase; letter-spacing:1px; font-weight:600; margin-bottom:8px;">Вес (кг)</div>
+        <div class="ask-field-label" style="text-align:center; color:var(--muted); font-size:0.78rem; text-transform:uppercase; letter-spacing:1px; font-weight:600; margin-bottom:8px;">Вес (кг)${FTCore.validWeightGoal(item.targetWeight)?' · цель: <strong class="ft-ask-weight-target">'+FTCore.weightGoalText(item.targetWeight)+'</strong>':''}</div>
         <div class="reps-row-main">
             <button class="btn small ghost reps-btn" data-target="${id}" data-d="${-wStepBig}">-${wStepBig}</button>
             <input type="number" id="${id}" class="input reps-input" min="0" max="9999" step="${weightInputStep()}" inputmode="decimal" autocomplete="off" value="${wValStr}">
@@ -650,7 +650,8 @@ function processNextAskReps() {
         ${needReps && !item.goalPrompt && (item.targetReps != null || item.previousReps != null) ? `<div class="ask-reps-context"><span>Цель: <strong>${item.targetReps ?? '—'}</strong></span><span>Прошлый раз: <strong>${item.previousReps ?? '—'}</strong></span></div>` : ''}
         ${bodyHtml}
         ${needReps&&!item.goalPrompt&&Number.isFinite(item.compareReps)?'<div class="ft-compare-live" data-compare-live aria-live="polite"></div>':''}
-        ${item.allowGoal ? `<label class="checkbox-row"><input type="checkbox" id="ask-as-goal">${escapeHtml(item.goalLabel||'Установить результат как цель')} со следующей тренировки</label>` : ''}
+        ${item.allowGoal ? `<label class="checkbox-row"><input type="checkbox" id="ask-as-goal">${escapeHtml(item.allowWeightGoal?(item.goalLabel||'Установить результат как цель').replace('Установить','Повторы'):(item.goalLabel||'Установить результат как цель'))} со следующей тренировки</label>` : ''}
+        ${needWeight&&item.allowWeightGoal ? `<label class="checkbox-row ft-ask-weight-goal"><input type="checkbox" id="ask-weight-as-goal">${escapeHtml(item.weightGoalLabel||'Вес как цель')} со следующей тренировки</label>` : ''}
         <button class="btn accent ask-save-btn" id="ask-reps-save" style="width: 100%;">${item.goalPrompt ? 'Изменить цель' : '✅ Сохранить'}</button>
         <button class="btn ghost ask-cancel-btn" id="ask-reps-cancel" style="width: 100%; margin: 0;">${item.goalPrompt ? 'Оставить прежнюю' : 'Отмена'}</button>
     </div>`;
@@ -718,6 +719,7 @@ function processNextAskReps() {
         }
         if (item.goalPrompt && !(result.reps > 0)) return;
         result.asGoal = !!overlay.querySelector('#ask-as-goal')?.checked;
+        if(needWeight&&item.allowWeightGoal)result.weightAsGoal=!!overlay.querySelector('#ask-weight-as-goal')?.checked;
         finish(result);
     };
     overlay.querySelector('#ask-reps-cancel').onclick = () => finish(null);

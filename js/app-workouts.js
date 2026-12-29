@@ -809,6 +809,12 @@ function ftSetScopeValue(scope,index,key,raw){
     ftRefreshScopeUI();
 }
 function ftRefreshScopeUI(){
+    document.querySelectorAll('[data-ft-weight-goal-index]').forEach(box=>{
+        const i=Number(box.dataset.ftWeightGoalIndex);
+        box.hidden=!ftScopeValue('element','askWeight',i);
+        const step=ftScopeValue('element','roundWeight',i)?'0.1':'0.001';
+        box.querySelectorAll('input').forEach(input=>input.step=step);
+    });
     document.querySelectorAll('.ft-scope-fields,.ft-element-scope').forEach(box=>{
         const scope=box.dataset.ftScope,idx=Number(box.dataset.ftScopeIndex),get=k=>ftScopeValue(scope,k,idx);
         const mode=get('soundMode'),own=ftScopeOwn(scope,idx),locked=['element','between'].includes(scope)&&typeof liveEditor!=='undefined'&&liveEditor&&idx<liveEditor.session.index;
@@ -1061,6 +1067,7 @@ function ftEditorElementMarkup(el,i,slot=null){
                 body+=`<div class="checkbox-row ft-set-goal-toggle"><input id="set-goals-${i}" type="checkbox" ${FTCore.hasSetGoals(el)?'checked':''} onchange="toggleSetGoals(${i},this.checked)"><label for="set-goals-${i}">Отдельная цель для каждого подхода</label></div>`;
                 if(FTCore.hasSetGoals(el))body+=`<div class="ft-set-goal-list">${FTCore.setGoals(el).map((n,j)=>`<label class="type-row"><span>Подход ${j+1}</span><input type="number" min="1" max="999" step="1" value="${n}" onchange="setIndividualGoal(${i},${j},this)"><span>повт.</span></label>`).join('')}</div>`;
             }
+            if (FTCore.supportsWeightGoal(el)) body+=renderEditorWeightGoals(el,i);
             if (ftScopeValue('element','smartProgression',i) && (exType==='reps'||timedReps(el)||(exType==='sets'&&el.setMode!=='time'))) {
                 if(FTCore.hasSetGoals(el)){FTCore.setGoals(el).forEach((_,j)=>{const h=progressionHint(el,editingId,false,j+1);if(h)body+=`<button type="button" class="btn ghost" onclick="event.stopPropagation();applySuggestedReps(${i},${j+1})">📈 Подход ${j+1}: ${h.next} повт.</button>`;});}
                 else {const n=suggestExerciseReps(el); if(n!=null) body+=`<button type="button" class="btn ghost" onclick="event.stopPropagation();applySuggestedReps(${i})">📈 Предложение: ${n} повт.</button>`;}
@@ -1113,6 +1120,7 @@ function ftUpdateElementSingle(i, f, v) {
     }
     editorExercises[i][f] = v;
     const goalEx=editorExercises[i];if(f==='setsCount'&&Array.isArray(goalEx.setTargets)){goalEx.setTargets=FTCore.setGoals(goalEx);if(Array.isArray(goalEx.deloadSetTargets))goalEx.deloadSetTargets=goalEx.setTargets.map((n,j)=>goalEx.deloadSetTargets[j]??Math.max(1,Math.round(n*.65)));}if((f==='type'&&v!=='sets')||(f==='setMode'&&v==='time')){delete goalEx.setTargets;delete goalEx.deloadSetTargets;}
+    if(f==='setsCount'&&Array.isArray(goalEx.setWeightTargets))goalEx.setWeightTargets=goalEx.setWeightTargets.slice(0,Math.max(1,Math.min(999,Number(v)||3)));
     if (f === 'type') {
         const ex = editorExercises[i];
         if (v === 'sets') {
@@ -1284,6 +1292,40 @@ function saveCurrentRunAsTemplate() {
 /* @ft-end b057 */
 
 /* @ft-start b087 */
+function renderEditorWeightGoals(el,i){
+    const show=ftScopeValue('element','askWeight',i);
+    const step=ftScopeValue('element','roundWeight',i)?'0.1':'0.001';
+    const count=el.type==='sets'?Math.max(1,Math.min(999,el.setsCount||3)):1;
+    const common=FTCore.validWeightGoal(el.targetWeight)?el.targetWeight:'';
+    const individual=el.type==='sets'&&el.setWeightTargets?.some(FTCore.validWeightGoal);
+    const field=(set,val,label)=>`<label class="ft-weight-goal-row"><span>${label}</span><input type="number" inputmode="decimal" min="0" max="9999" step="${step}" value="${val}" placeholder="${set&&common?common:'—'}" aria-label="${label}, кг" onchange="setEditorWeightGoal(${i},${set},this)"><span>кг</span></label>`;
+    return `<div class="ft-weight-goals" data-ft-weight-goal-index="${i}" ${show?'':'hidden'}>${field(0,common,'Цель веса')}${count>1?`<details class="ft-weight-goal-details" ${individual?'open':''}><summary>Вес по подходам</summary><span class="ft-weight-goal-hint">Пустое поле — общая цель</span>${Array.from({length:count},(_,j)=>field(j+1,FTCore.validWeightGoal(el.setWeightTargets?.[j])?el.setWeightTargets[j]:'','Подход '+(j+1))).join('')}</details>`:''}</div>`;
+}
+function setEditorWeightGoal(i,set,input){
+    if(liveEditor&&i<liveEditor.session.index)return;
+    const raw=input.valueAsNumber,rounded=ftScopeValue('element','roundWeight',i);
+    const factor=rounded?10:1000;
+    const value=FTCore.validWeightGoal(raw)?Math.round(raw*factor)/factor:null;
+    const valid=FTCore.validWeightGoal(value)?value:null;
+    for(const j of ftCircuitIndices(i)){const e=editorExercises[j];if(!FTCore.supportsWeightGoal(e))continue;
+        if(set&&e.type==='sets'&&set<=(e.setsCount||3)){
+            const a=Array.from({length:e.setsCount||3},(_,k)=>FTCore.validWeightGoal(e.setWeightTargets?.[k])?e.setWeightTargets[k]:null);
+            a[set-1]=valid;if(a.some(FTCore.validWeightGoal))e.setWeightTargets=a;else delete e.setWeightTargets;
+        }else if(!set){if(valid!=null)e.targetWeight=valid;else delete e.targetWeight;}
+    }
+    input.value=valid??'';
+    if(!set)input.closest('.ft-weight-goals')?.querySelectorAll('.ft-weight-goal-details input').forEach(el=>el.placeholder=valid??'—');
+}
+function persistExerciseWeightGoal(session,el,value,set=0){
+    if(session.isTemp||session.isDeload||!FTCore.validWeightGoal(value)||!el.exerciseId)return;
+    const saved=DB.workouts.find(w=>String(w.id)===String(session.workout.id))?.exercises.find(e=>e.exerciseId===el.exerciseId);
+    if(!saved||!FTCore.supportsWeightGoal(saved))return;
+    if(set&&saved.type==='sets'&&set<=(saved.setsCount||3)){
+        const a=Array.from({length:saved.setsCount||3},(_,k)=>FTCore.validWeightGoal(saved.setWeightTargets?.[k])?saved.setWeightTargets[k]:null);
+        a[set-1]=value;saved.setWeightTargets=a;
+    }else if(!set)saved.targetWeight=value;else return;
+    saveDB('workouts').then(ok=>{if(ok)showToast('Цель веса сохранена: '+FTCore.weightGoalText(value));});
+}
 function toggleSetGoals(i,enabled){for(const j of (typeof ftCircuitIndices==='function'?ftCircuitIndices(i):[i])){const e=editorExercises[j];if(!e||e.type!=='sets'||e.setMode==='time')continue;if(enabled)e.setTargets=FTCore.setGoals(e);else{delete e.setTargets;delete e.deloadSetTargets;}}renderEditorExercises();}
 function setIndividualGoal(i,j,input){const n=Math.max(1,Math.min(999,parseInt(input.value)||10));for(const idx of (typeof ftCircuitIndices==='function'?ftCircuitIndices(i):[i])){const e=editorExercises[idx];if(!FTCore.hasSetGoals(e))continue;const a=FTCore.setGoals(e);if(j<0||j>=a.length)continue;a[j]=n;e.setTargets=a;}input.value=n;}
 function applySuggestedReps(i,set=0){const e=editorExercises[i];if(!e)return;const n=set?progressionHint(e,editingId,false,set)?.next:suggestExerciseReps(e);if(n!=null){for(const j of (typeof ftCircuitIndices==='function'?ftCircuitIndices(i):[i])){const target=editorExercises[j];if(set&&FTCore.hasSetGoals(target)){target.setTargets=FTCore.setGoals(target);if(set<=target.setTargets.length)target.setTargets[set-1]=n;}else if(!set)target.targetReps=n;}renderEditorExercises();}}

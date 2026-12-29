@@ -110,6 +110,12 @@ const FTCore = (() => {
   }
   const setGoals = e => Array.from({length:Math.max(1,Math.min(999,Number(e?.setsCount)||3))},(_,i)=>Math.max(1,Math.min(999,Math.round(Number(repGoal(e,i+1))||10))));
   const validGoalArray = x => Array.isArray(x)&&x.length<=999&&x.every(validRepGoal);
+  const validWeightGoal = n => typeof n==='number'&&Number.isFinite(n)&&n>0&&n<=9999;
+  const supportsWeightGoal = e => e?.kind==='exercise'&&(e.type==='sets'||e.type==='reps'||(['timer','time'].includes(e.type)&&e.trackReps));
+  const weightGoal = (e,set=1) => !supportsWeightGoal(e)?null:(e.type==='sets'&&validWeightGoal(e.setWeightTargets?.[set-1]))?e.setWeightTargets[set-1]:validWeightGoal(e.targetWeight)?e.targetWeight:null;
+  const validWeightGoalArray = x => Array.isArray(x)&&x.length<=999&&x.every(n=>n==null||validWeightGoal(n));
+  const weightGoalText = n => validWeightGoal(n)?n.toLocaleString('ru-RU',{useGrouping:false,maximumFractionDigits:3})+' кг':'';
+
   // Circuits are saved as ordinary exercise/rest stages. The flat queue is the
   // single source of truth for the timer, journal, undo and individual goals.
   const circuitInt=(v,min,max,d)=>Number.isInteger(Number(v))&&v!==null&&v!==''?Math.max(min,Math.min(max,Number(v))):d;
@@ -188,7 +194,7 @@ const FTCore = (() => {
     return circuitExerciseName(e.name,{...e.circuit,block:ids.indexOf(e.circuit.id)+1});
   }
   function circuitLabel(c){return c&&Number.isInteger(c.round)&&Number.isInteger(c.rounds)&&c.round>=1&&c.round<=c.rounds&&c.rounds<=20?'Круг '+c.round+' из '+c.rounds:'';}
-  const workoutValid = w => object(w) && typeof w.name === 'string' && Array.isArray(w.exercises) && w.exercises.every(e => object(e) && (!e.kind || ['exercise','rest','warmup'].includes(e.kind)) && (!e.type || ['time','timer','reps','sets'].includes(e.type)) && (e.name == null || typeof e.name === 'string') && ['setTargets','deloadSetTargets'].every(k=>e[k]==null||validGoalArray(e[k])) && ['targetReps','setsCount','timerDuration','setDuration','restBetweenSets','duration'].every(k => e[k] == null || (typeof e[k] === 'number' && Number.isFinite(e[k]) && e[k]>=0))) && (w.settings == null || object(w.settings)) && circuitGroupsValid(w.exercises);
+  const workoutValid = w => object(w) && typeof w.name === 'string' && Array.isArray(w.exercises) && w.exercises.every(e => object(e) && (!e.kind || ['exercise','rest','warmup'].includes(e.kind)) && (!e.type || ['time','timer','reps','sets'].includes(e.type)) && (e.name == null || typeof e.name === 'string') && ['setTargets','deloadSetTargets'].every(k=>e[k]==null||validGoalArray(e[k])) && (e.targetWeight==null||validWeightGoal(e.targetWeight)) && (e.setWeightTargets==null||validWeightGoalArray(e.setWeightTargets)) && ['targetReps','setsCount','timerDuration','setDuration','restBetweenSets','duration'].every(k => e[k] == null || (typeof e[k] === 'number' && Number.isFinite(e[k]) && e[k]>=0))) && (w.settings == null || object(w.settings)) && circuitGroupsValid(w.exercises);
   function validateBackup(d) {
     const safe = (root) => { const stack = [root], seen = new WeakSet(); while (stack.length) { const x = stack.pop(); if (!x || typeof x !== 'object') continue; if (seen.has(x)) continue; seen.add(x); for (const k of Object.keys(x)) { if (['__proto__','constructor','prototype'].includes(k)) throw Error('Недопустимый ключ резервной копии'); if (x[k] && typeof x[k] === 'object') stack.push(x[k]); } } };
     safe(d);
@@ -232,6 +238,6 @@ const FTCore = (() => {
     }
     return list;
   }
-  return {circuitConfig,circuitMeta,circuitGroupAt,circuitGroupsValid,buildCircuit,circuitLabel,circuitExerciseName,circuitWorkoutName,validRepGoal,hasSetGoals,repGoal,setGoalSpeech,setStartSpeech,betweenSetRestSpeech,setGoals,scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
+  return {circuitConfig,circuitMeta,circuitGroupAt,circuitGroupsValid,buildCircuit,circuitLabel,circuitExerciseName,circuitWorkoutName,validRepGoal,validWeightGoal,supportsWeightGoal,weightGoal,weightGoalText,hasSetGoals,repGoal,setGoalSpeech,setStartSpeech,betweenSetRestSpeech,setGoals,scopeDefaults,phaseKeys,extraDefaults,scopeValues,scopeValueValid,scopeSnapshot,resolved,flatEnergy,energyPolicy,flatPush,pushPolicy,elementSetting,validElementSetting,quickDefaults,quickPrefs,spokenName,ensureExerciseIds,exerciseMetric,workDuration,personal,effective,workoutValid,validateBackup,nextReps};
 })();
 if(typeof module !== 'undefined') module.exports=FTCore;

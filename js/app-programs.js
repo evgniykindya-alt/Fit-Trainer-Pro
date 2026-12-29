@@ -303,10 +303,14 @@ function renderProgramWeeksList() {
             const dk_dateKey = formatDateKey(dk_date);
             const isToday = dk_dateKey === todayKey;
             const isPast = dk_dateKey < todayKey;
+            const dateLabel = String(dk_date.getDate()).padStart(2,'0') + '.' + String(dk_date.getMonth()+1).padStart(2,'0');
+            const dayName = `<span class="day-name">${DAY_NAMES_SHORT[DAY_KEYS[(dk_date.getDay()+6)%7]]}<span class="ft-week-date">${dateLabel}</span></span>`;
+            const emptyDay = `<span class="ft-week-empty-dash">—</span><span class="ft-week-empty-text">${isPast?'Нет тренировок':'Свободно'}</span>`;
+
             if (isPast) {
                 let itemsHtml; let doneCount = 0;
                 const occMap = {};
-                if (ids.length === 0) itemsHtml = w.restDays?.[dk]?'🌿 Отдых':'—';
+                if (ids.length === 0) itemsHtml = w.restDays?.[dk]?'<span class="ft-week-rest-label">🌿 Отдых</span>':emptyDay;
                 else {
                     itemsHtml = ids.map(id => {
                         const occIdx = occMap[id] || 0;
@@ -321,14 +325,14 @@ function renderProgramWeeksList() {
                 }
                 const eligible=ids.length-planSlots(dk_date).filter(x=>x.program.id===editingProgramId&&x.cancelled).length;
                 const counter = eligible > 0 ? `<span class="day-count" style="background:${doneCount === eligible ? 'var(--accent)' : 'var(--danger)'};">${doneCount} из ${eligible}</span>` : '';
-                daysHtml += `<div class="week-day-row ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="showToast('Прошедший день нельзя менять')"><span class="day-name">${DAY_NAMES_SHORT[DAY_KEYS[(dk_date.getDay()+6)%7]]}</span><span class="day-workouts">${itemsHtml}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${counter}</div>`;
+                daysHtml += `<div class="week-day-row ft-week-past ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="showToast('Прошедший день нельзя менять')">${dayName}<span class="day-workouts">${itemsHtml}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${counter}</div>`;
             } else {
                 const occ={}; let eligible=0;
                 const names=ids.map(id=>{const i=occ[id]||0;occ[id]=i+1;const name=escapeHtml(DB.workouts.find(x=>x.id===id)?.name||'(удалено)');const st=getPlanStatus(id,dk_date,i,editingProgramId);if(st.status==='cancelled')return `<span class="plan-cancelled-label week-workout-label">⊘&nbsp;${name}</span>`;eligible++;return st.status==='done'?`<span class="week-workout-label" style="color:var(--accent)">✅&nbsp;${name}</span>`:`<span class="week-workout-label">${name}</span>`;});
-                daysHtml += `<div class="week-day-row ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="openDayEditor(${idx}, '${dk}')"><span class="day-name">${DAY_NAMES_SHORT[DAY_KEYS[(dk_date.getDay()+6)%7]]}</span><span class="day-workouts">${names.length ? names.join('') : w.restDays?.[dk]?'🌿 Отдых':'—'}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${eligible ? `<span class="day-count">${eligible}</span>` : ''}</div>`;
+                daysHtml += `<div class="week-day-row ft-week-editable ${isToday ? 'today' : ''}${isDeload ? ' deload-day' : ''}" onclick="openDayEditor(${idx}, '${dk}')">${dayName}<span class="day-workouts">${names.length ? names.join('') : w.restDays?.[dk]?'<span class="ft-week-rest-label">🌿 Отдых</span>':emptyDay}</span>${isDeload ? '<span class="day-deload-badge">🏷</span>' : ''}${eligible ? `<span class="day-count">${eligible}</span>` : ''}</div>`;
             }
         });
-        return `<div class="week-block"><div class="week-header" onclick="toggleWeekCollapse('${w.startDate}')"><div><div class="week-title">${isCurrent ? '📅 ' : ''}Неделя ${idx + 1}${isCurrent ? ' (текущая)' : ''}</div><div class="week-subtitle">${formatWeekRange(w.startDate)}</div></div><div style="color:var(--muted); font-size:1.2rem;">${isCollapsed ? '▸' : '▾'}</div></div>${isCollapsed ? '' : `<div class="week-days">${daysHtml}</div><div class="week-actions"><button type="button" class="btn ghost small" onclick="event.preventDefault(); event.stopPropagation(); copyWeek(${idx})" style="flex:1;">📋 Скопировать неделю</button><button type="button" class="btn ghost small" onclick="event.preventDefault(); event.stopPropagation(); deleteWeek(${idx})" style="color:var(--danger); flex:1;" aria-label="Удалить неделю">🗑 Удалить неделю</button></div>`}</div>`;
+        return `<div class="week-block" data-week-start="${w.startDate}"><div class="week-header" onclick="toggleWeekCollapse('${w.startDate}')"><div><div class="week-title">${isCurrent ? '📅 ' : ''}Неделя ${idx + 1}${isCurrent ? ' (текущая)' : ''}</div><div class="week-subtitle">${formatWeekRange(w.startDate)}</div></div><div style="color:var(--muted); font-size:1.2rem;">${isCollapsed ? '▸' : '▾'}</div></div>${isCollapsed ? '' : `<div class="week-days">${daysHtml}</div><div class="week-actions"><button type="button" class="btn ghost small" onclick="event.preventDefault(); event.stopPropagation(); copyWeek(${idx})" style="flex:1;">📋 Скопировать неделю</button><button type="button" class="btn ghost small" onclick="event.preventDefault(); event.stopPropagation(); deleteWeek(${idx})" style="color:var(--danger); flex:1;" aria-label="Удалить неделю">🗑 Удалить неделю</button></div>`}</div>`;
     }).join('');
 }
 function toggleWeekCollapse(key) { collapsedWeeks[key] = !collapsedWeeks[key]; renderProgramWeeksList(); }
@@ -337,16 +341,27 @@ async function addWeekToEditor() {
     const last=[...weeks].sort((a,b)=>a.startDate.localeCompare(b.startDate)).at(-1);
     const today=formatDateKey(new Date());
     const next=last?formatDateKey(addDays(parseDateKey(last.startDate),7)):today;
-    if(next===today){appendProgramWeek(today);return;}
-    const ov=document.createElement('div'); ov.className='notif-side-overlay';
-    ov.innerHTML=`<div class="notif-side-sheet"><h2 class="sheet-title">Добавить неделю</h2><button class="btn accent" data-mode="today">С сегодняшнего дня · ${formatWeekRange(today)}</button><button class="btn ghost" data-mode="next">Продолжить план · ${formatWeekRange(next)}</button><button class="btn ghost" data-mode="cancel">Отмена</button></div>`;
-    ov.addEventListener('click',e=>{const mode=e.target.dataset.mode;if(!mode&&e.target!==ov)return;ov.remove();if(mode==='today'||mode==='next')appendProgramWeek(mode==='today'?today:next);}); document.body.appendChild(ov);
+    // Continue consecutive weeks without an unnecessary choice.
+    // Only ask when a whole scheduled week has already passed.
+    const nextEnd=formatDateKey(addDays(parseDateKey(next),6));
+    if(!last || nextEnd>=today){appendProgramWeek(next);return;}
+    if(document.getElementById('add-week-choice'))return;
+    const ov=document.createElement('div'); ov.className='notif-side-overlay';ov.id='add-week-choice';
+    ov.innerHTML=`<div class="notif-side-sheet"><h2 class="sheet-title">Добавить неделю</h2><p class="ft-week-gap-note">В плане есть пропуск. Продолжить по порядку или начать с сегодняшнего дня?</p><button class="btn accent" data-mode="next">Продолжить по порядку · ${formatWeekRange(next)}</button><button class="btn ghost" data-mode="today">С сегодняшнего дня · ${formatWeekRange(today)}</button><button class="btn ghost" data-mode="cancel">Отмена</button></div>`;
+    const owner=editorProgram;
+    ov.addEventListener('click',e=>{const mode=e.target.closest('[data-mode]')?.dataset.mode;if(!mode&&e.target!==ov)return;ov.remove();if(editorProgram===owner&&(mode==='today'||mode==='next'))appendProgramWeek(mode==='today'?today:next);}); document.body.appendChild(ov);
 }
 function appendProgramWeek(start) {
     const weeks=editorProgram.weeks;
     if(weeks.some(w=>w.startDate<=formatDateKey(addDays(parseDateKey(start),6))&&formatDateKey(addDays(parseDateKey(w.startDate),6))>=start)){showToast('На эти даты уже есть неделя');return;}
     weeks.push({startDate:start,days:Object.fromEntries(DAY_KEYS.map(k=>[k,[]])),deloadDays:{},restDays:{}});
-    weeks.sort((a,b)=>a.startDate.localeCompare(b.startDate)); renderProgramWeeksList();
+    weeks.sort((a,b)=>a.startDate.localeCompare(b.startDate));
+    delete collapsedWeeks[start];
+    renderProgramWeeksList();
+    requestAnimationFrame(()=>{
+        const week=[...document.querySelectorAll('#program-weeks-list .week-block')].find(el=>el.dataset.weekStart===start);
+        if(week && document.getElementById('screen-program-editor').classList.contains('active'))week.scrollIntoView({block:'start',behavior:'auto'});
+    });
 }
 function isProgramWeekEmpty(w) {
     if (!w || !w.days) return true;

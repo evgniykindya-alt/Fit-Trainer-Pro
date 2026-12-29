@@ -108,11 +108,19 @@ function renderRunProgress() {
     const track = document.getElementById('progress-fill');
     track.innerHTML = info.fractions.map(f => `<span class="run-progress-segment"><i style="width:${f*100}%"></i></span>`).join('');
 }
+function visibleWeightGoal(el,setNo=1){
+    if(!runState||!FTCore.supportsWeightGoal(el))return null;
+    const index=runState.workout.exercises.indexOf(el);
+    if(index<0||!FTCore.resolved({...runState,index,phase:'work'},DB.settings,'askWeight'))return null;
+    return FTCore.weightGoal(el,setNo);
+}
 function restNextDetails(el, setNo = 1) {
     if (el?.kind !== 'exercise') return [];
     const details = [];
     if (el.type === 'sets') details.push(`Подход ${setNo} из ${el.setsCount || 3}`);
     if (el.type === 'reps' || (el.type === 'sets' && el.setMode === 'reps') || timedReps(el)) details.push(`Цель: ${Array.isArray(el.setTargets)?FTCore.repGoal(el,setNo):el.targetReps||10}`);
+    const weight=visibleWeightGoal(el,setNo);
+    if(weight!=null){const index=details.findIndex(t=>t.startsWith('Цель:'));if(index>=0)details[index]+=' повт. · '+FTCore.weightGoalText(weight);else details.push('Цель: '+FTCore.weightGoalText(weight));}
     return details;
 }
 /* @ft-end b065 */
@@ -419,6 +427,8 @@ function renderRun() {
             else if (el.type === 'timer') info = `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">⏳ ${formatTime(el.timerDuration || 60)}</p>`;
             else if (el.type === 'sets') info = `<p style="text-align:center; color:var(--accent); font-size:1.15rem; font-weight:700; margin-bottom:10px;">🔁  ${FTCore.hasSetGoals(el)?'Цели:':(el.setsCount||3)+'×'} ${el.setMode === 'reps' ? (FTCore.hasSetGoals(el)?FTCore.setGoals(el).join(' / '):el.targetReps||10) + ' повт.' : (el.setDuration || 45) + ' сек'}</p>`;
             if (timedReps(el)) info += `<p style="text-align:center;color:var(--blue)">Цель: ${el.targetReps || 10} повт.</p>`;
+            const planned=visibleWeightGoal(el,runState.currentSet||1);
+            if(planned!=null)info+=`<p class="ft-run-weight-goal">Цель веса: ${FTCore.weightGoalText(planned)}</p>`;
             const canUndo = runNavigationUndo?.session === runState || ((runState.currentSet||1)===1 && elements[index-1]?.kind !== 'rest' && runState.exerciseTimes.length > 0);
             const undoBtn = canUndo ? `<button class="btn blue" data-restore-navigation onclick="restoreReadyNavigation()" style="margin-top:8px;">↩ Восстановить</button>` : '';
             document.getElementById('phase-ready').innerHTML = `${el.notes ? `<p style="text-align:center; color:var(--muted); font-size:0.9rem; margin-bottom:10px;">📝 ${escapeHtml(el.notes)}</p>` : ''}${info}<p style="text-align:center; color:var(--muted);">Готов? Нажми чтобы начать.</p><button class="btn accent" onclick="beginCurrentElementFlow()">▶ Начать</button><button class="btn ghost" onclick="skipExercise()" style="color:var(--muted); margin-top:8px;">→ Пропустить</button>${undoBtn}`;
@@ -499,6 +509,12 @@ function renderRun() {
         repsInfo.style.display = showReps ? 'block' : 'none';
         if (timedReps(el)) { showReps = true; targetText = el.targetReps || 10; repsInfo.style.display = 'block'; }
         if (showReps) { const nReps = parseInt(targetText, 10) || 0; repsTarget.innerText = targetText + ' ' + pluralReps(nReps); }
+        const plannedWeight=visibleWeightGoal(el,runState.currentSet||1);
+        if(plannedWeight!=null){
+            repsInfo.style.display='block';
+            repsTarget.innerText=(showReps?repsTarget.innerText+' · ':'')+FTCore.weightGoalText(plannedWeight);
+        }
+
         finishBtn.innerText = finishText;
         if (timelineEl) {
             if (el.type === 'sets' && (el.setsCount || 1) > 1) {
@@ -592,7 +608,7 @@ function renderRestElement(el) {
         const detailsEl = document.getElementById('next-exercise-details');
         detailsEl.textContent = '';
         nameEl.classList.remove('water', 'finish');
-        if (isBetween) { labelEl.innerText = 'Следующий подход'; nameEl.innerText = `Подход ${runState.currentSet} из ${el.setsCount || 3}`; detailsEl.textContent = restNextDetails(el, runState.currentSet).filter(t => t.startsWith('Цель:')).join(' · '); }
+        if (isBetween) { labelEl.innerText = 'Следующий подход'; nameEl.innerText = `Подход ${runState.currentSet} из ${el.setsCount || 3}`; detailsEl.textContent = restNextDetails(el, runState.currentSet).filter(t => t.startsWith('Цель')).join(' · '); }
         else {
             const next = findNextElement(runState.workout.exercises, runState.index);
             if (!next) { labelEl.innerText = 'Далее'; nameEl.innerText = isWater ? 'Это последнее действие' : 'Это последнее упражнение'; }
