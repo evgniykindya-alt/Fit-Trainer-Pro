@@ -4143,32 +4143,37 @@ body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="
 @media(prefers-reduced-motion:no-preference){
  body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .deload-day-toggle>input[type="checkbox"]{transition:background-position .18s cubic-bezier(.2,.8,.2,1),background-color .18s ease,border-color .18s ease}
 }
-/* The workout has its own scroll area and a separate persistent footer.
-   Keep the full viewport and the theme background through the safe area;
-   no opaque overlay and no action can ever slide under the dock. */
+/* Full viewport scrolls under two independent floating controls.
+   No reserved footer/opaque strip and no nested clipping boundary. The
+   middle of the dock is transparent to taps and vertical scrolling. */
 body[data-appearance]:has(#screen-run.active) .app-container{
- height:100vh;height:100dvh;box-sizing:border-box;overflow-y:hidden;
+ height:100vh;height:100dvh;box-sizing:border-box;overflow-y:auto;
+ scroll-padding-bottom:calc(82px + var(--sab));
 }
 body[data-appearance] #screen-run.active{
  --ft-run-dock-bottom:max(8px,calc(var(--sab) + 4px));
- display:flex;flex-direction:column;height:100%;min-height:0;
- padding-top:0;padding-bottom:var(--ft-run-dock-bottom);animation:none;overflow:hidden;
+ display:flex;flex-direction:column;min-height:100%;height:auto;overflow:visible;
+ padding-bottom:calc(70px + var(--ft-run-dock-bottom));animation:none;
 }
-body[data-appearance] #screen-run.active .run-scroll-content{
- flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
- padding-top:18px;padding-bottom:8px;scroll-padding-bottom:8px;
- -webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-y:contain;
-}
-body[data-appearance] #screen-run.active .run-scroll-content::-webkit-scrollbar{display:none}
+body[data-appearance] #screen-run.active>*{flex-shrink:0}
 body[data-appearance] #screen-run.active .run-timer-controls{
- position:relative;inset:auto;flex:0 0 auto;margin:4px 4px 0;padding:0;z-index:101;pointer-events:none;
+ position:fixed;
+ left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));
+ bottom:var(--ft-run-dock-bottom);max-width:740px;margin:0 auto;padding:0;
+ background:transparent;z-index:101;pointer-events:none;
 }
-body[data-appearance] #screen-run.active .run-timer-controls .timer-mute-btn{pointer-events:auto}
+body[data-appearance] #screen-run.active .run-timer-controls .timer-mute-btn{
+ pointer-events:auto;width:48px;height:48px;flex:0 0 48px;
+}
+/* Preserve the action text between the two dock hit targets on narrow phones. */
+@media(max-width:360px){
+ body[data-appearance] #screen-run.active .run-stage-actions>.btn{padding-inline:42px}
+}
 body[data-appearance] #screen-run.active .run-timer-controls:has(#timer-reset-btn[hidden]):has(#timer-mute-btn[style*="display: none"]){
  display:none;
 }
 body[data-appearance] #screen-run.active:has(.run-timer-controls:has(#timer-reset-btn[hidden]):has(#timer-mute-btn[style*="display: none"])){
- padding-bottom:var(--sab);
+ padding-bottom:calc(16px + var(--sab));
 }
 /* Refined after the iPhone review: no solid rectangle behind the settings
    header. The full-width soft blur keeps the sticky back button legible. */
@@ -4347,9 +4352,9 @@ body[data-appearance] #screen-programs .prog-calendar-day .day-state-icon::after
 body[data-appearance] #screen-programs .prog-calendar-day .day-dot{height:4px;border-radius:2px;opacity:.82}
 
 /* Three self-hosted SIL OFL timestamp-only fonts. Default retains theme typography. */
-@font-face{font-family:"FT Timer Rounded";src:url("../fonts/timers/rounded.woff?v=1.2.215") format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:"FT Timer Sport";src:url("../fonts/timers/sport.woff?v=1.2.215") format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:"FT Timer Mono";src:url("../fonts/timers/mono.woff?v=1.2.215") format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"FT Timer Rounded";src:url("../fonts/timers/rounded.woff?v=1.2.216") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"FT Timer Sport";src:url("../fonts/timers/sport.woff?v=1.2.216") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"FT Timer Mono";src:url("../fonts/timers/mono.woff?v=1.2.216") format("woff");font-weight:400;font-display:swap}
 .ft-timer-font-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ft-timer-font-card{
  display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;gap:6px;min-height:100px;
