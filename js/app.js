@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
     } catch(err) {}
 });
 
-const APP_VERSION = '1.2.216';
+const APP_VERSION = '1.2.217';
 const TAB_ID = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now();
 const TAB_LOCK_KEY = 'ft_tab_lock';
 /** Чужой lock «жив», если heartbeat был недавно (учитываем throttling фона) */
@@ -99,7 +99,7 @@ DB.settings = Object.assign({
     alarmSound: 'alarm', hiddenBuiltins: [],
     minuteBeep: false, minuteBeepInterval: 60,
     announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
-    themeMode: 'auto', appearanceStyle: 'glass', timerFont: 'theme', stageMotion: true, energyDisplay: {enabled:false}, voiceRate: 1, voiceURI: null,
+    themeMode: 'auto', appearanceStyle: 'glass', timerFont: 'theme', appFontEnabled: false, stageMotion: true, energyDisplay: {enabled:false}, voiceRate: 1, voiceURI: null,
     announceButtons: false,
     notifyScheduledWorkouts: true, planReminderGroup: true, notifyShowCompleted: true,
     showActivityCalendar: true,
@@ -138,6 +138,7 @@ if (!Array.isArray(DB.settings.hiddenBuiltins)) DB.settings.hiddenBuiltins = [];
 if (!['auto','light','dark'].includes(DB.settings.themeMode)) DB.settings.themeMode = 'auto';
 DB.settings.appearanceStyle = normalizeAppearanceStyle(DB.settings.appearanceStyle);
 DB.settings.timerFont = normalizeTimerFont(DB.settings.timerFont);
+DB.settings.appFontEnabled = DB.settings.appFontEnabled === true;
 DB.settings.bottomNavTransparency = normalizeBottomNavTransparency(DB.settings.bottomNavTransparency);
 if (![0.8, 1, 1.3].includes(DB.settings.voiceRate)) DB.settings.voiceRate = 1;
 if (!['voice','beep','off'].includes(DB.settings.soundMode)) DB.settings.soundMode = 'beep';

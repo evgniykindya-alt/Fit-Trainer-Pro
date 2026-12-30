@@ -232,7 +232,10 @@ function showCalendarDay(year, month, day) {
         const ov = document.createElement('div');
         ov.className = 'notif-side-overlay calendar-day-overlay';
         ov.innerHTML = `<div class="notif-side-sheet"><div class="notif-side-grabber"><div class="notif-side-grabber-bar"></div></div><h2 class="sheet-title">${title}</h2><div style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px;">${entries.map((e,idx) => { 
-            const icon = e.status.status === 'cancelled' ? '⊘' : e.status.status === 'done' ? '✅' : e.status.status === 'missed' ? '❌' : '⏳'; 
+            const rawStatus = e.status.status;
+            const status = ['done','missed','cancelled'].includes(rawStatus) ? rawStatus : 'planned';
+            const statusLabel = {done:'Выполнено',missed:'Пропущено',cancelled:'Отменено',pending:'Ожидает',future:'В плане'}[rawStatus] || 'В плане';
+            const icon = ftPlanStatusMark(status,statusLabel);
             const deloadBadge = e.isDeload ? ` <span style="background:var(--warn); color:#0a0a10; font-size:0.65rem; font-weight:700; padding:2px 6px; border-radius:6px;">РАЗГРУЗКА</span>` : ''; 
             const isDone = e.status.status === 'done';
             const recordId = e.status.recordId;
@@ -243,7 +246,8 @@ function showCalendarDay(year, month, day) {
                 action = `closeTopSheet(); startWorkout(${e.wid}, ${!!e.isDeload}, {screen:'screen-programs',calendar:[${year},${month},${day}]})`;
             }
             const cancelled = e.status.status === 'cancelled';
-            return `<div class="notif-item${cancelled?' calendar-cancelled-card':''}" style="cursor:${action?'pointer':'default'};" ${action?`onclick="${action}"`:''}><div class="notif-status">${icon}</div><div class="notif-body"><div class="notif-name">${escapeHtml(e.wName)}${cancelled?'':deloadBadge}</div>${cancelled?'<div class="notif-sub">Отменена</div>':''}<div class="notif-sub">📅 ${escapeHtml(e.program.name)}</div></div>${cancelled?`<button type="button" class="btn ghost small calendar-restore-btn" data-restore-index="${idx}">↶ Восстановить</button>`:action?'<div style="font-size:1.2rem; color:var(--muted);">›</div>':''}</div>`; }).join('')}</div><button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button></div>`;
+            const rowLabel = escapeHtml(`${e.wName} · ${statusLabel} · ${e.program.name}${e.isDeload&&!cancelled?' · Разгрузка':''}`);
+            return `<div class="notif-item calendar-day-row${cancelled?' calendar-cancelled-card':''}" style="cursor:${action?'pointer':'default'};" ${action?`onclick="${action}" role="button" tabindex="0" aria-label="${rowLabel}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}"`:''}><div class="notif-status">${icon}</div><div class="notif-body"><div class="notif-name">${escapeHtml(e.wName)}${cancelled?'':deloadBadge}</div>${cancelled?'<div class="notif-sub">Отменена</div>':''}<div class="notif-sub calendar-day-program"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2"/></svg><span>${escapeHtml(e.program.name)}</span></div></div>${cancelled?`<button type="button" class="btn ghost small calendar-restore-btn" data-restore-index="${idx}">↶ Восстановить</button>`:action?'<div style="font-size:1.2rem; color:var(--muted);" aria-hidden="true">›</div>':''}</div>`; }).join('')}</div><button class="btn sheet-btn-cancel" onclick="closeTopSheet()">Закрыть</button></div>`;
         ov.querySelectorAll('[data-restore-index]').forEach(btn=>btn.addEventListener('click',event=>{
             event.stopPropagation();
             const entry=entries[Number(btn.dataset.restoreIndex)];

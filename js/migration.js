@@ -27,6 +27,8 @@ function validateAndMigrateDB() {
     if (!Array.isArray(DB.history)) DB.history = [];
     if (!Array.isArray(DB.measurements)) DB.measurements = [];
     if (!DB.settings || typeof DB.settings !== 'object' || Array.isArray(DB.settings)) DB.settings = {};
+    DB.settings.timerFont = normalizeTimerFont(DB.settings.timerFont);
+    DB.settings.appFontEnabled = DB.settings.appFontEnabled === true;
 
     DB.workouts = DB.workouts.filter(w => w && typeof w === 'object' && w.id && Array.isArray(w.exercises));
     DB.templates = DB.templates.filter(t => t && typeof t === 'object' && t.id && Array.isArray(t.exercises));

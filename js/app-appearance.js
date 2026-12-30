@@ -93,7 +93,7 @@ function normalizeAppearanceStyle(style) {
 // null retains the theme's original background, gradient and blur.
 function normalizeBottomNavTransparency(value) {
     if (typeof value !== 'number' || !Number.isFinite(value)) return null;
-    return Math.max(0, Math.min(70, Math.round(value)));
+    return Math.max(0, Math.min(90, Math.round(value)));
 }
 function applyBottomNavTransparency(value) {
     const custom = normalizeBottomNavTransparency(value);
@@ -101,9 +101,12 @@ function applyBottomNavTransparency(value) {
     if (!body) return;
     if (custom === null) {
         delete body.dataset.navTransparency;
+        delete body.dataset.navHighTransparency;
         body.style?.removeProperty('--ft-nav-fill');
     } else {
         body.dataset.navTransparency = String(custom);
+        if (custom > 70) body.dataset.navHighTransparency = 'true';
+        else delete body.dataset.navHighTransparency;
         body.style?.setProperty('--ft-nav-fill', (100-custom)+'%');
     }
 }
@@ -148,6 +151,8 @@ let ftTimerFontObserver=null,ftTimerFontResize=null;
 function applyTimerFont(){
     const mode=normalizeTimerFont(DB.settings.timerFont);
     document.body.dataset.timerFont=mode;
+    if(DB.settings.appFontEnabled === true && mode!=='theme') document.body.dataset.appFont=mode;
+    else delete document.body.dataset.appFont;
     const clocks=['work-timer','warmup-timer','rest-timer','countdown-timer'].map(id=>document.getElementById(id)).filter(Boolean);
     if(ftTimerFontObserver){ftTimerFontObserver.disconnect();ftTimerFontObserver=null;}
     if(ftTimerFontResize){ftTimerFontResize.disconnect();ftTimerFontResize=null;}
@@ -176,7 +181,14 @@ function applyTimerFont(){
 function renderTimerFontOptions(){
     const c=document.getElementById('timer-font-options');if(!c)return;
     const active=normalizeTimerFont(DB.settings.timerFont);
+    const option=document.getElementById('app-font-option');
+    if(option)option.checked=DB.settings.appFontEnabled===true;
+    const hint=document.getElementById('app-font-hint');
+    if(hint)hint.textContent=DB.settings.appFontEnabled!==true?'Если выключено — только цифры таймеров. Работает без интернета.':({theme:'Прежний шрифт интерфейса и таймера.',rounded:'Nunito — весь текст, включая русский.',sport:'Barlow Condensed; русский текст — Roboto Condensed.',mono:'DM Mono; русский текст — IBM Plex Mono.'})[active]+' Работает без интернета.';
     c.innerHTML=FT_TIMER_FONTS.map(f=>`<button type="button" class="ft-timer-font-card" data-font-choice="${f.id}" aria-pressed="${f.id===active}" onclick="selectTimerFont('${f.id}')"><span class="ft-timer-font-card-label">${f.name}</span><span class="ft-timer-font-sample">08:45</span><span class="ft-timer-font-card-note">${f.note}</span></button>`).join('');
+}
+function selectAppFont(enabled){
+    DB.settings.appFontEnabled=enabled===true;saveDB('settings');applyTimerFont();renderTimerFontOptions();
 }
 function selectTimerFont(mode){
     if(normalizeTimerFont(mode)!==mode)return;

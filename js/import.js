@@ -81,12 +81,14 @@ async function importDataFromJson(text) {
         if (data.programs && Array.isArray(data.programs)) DB.programs = data.programs;
         if (data.history && Array.isArray(data.history)) DB.history = data.history;
         if (data.measurements && Array.isArray(data.measurements)) DB.measurements = data.measurements;
-        if (data.settings) { DB.settings = Object.assign(DB.settings, data.settings); if ('announceConfirm' in DB.settings) delete DB.settings.announceConfirm; }
+        if (data.settings) { DB.settings = Object.assign(DB.settings, data.settings); DB.settings.appFontEnabled = data.settings.appFontEnabled === true; if ('announceConfirm' in DB.settings) delete DB.settings.announceConfirm; }
         if (!Array.isArray(DB.settings.hiddenBuiltins)) DB.settings.hiddenBuiltins = [];
         if (!['voice','beep','off'].includes(DB.settings.soundMode)) DB.settings.soundMode = 'beep';
         if ('voice' in DB.settings) delete DB.settings.voice;
         if (!['auto','light','dark'].includes(DB.settings.themeMode)) DB.settings.themeMode = 'auto';
         DB.settings.appearanceStyle = normalizeAppearanceStyle(DB.settings.appearanceStyle);
+        DB.settings.timerFont = normalizeTimerFont(DB.settings.timerFont);
+        DB.settings.appFontEnabled = DB.settings.appFontEnabled === true;
         DB.settings.bottomNavTransparency = normalizeBottomNavTransparency(DB.settings.bottomNavTransparency);
         if (![0.8,1,1.3].includes(DB.settings.voiceRate)) DB.settings.voiceRate = 1;
         if (typeof DB.settings.autoBackupReminder !== 'boolean') DB.settings.autoBackupReminder = true;

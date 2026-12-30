@@ -11,7 +11,7 @@ async function resetAllSettings() {
         workoutSettingsPriority: 'workout',
         alarmSound: 'alarm', hiddenBuiltins: [], minuteBeep: false, minuteBeepInterval: 60,
         announceNumbers: true, announceWorkoutName: true, announceExerciseName: true, announceExerciseGoal: true, announceRestName: true, countdownDuration: 3, showStartTime: false,
-        themeMode: 'auto', appearanceStyle: 'glass', stageMotion: true, energyDisplay: {enabled:false}, voiceRate: 1, voiceURI: null, announceButtons: false,
+        themeMode: 'auto', appearanceStyle: 'glass', timerFont: 'theme', appFontEnabled: false, stageMotion: true, energyDisplay: {enabled:false}, voiceRate: 1, voiceURI: null, announceButtons: false,
         notifyScheduledWorkouts: true, planReminderGroup: true, notifyShowCompleted: true, showActivityCalendar: true,
         autoBackupReminder: true, lastBackupAt: 0, lastBackupRecordCount: 0, askReps: true, askWeight: false,
         showLastExercise: true, autoFillWeight: true, autoFillReps: true, trackPRs: true, shareImageCard: true,
@@ -33,7 +33,7 @@ async function resetAllSettings() {
 
 /* @ft-start b078 */
 const FT_SETTINGS_DESCRIPTIONS = {
-    appearance:'Тема, цвет, шрифт таймера', home:'Видимость разделов и списки',
+    appearance:'Тема, цвет, шрифты', home:'Видимость разделов и списки',
     bottomnav:'Нижняя панель, прозрачность, свайпы',
     behavior:'Управление, запуск, экран', timers:'Отсчёт, интервалы, автозапуск',
     sound:'Голос, озвучка, сигналы', strength:'Запрос и автоподстановка',
