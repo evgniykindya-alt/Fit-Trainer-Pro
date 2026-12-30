@@ -4335,9 +4335,9 @@ body[data-appearance] #screen-programs .prog-calendar-day .day-state-icon::after
 body[data-appearance] #screen-programs .prog-calendar-day .day-dot{height:4px;border-radius:2px;opacity:.82}
 
 /* Three self-hosted SIL OFL timestamp-only fonts. Default retains theme typography. */
-@font-face{font-family:"FT Timer Rounded";src:url("../fonts/timers/rounded.woff?v=1.2.218") format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:"FT Timer Sport";src:url("../fonts/timers/sport.woff?v=1.2.218") format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:"FT Timer Mono";src:url("../fonts/timers/mono.woff?v=1.2.218") format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"FT Timer Rounded";src:url("../fonts/timers/rounded.woff?v=1.2.219") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"FT Timer Sport";src:url("../fonts/timers/sport.woff?v=1.2.219") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"FT Timer Mono";src:url("../fonts/timers/mono.woff?v=1.2.219") format("woff");font-weight:400;font-display:swap}
 .ft-timer-font-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ft-timer-font-card{
  display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;gap:6px;min-height:100px;
@@ -4560,12 +4560,12 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="o
  background:color-mix(in srgb,var(--primary) 38%,var(--text));
 }
 
-@font-face{font-family:"FT App Nunito";src:url("../fonts/app/nunito.ttf?v=1.2.218") format("truetype");font-weight:200 1000;font-display:swap}
-@font-face{font-family:"FT App Barlow";src:url("../fonts/app/barlow-regular.ttf?v=1.2.218") format("truetype");font-weight:400;font-display:swap}
-@font-face{font-family:"FT App Barlow";src:url("../fonts/app/barlow-bold.ttf?v=1.2.218") format("truetype");font-weight:700;font-display:swap}
-@font-face{font-family:"FT App Roboto Condensed";src:url("../fonts/app/roboto.ttf?v=1.2.218") format("truetype");font-weight:100 900;font-display:swap}
-@font-face{font-family:"FT App DM Mono";src:url("../fonts/app/dmmono.ttf?v=1.2.218") format("truetype");font-weight:400;font-display:swap}
-@font-face{font-family:"FT App Plex Mono";src:url("../fonts/app/plex.ttf?v=1.2.218") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"FT App Nunito";src:url("../fonts/app/nunito.ttf?v=1.2.219") format("truetype");font-weight:200 1000;font-display:swap}
+@font-face{font-family:"FT App Barlow";src:url("../fonts/app/barlow-regular.ttf?v=1.2.219") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"FT App Barlow";src:url("../fonts/app/barlow-bold.ttf?v=1.2.219") format("truetype");font-weight:700;font-display:swap}
+@font-face{font-family:"FT App Roboto Condensed";src:url("../fonts/app/roboto.ttf?v=1.2.219") format("truetype");font-weight:100 900;font-display:swap}
+@font-face{font-family:"FT App DM Mono";src:url("../fonts/app/dmmono.ttf?v=1.2.219") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"FT App Plex Mono";src:url("../fonts/app/plex.ttf?v=1.2.219") format("truetype");font-weight:400;font-display:swap}
 /* Optional app-wide typography; separate from fixed timer font metrics. */
 .ft-app-font-toggle{margin-top:12px;margin-bottom:0}
 body[data-app-font="rounded"]{font-family:"FT App Nunito",ui-rounded,system-ui,sans-serif}
@@ -4598,3 +4598,61 @@ body[data-appearance][data-nav-high-transparency] .bottom-nav .nav-icon{
   background:var(--card)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
  }
 }
+
+/* 1.2.219: calendar status fills the entire day, and today's marker never changes its meaning. */
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day {
+ grid-template-rows:25px 17px 5px;min-height:55px;box-shadow:none;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day:not(.calendar-state-empty) {
+ background:color-mix(in srgb,var(--cal-tone) 12%,var(--card-2));
+ border-color:color-mix(in srgb,var(--cal-tone) 30%,var(--ft-fit-line));
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.calendar-state-empty {
+ background:transparent;border-color:transparent;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-state-icon::after {
+ content:var(--cal-symbol);font-size:16px;font-weight:750;line-height:1;letter-spacing:0;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day .day-dot {height:4px;border-radius:2px;opacity:.9}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.today {
+ outline:2px solid var(--cal-tone);outline-offset:-1px;box-shadow:none;
+}
+body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) #screen-programs .prog-calendar-day.today::before {
+ content:"";position:absolute;top:5px;right:5px;width:4px;height:4px;
+ border-radius:50%;background:var(--text);pointer-events:none;
+}
+
+/* 1.2.219: actual activity counts, using the same whole-day visual language. */
+#activity-content .act-calendar {gap:4px 3px}
+#activity-content .act-calendar>small {font-size:.77rem;font-weight:600;color:var(--muted)}
+#activity-content .act-calendar button {
+ position:relative;box-sizing:border-box;min-width:0;min-height:53px;padding:3px 1px;
+ grid-template-rows:25px 17px;align-content:center;justify-items:center;gap:0;
+ background:transparent;border:1px solid transparent;border-radius:11px;
+ color:var(--muted);font-variant-numeric:tabular-nums;
+}
+#activity-content .act-calendar button:not(.trained) .act-calendar-date {grid-row:1/-1}
+#activity-content .act-calendar button.trained {
+ --act-trained-tone:var(--accent);
+ background:color-mix(in srgb,var(--act-trained-tone) 12%,var(--card-2))!important;
+ border-color:color-mix(in srgb,var(--act-trained-tone) 30%,var(--border));
+ color:var(--act-trained-tone)!important;
+}
+#activity-content .act-calendar button .act-calendar-date {font-size:1.05rem;font-weight:730;line-height:1}
+#activity-content .act-calendar button.trained .act-calendar-date {color:var(--text)}
+#activity-content .act-calendar button .act-calendar-count {
+ font-size:clamp(8px,2.5vw,10.5px);font-weight:700;line-height:1;white-space:nowrap;letter-spacing:-.025em;
+}
+#activity-content .act-calendar button .act-calendar-count.compact {font-size:clamp(7px,2.1vw,9px);letter-spacing:-.055em}
+#activity-content .act-calendar button.today {
+ outline:2px solid var(--act-trained-tone,var(--text));outline-offset:-1px;
+ border-color:transparent;
+}
+#activity-content .act-calendar button.today::before {
+ content:"";position:absolute;top:5px;right:5px;width:4px;height:4px;border-radius:50%;background:var(--text);pointer-events:none;
+}
+body[data-appearance] #screen-activity .act-month b {order:-1;margin-right:auto;text-align:left;font-weight:750}
+body[data-appearance] #screen-activity .act-month button {border-radius:50%}
+
+/* Keep overview period selector visually separate from its summary cards. */
+#activity-content .act-period + .activity-kpis {margin-top:10px}

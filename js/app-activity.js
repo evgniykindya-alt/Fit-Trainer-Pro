@@ -726,9 +726,21 @@ function activityTotals(rows) {
 }
 function activityCalendar(dates){
     const y=activityMonth.getFullYear(),m=activityMonth.getMonth(),first=new Date(y,m,1),offset=(first.getDay()+6)%7;
+    const todayKey=formatDateKey(new Date());
+    const counts=new Map();
+    for(const record of DB.history){
+        try {
+            const k=formatDateKey(new Date(record.startTime));
+            if(dates.has(k)) counts.set(k,(counts.get(k)||0)+1);
+        } catch(e) {}
+    }
     let cells=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<small>${x}</small>`).join('')+'<span></span>'.repeat(offset);
-    for(let i=1;i<=new Date(y,m+1,0).getDate();i++){const k=formatDateKey(new Date(y,m,i));cells+=`<button class="${dates.has(k)?'trained':''} ${k===formatDateKey(new Date())?'today':''}" onclick="showDayActivityDetail('${k}')" aria-label="${k}${dates.has(k)?' · тренировка':''}">${i}</button>`;}
-    return `<div class="act-month"><button onclick="activityShiftMonth(-1)" aria-label="Предыдущий месяц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><b>${first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(/\s*г\.$/,'')}</b><button onclick="activityShiftMonth(1)" aria-label="Следующий месяц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><div class="act-calendar">${cells}</div><small class="act-muted">Выделены дни тренировок · нажмите на дату</small>`;
+    for(let i=1;i<=new Date(y,m+1,0).getDate();i++){
+        const k=formatDateKey(new Date(y,m,i)), count=counts.get(k)||0, today=k===todayKey;
+        const suffix=count%100>=11&&count%100<=14?'тренировок':count%10===1?'тренировка':count%10>=2&&count%10<=4?'тренировки':'тренировок';
+        cells+=`<button type="button" class="${count?'trained':''} ${today?'today':''}" onclick="showDayActivityDetail('${k}')" aria-label="${k} · ${count?count+' '+suffix:'нет тренировок'}"${today?' aria-current="date"':''}><span class="act-calendar-date">${i}</span>${count?`<span class="act-calendar-count${count>=100?' compact':''}">${count} трен.</span>`:''}</button>`;
+    }
+    return `<div class="act-month"><button onclick="activityShiftMonth(-1)" aria-label="Предыдущий месяц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><b>${first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(/\s*г\.$/,'')}</b><button onclick="activityShiftMonth(1)" aria-label="Следующий месяц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><div class="act-calendar">${cells}</div><small class="act-muted">Количество выполненных тренировок за день. Точка в углу — сегодня. Нажмите на дату для подробностей.</small>`;
 }
 function activityProgramRows(program){
     const result=[], seen=new Set(), today=formatDateKey(new Date()); let done=0,missed=0;

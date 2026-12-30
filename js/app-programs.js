@@ -217,7 +217,7 @@ function renderProgramsCalendar() {
         }
         const monthName = monthNames[programsCalendarMonth.getMonth()] || '';
         const year = programsCalendarMonth.getFullYear();
-        c.innerHTML = `<div class="prog-calendar"><div class="prog-calendar-header"><div class="prog-calendar-title">${monthName} ${year}</div><div class="prog-calendar-nav"><button onclick="changeCalendarMonth(-1)" aria-label="Назад">‹</button><button onclick="changeCalendarMonth(1)" aria-label="Вперёд">›</button></div></div><div class="prog-calendar-grid">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d => `<div class="prog-calendar-dow">${d}</div>`).join('')}${cells.map(cell => { if (cell.type === 'empty') return '<div></div>'; return `<div class="${cell.cls}" aria-label="${cell.day}: ${cell.label}" title="${cell.label}" onclick="showCalendarDay(${cell.date.getFullYear()}, ${cell.date.getMonth()}, ${cell.date.getDate()})"><div class="day-num">${cell.day}</div>${cell.dots ? `<div class="day-dots">${cell.dots}</div>` : ''}${cell.icon ? `<span class="day-state-icon" aria-hidden="true">${cell.icon}</span>` : ''}</div>`; }).join('')}</div></div>`;
+        c.innerHTML = `<div class="prog-calendar"><div class="prog-calendar-header"><div class="prog-calendar-title">${monthName} ${year}</div><div class="prog-calendar-nav"><button onclick="changeCalendarMonth(-1)" aria-label="Назад">‹</button><button onclick="changeCalendarMonth(1)" aria-label="Вперёд">›</button></div></div><div class="prog-calendar-grid">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d => `<div class="prog-calendar-dow">${d}</div>`).join('')}${cells.map(cell => { if (cell.type === 'empty') return '<div></div>'; return `<div class="${cell.cls}" aria-label="${cell.day}: ${cell.label}" title="${cell.label}"${cell.cls.split(" ").includes("today")?' aria-current="date"':''} onclick="showCalendarDay(${cell.date.getFullYear()}, ${cell.date.getMonth()}, ${cell.date.getDate()})"><div class="day-num">${cell.day}</div>${cell.dots ? `<div class="day-dots">${cell.dots}</div>` : ''}${cell.icon ? `<span class="day-state-icon" aria-hidden="true">${cell.icon}</span>` : ''}</div>`; }).join('')}</div></div>`;
     } catch(e) { console.error('[renderProgramsCalendar error]', e); c.innerHTML = '<div class="empty-state"><span class="icon">⚠️</span><div class="title">Ошибка календаря</div>' + escapeHtml(String(e.message || e)) + '</div>'; }
 }
 function changeCalendarMonth(delta) { try { programsCalendarMonth = new Date(programsCalendarMonth.getFullYear(), programsCalendarMonth.getMonth() + delta, 1); renderProgramsCalendar(); } catch(e) { console.error('[changeCalendarMonth]', e); } }
@@ -302,8 +302,27 @@ function openProgramEditor(id) {
         document.getElementById('program-delete-btn').style.display = 'block';
     }
     ftProgramEditorInitial=ftProgramEditorFingerprint();
+    // An existing program opens at today's row; new programs start with their name.
+    const todayKey = formatDateKey(new Date());
+    const currentWeek = id === null ? null : editorProgram.weeks.find(w =>
+        w.startDate <= todayKey && formatDateKey(addDays(parseDateKey(w.startDate), 6)) >= todayKey
+    );
+    if (currentWeek) delete collapsedWeeks[currentWeek.startDate];
     renderProgramWeeksList();
     showScreen('screen-program-editor');
+    if (currentWeek) {
+        const owner = editorProgram;
+        requestAnimationFrame(() => {
+            if (editorProgram !== owner) return;
+            const screen = document.getElementById('screen-program-editor');
+            if (!screen?.classList.contains('active')) return;
+            const week = [...screen.querySelectorAll('#program-weeks-list .week-block')].find(
+                el => el.dataset.weekStart === currentWeek.startDate
+            );
+            const row = week?.querySelector('.week-day-row.today');
+            if (row) row.scrollIntoView({block:'center', inline:'nearest', behavior:'auto'});
+        });
+    }
 }
 function cancelProgramEditor() { showScreen('screen-programs'); notifyCancelled(); }
 function renderProgramWeeksList() {
