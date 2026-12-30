@@ -3532,17 +3532,6 @@ body.ft-energy-motion #screen-run :is(.stage-art,.stage-art *,.water-timer-art,.
 #set-nav-transparency{width:100%;accent-color:var(--accent);min-height:40px;margin:4px 0 0;box-sizing:border-box}
 .ft-nav-transparency-scale{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:.76rem;margin-bottom:9px}
 .ft-nav-transparency .btn{margin:0}
-@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-  body[data-appearance][data-nav-transparency] .bottom-nav {
-    background:var(--card);
-    background:color-mix(in srgb,var(--card) var(--ft-nav-fill,100%),transparent);
-    -webkit-backdrop-filter:blur(24px) saturate(145%);
-    backdrop-filter:blur(24px) saturate(145%);
-  }
-}
-@media(prefers-reduced-transparency:reduce){
-  body[data-appearance][data-nav-transparency] .bottom-nav{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
-}
 
 /* Circuit blocks use the current theme and the ordinary editor controls. */
 /* Circle editor uses the same exercise, rest and control styles as the standard editor. */
@@ -3693,9 +3682,6 @@ body.light[data-appearance="fitness"] .bottom-nav{border-color:#ffffffcb;box-sha
   }
   body.light[data-appearance="fitness"] .bottom-nav{
     background:linear-gradient(165deg,#ffffff9c,transparent 55%),rgba(246,249,239,.68);
-  }
-  body[data-appearance="fitness"][data-nav-transparency] .bottom-nav{
-    background:linear-gradient(165deg,#ffffff16,transparent 65%),color-mix(in srgb,var(--card) var(--ft-nav-fill,100%),transparent);
   }
 }
 body:is([data-appearance="fitness"],[data-appearance="glass"],[data-appearance="native"],[data-appearance="original"]) .bottom-nav .nav-btn{
@@ -4265,9 +4251,6 @@ body:is([data-appearance="native"],[data-appearance="original"]) .bottom-nav{
   background:color-mix(in srgb,var(--card) 78%,transparent);
   -webkit-backdrop-filter:blur(22px) saturate(135%);backdrop-filter:blur(22px) saturate(135%);
  }
- body:is([data-appearance="native"],[data-appearance="original"])[data-nav-transparency] .bottom-nav{
-  background:color-mix(in srgb,var(--card) var(--ft-nav-fill,100%),transparent);
- }
 }
 body:is([data-appearance="native"],[data-appearance="original"]) .nav-slide-pill,
 body:is([data-appearance="native"],[data-appearance="original"]) .bottom-nav .nav-btn.active{
@@ -4352,9 +4335,9 @@ body[data-appearance] #screen-programs .prog-calendar-day .day-state-icon::after
 body[data-appearance] #screen-programs .prog-calendar-day .day-dot{height:4px;border-radius:2px;opacity:.82}
 
 /* Three self-hosted SIL OFL timestamp-only fonts. Default retains theme typography. */
-@font-face{font-family:"FT Timer Rounded";src:url("../fonts/timers/rounded.woff?v=1.2.217") format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:"FT Timer Sport";src:url("../fonts/timers/sport.woff?v=1.2.217") format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:"FT Timer Mono";src:url("../fonts/timers/mono.woff?v=1.2.217") format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"FT Timer Rounded";src:url("../fonts/timers/rounded.woff?v=1.2.218") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"FT Timer Sport";src:url("../fonts/timers/sport.woff?v=1.2.218") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"FT Timer Mono";src:url("../fonts/timers/mono.woff?v=1.2.218") format("woff");font-weight:400;font-display:swap}
 .ft-timer-font-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ft-timer-font-card{
  display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;gap:6px;min-height:100px;
@@ -4577,12 +4560,12 @@ body:is([data-appearance="glass"],[data-appearance="native"],[data-appearance="o
  background:color-mix(in srgb,var(--primary) 38%,var(--text));
 }
 
-@font-face{font-family:"FT App Nunito";src:url("../fonts/app/nunito.ttf?v=1.2.217") format("truetype");font-weight:200 1000;font-display:swap}
-@font-face{font-family:"FT App Barlow";src:url("../fonts/app/barlow-regular.ttf?v=1.2.217") format("truetype");font-weight:400;font-display:swap}
-@font-face{font-family:"FT App Barlow";src:url("../fonts/app/barlow-bold.ttf?v=1.2.217") format("truetype");font-weight:700;font-display:swap}
-@font-face{font-family:"FT App Roboto Condensed";src:url("../fonts/app/roboto.ttf?v=1.2.217") format("truetype");font-weight:100 900;font-display:swap}
-@font-face{font-family:"FT App DM Mono";src:url("../fonts/app/dmmono.ttf?v=1.2.217") format("truetype");font-weight:400;font-display:swap}
-@font-face{font-family:"FT App Plex Mono";src:url("../fonts/app/plex.ttf?v=1.2.217") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"FT App Nunito";src:url("../fonts/app/nunito.ttf?v=1.2.218") format("truetype");font-weight:200 1000;font-display:swap}
+@font-face{font-family:"FT App Barlow";src:url("../fonts/app/barlow-regular.ttf?v=1.2.218") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"FT App Barlow";src:url("../fonts/app/barlow-bold.ttf?v=1.2.218") format("truetype");font-weight:700;font-display:swap}
+@font-face{font-family:"FT App Roboto Condensed";src:url("../fonts/app/roboto.ttf?v=1.2.218") format("truetype");font-weight:100 900;font-display:swap}
+@font-face{font-family:"FT App DM Mono";src:url("../fonts/app/dmmono.ttf?v=1.2.218") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"FT App Plex Mono";src:url("../fonts/app/plex.ttf?v=1.2.218") format("truetype");font-weight:400;font-display:swap}
 /* Optional app-wide typography; separate from fixed timer font metrics. */
 .ft-app-font-toggle{margin-top:12px;margin-bottom:0}
 body[data-app-font="rounded"]{font-family:"FT App Nunito",ui-rounded,system-ui,sans-serif}
@@ -4590,3 +4573,28 @@ body[data-app-font="sport"]{font-family:"FT App Barlow","FT App Roboto Condensed
 body[data-app-font="mono"]{font-family:"FT App DM Mono","FT App Plex Mono",ui-monospace,monospace}
 body[data-app-font] :is(button,input,textarea,select){font-family:inherit}
 body[data-app-font] .ft-timer-font-card[data-font-choice="theme"] .ft-timer-font-sample{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif}
+
+/* Custom opacity is one layer, never compounded with a decorative gradient.
+   At 90%, tint is 10% and frosting is just 1px. Theme defaults are untouched. */
+body[data-appearance][data-nav-transparency] .bottom-nav{
+ background:rgba(22,22,30,var(--ft-nav-alpha,1));
+ background:color-mix(in srgb,var(--card) var(--ft-nav-fill,100%),transparent);
+ -webkit-backdrop-filter:blur(var(--ft-nav-blur,22px));backdrop-filter:blur(var(--ft-nav-blur,22px));
+ box-shadow:none;
+}
+body.light[data-appearance][data-nav-transparency] .bottom-nav{
+ background:rgba(255,255,255,var(--ft-nav-alpha,1));
+ background:color-mix(in srgb,var(--card) var(--ft-nav-fill,100%),transparent);
+}
+/* Keep glyph ink opaque and provide only a small local contrasting halo. */
+body[data-appearance][data-nav-high-transparency] .bottom-nav .nav-btn > span:last-child{
+ text-shadow:0 0 1px var(--bg),0 1px 2px var(--bg);
+}
+body[data-appearance][data-nav-high-transparency] .bottom-nav .nav-icon{
+ text-shadow:none;filter:drop-shadow(0 1px 1px var(--bg));
+}
+@media(prefers-reduced-transparency:reduce){
+ body[data-appearance][data-nav-transparency] .bottom-nav{
+  background:var(--card)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ }
+}

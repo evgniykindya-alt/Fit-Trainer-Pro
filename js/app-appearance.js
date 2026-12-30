@@ -103,11 +103,15 @@ function applyBottomNavTransparency(value) {
         delete body.dataset.navTransparency;
         delete body.dataset.navHighTransparency;
         body.style?.removeProperty('--ft-nav-fill');
+        body.style?.removeProperty('--ft-nav-alpha');
+        body.style?.removeProperty('--ft-nav-blur');
     } else {
         body.dataset.navTransparency = String(custom);
         if (custom > 70) body.dataset.navHighTransparency = 'true';
         else delete body.dataset.navHighTransparency;
         body.style?.setProperty('--ft-nav-fill', (100-custom)+'%');
+        body.style?.setProperty('--ft-nav-alpha', ((100-custom)/100).toFixed(2));
+        body.style?.setProperty('--ft-nav-blur', (1+21*(90-custom)/90).toFixed(2)+'px');
     }
 }
 function renderBottomNavTransparency() {
